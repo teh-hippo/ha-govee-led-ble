@@ -7,6 +7,7 @@ from ...protocol.writers import bulk_status, standard_queries
 from ..own_protocol import OwnProtocol
 from ..part_status import listed_switches, packed_switches
 from ..status import ConnectRead, PartStatus, Read
+from ..vocab import READ_BY_NAME
 
 _SWITCHES = "indexed_parts"
 
@@ -34,8 +35,10 @@ PARTS = PartStatus(
     replies={_SWITCHES: listed_switches},
     combined={_SWITCHES: packed_switches, Read.PARTS.value: _ignored},
     connect=(ConnectRead(Read.BULK_STATUS, optional=False, unless_known=False),),
-    bulk=frozenset({Read.POWER_ON_BEHAVIOUR, Read.PARTS, Read.GRADUAL, Read.SEGMENTS}),
     remembers_appearance=True,
     individual=False,
     lowest_section_level=0,
+    query=READ_BY_NAME,
+    confirm=Read.PARTS,
+    restore_order="as listed",
 )

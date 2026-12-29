@@ -54,7 +54,8 @@ An unanswered write here is never replayed, because a late acknowledgement does 
 - **Edge brightness:** with `Video.preserve_edge_pair`, the four levels share a message with two other bytes.  Read those before
   each write and never replace them with cached values or zeros.  Without a complete reading, stop before writing.
 - **One-off actions:** `spec.actions(Action(...))` states the command, what to read afterwards and what that must show.
-  `finished` names the report that ends a slow one; its acknowledgement is not completion.
+  A slow one states `Completion(ended, within)`, the report that ends it and the longest wait;
+  its acknowledgement is not completion.
 
 ## Wire layouts and validation
 
@@ -77,9 +78,9 @@ Declare communication for each operation, not one mode for the lamp.  Sending, r
 - **Native effects:** each family in `NativeEffects` states its body format, transfer and upload subtype.  Two families can
   share a subtype and still have different bodies.  A lamp's own scenes need only that; authored content also needs the format
   in `effects` with its start.  `NativeFamily.marked` removes the catalogue's marker byte, which a lamp is never sent.
-- **Geometry:** `Resolved.geometry` holds `Geometry(sections, lights, layer_fit, configured_strings)`.  `sections` is a fixed
-  count or a `SectionLayout`, `lights` the nominal physical count, and `layer_fit` the lamp's rules for fitting authored layers
-  to the resolved count; without them, layers are sent as they are.  Templates use the current count and are never fitted.
+- **Geometry:** `Resolved.geometry` holds `Geometry(sections, lights, configured_strings)`.  `sections` is a fixed
+  count or a `SectionLayout` and `lights` the nominal physical count.  Authored layers are sent as they are: Studio holds
+  their counts to the limits the lamp states in `layer_limits`.
 - **Templates:** a `TemplateEditor` holds the base layers, a function that applies the settings, and each setting with its range
   and start.  Studio draws only those settings, and a saved template keeps the settings, not the layers.
 - **Palette effects:** a `PaletteFamily` carries its own limits, styles and starting colours, and a style can raise the minimum.

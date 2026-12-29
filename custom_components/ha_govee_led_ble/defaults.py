@@ -140,7 +140,11 @@ class Defaults:
             raise EffectError("scene content did not compile as a scene")
         if check is not None:
             check(intent)
-        if body == scene.param and speed in (None, scene.speed_default):
+        colour = content.get("colour_offset")
+        assert model.scenes is not None
+        if (offered := model.scenes.recolouring) is not None and colour == offered.start:
+            colour = None
+        if body == scene.param and speed in (None, scene.speed_default) and colour is None:
             await self.reset_scene(entry_id, scene_id, effect_id)
             return False
         record = {
@@ -148,6 +152,7 @@ class Defaults:
             "scene_id": scene_id,
             "effect_id": effect_id,
             "speed_index": speed,
+            "colour_offset": colour,
             "canonical_body": body.hex(),
             "updated_at": updated_at,
         }
@@ -168,7 +173,12 @@ class Defaults:
         if record is None:
             return None
         speed = record.get("speed_index")
-        return Scene(key, speed if scene.accepts_speed(speed) else None, bytes.fromhex(record["canonical_body"]))
+        return Scene(
+            key,
+            speed if scene.accepts_speed(speed) else None,
+            bytes.fromhex(record["canonical_body"]),
+            record.get("colour_offset"),
+        )
 
     async def reset_scene(self, entry_id: str, scene_id: int, effect_id: int) -> None:
         identity = f"{scene_id}:{effect_id}"

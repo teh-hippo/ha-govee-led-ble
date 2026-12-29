@@ -1,6 +1,12 @@
 """Palette effects for the bars."""
 
-from ..vocab import MUSIC_PALETTE, PaletteFamily, PaletteSpec, PaletteSubstyle
+from ..authoring import SAME_FAMILIES
+from ..vocab import (
+    PaletteFamily,
+    PaletteSpec,
+    PaletteSubstyle,
+)
+from .music import MUSIC_PALETTE
 
 PALETTE = PaletteSpec(
     families=(
@@ -16,6 +22,7 @@ PALETTE = PaletteSpec(
             rate="speed",
             start_style=0,
             style_label="Style",
+            speed_min=1,
         ),
         PaletteFamily(
             1,
@@ -29,6 +36,7 @@ PALETTE = PaletteSpec(
             rate="speed",
             start_style=0,
             style_label="Style",
+            speed_min=1,
         ),
         PaletteFamily(
             5,
@@ -42,6 +50,7 @@ PALETTE = PaletteSpec(
             rate="speed",
             start_style=0,
             style_label="Style",
+            speed_min=1,
         ),
         PaletteFamily(
             2,
@@ -55,6 +64,7 @@ PALETTE = PaletteSpec(
             rate="speed",
             start_style=0,
             style_label="Style",
+            speed_min=1,
         ),
         PaletteFamily(
             13,
@@ -68,6 +78,7 @@ PALETTE = PaletteSpec(
             rate="speed",
             start_style=0,
             style_label="Style",
+            speed_min=1,
         ),
         PaletteFamily(
             11,
@@ -81,6 +92,7 @@ PALETTE = PaletteSpec(
             rate="speed",
             start_style=0,
             style_label="Style",
+            speed_min=1,
         ),
         PaletteFamily(
             8,
@@ -94,6 +106,7 @@ PALETTE = PaletteSpec(
             rate="speed",
             start_style=0,
             style_label="Style",
+            speed_min=1,
         ),
         PaletteFamily(
             10,
@@ -107,6 +120,7 @@ PALETTE = PaletteSpec(
             rate="speed",
             start_style=0,
             style_label="Style",
+            speed_min=1,
         ),
         PaletteFamily(
             9,
@@ -120,11 +134,12 @@ PALETTE = PaletteSpec(
             rate="speed",
             start_style=0,
             style_label="Style",
+            speed_min=1,
         ),
     ),
     combined_speed_min=1,
-    basic_speed_min=1,
     combined_max=4,
     default_colours=MUSIC_PALETTE,
     start_effect=0,
+    combined_families=SAME_FAMILIES,
 )

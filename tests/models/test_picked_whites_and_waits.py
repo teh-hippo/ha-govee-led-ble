@@ -17,7 +17,7 @@ from tests.identified import resolve_for
 TV_BACKLIGHTS = ("H6097", "H6099", "H605C", "H66A0", "H8604")
 SWATCH = (255, 185, 105)  # 3000 K on the white table
 PAINT = PaintDiy(0, 50, 100, (0, 0, 0), None, (((255, 0, 0), (0,)),), 1)
-LAYERED = LayeredEffect((), 1)
+LAYERED = LayeredEffect((), 1, reply="status")
 
 
 @pytest.mark.parametrize("sku", [*TV_BACKLIGHTS, "H6199"])
@@ -81,7 +81,7 @@ def test_layered_and_painted_uploads_wait_on_hardware_1(sku: str, painted: bool)
 def test_only_template_layers_wait_on_hardware_1(sku: str) -> None:
     model = resolve_for(MODELS[sku], hardware="1.00.01")
     assert before_write_interval(model, LAYERED) == 0.0
-    assert before_write_interval(model, LayeredEffect((), 508, scene=True)) == 0.12
+    assert before_write_interval(model, LayeredEffect((), 508, scene=True, reply="status")) == 0.12
 
 
 @pytest.mark.parametrize("sku", ["H6076", "H607C"])

@@ -1,6 +1,7 @@
 """Synthetic lamps with a panel and ring or three independently switched heads."""
 
 from collections.abc import Iterator
+from dataclasses import replace
 
 from custom_components.ha_govee_led_ble.models.part_status import individual_switches
 from custom_components.ha_govee_led_ble.models.product import (
@@ -9,11 +10,24 @@ from custom_components.ha_govee_led_ble.models.product import (
     Reports,
     Specification,
     Unit,
+    as_picked,
 )
-from custom_components.ha_govee_led_ble.models.status import NO_PART_STATUS, Connection, Pacing, PartStatus, Read
+from custom_components.ha_govee_led_ble.models.status import PartStatus, Read
+from custom_components.ha_govee_led_ble.models.vocab import ACK
 from custom_components.ha_govee_led_ble.protocol.converters import RGB_WHITE
 from tests.identified import synthetic
 from tests.lamps.colour import SECTIONED
+from tests.lamps.connection import PLAIN
+from tests.lamps.settings import GRADUAL
+
+SWITCHES = PartStatus(
+    query=None,
+    individual=False,
+    remembers_appearance=False,
+    lowest_section_level=0,
+    confirm=ACK,
+    restore_order="as listed",
+)
 
 
 def describe(
@@ -28,10 +42,11 @@ def describe(
     dim_ring: bool = True,
     panel_name: str = "panel",
     gradual_14: bool = False,
-    status: PartStatus = NO_PART_STATUS,
+    status: PartStatus = SWITCHES,
 ) -> Iterator[Declaration]:
     white = via.kelvin(2700, 6500, direct_rgb=RGB_WHITE, palette_aliases=False)
     yield spec.light(
+        confirm_power=read.power,
         power=via.power,
         brightness=via.percent(confirm=read.brightness),
         rgb=SECTIONED,
@@ -46,9 +61,16 @@ def describe(
         brightness=via.set_section_levels,
         confirm=Read.SEGMENTS,
         confirm_brightness=Read.SEGMENTS,
+        white_reach=as_picked,
+        brightness_reach=as_picked,
     )
-    yield spec.settings(via.gradual_14(recover=True) if gradual_14 else via.gradual(recover=True))
-    yield spec.reports(read.mode, read.sections(3, colour_only=False, combined=False, colour=None))
+    gradual = via.gradual_14 if gradual_14 else via.gradual
+    yield spec.settings(gradual(GRADUAL, recover=True, required=True, readable=True, trusts_ack=False, ack_each=False))
+    yield spec.reports(read.mode, read.sections(3, colour_only=False, colour=None))
+    yield spec.reports(
+        read.on_connect(Read.POWER, Read.BRIGHTNESS, Read.COLOUR_MODE, Read.SEGMENTS),
+        read.polled(every_poll=(Read.POWER,), state=(Read.BRIGHTNESS, Read.COLOUR_MODE), segments=(Read.SEGMENTS,)),
+    )
     yield status
     if later and not unit.firmware.at_least("1.01.00"):
         return
@@ -78,22 +100,31 @@ def describe(
 
 
 def _indexed(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
-    yield spec.light(power=via.power, confirm_rgb=None, confirm_white=None)
-    yield spec.sections(3, confirm=Read.SEGMENTS, confirm_brightness=None)
+    yield spec.light(
+        power=via.power,
+        brightness=via.percent(confirm=read.ack),
+        confirm_power=read.power,
+        confirm_rgb=None,
+        confirm_white=None,
+    )
+    yield spec.sections(
+        3, confirm=Read.SEGMENTS, confirm_brightness=None, white_reach=as_picked, brightness_reach=as_picked
+    )
     for index, name in enumerate(("bottom", "middle", "top")):
         yield spec.part(name, index, sections=(index + 1,), power=via.indexed_switch)
-    yield individual_switches(remembers_appearance=False, lowest_section_level=0)
+    yield individual_switches(
+        remembers_appearance=False, lowest_section_level=0, confirm=ACK, restore_order="as listed"
+    )
+    yield spec.reports(
+        read.on_connect(Read.POWER, Read.PARTS),
+        read.polled(every_poll=(Read.POWER,), state=(), segments=()),
+    )
 
 
-PARTS = synthetic("HPART", describe)
+PARTS = synthetic("HPART", describe, PLAIN)
 INDEXED_PARTS = synthetic(
     "HINDEXED",
     _indexed,
-    Connection(
-        section_pages_report_static_appearance_in_any_mode=False,
-        optional_reads=(Read.PARTS,),
-        pacing=Pacing(identity_interval=0.0),
-        bulk_partial=False,
-    ),
+    replace(PLAIN, optional_reads=(Read.PARTS,)),
     reads=(),
 )

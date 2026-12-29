@@ -2,14 +2,18 @@
 
 from ...protocol.converters import Rgb
 from ...protocol.frame import child, schema_root, serialize_frame
-from ...protocol.writers import paired_music
+from ...protocol.writers import effect_bodies, paired_music
 from ...protocol.writers.standard_commands import Cmd
 from .. import music_labels
+from ..music import BY_LAMP
 from ..vocab import (
     BLUE,
+    CYAN,
     GREEN,
-    MUSIC_PALETTE,
+    ORANGE,
     RED,
+    VIOLET,
+    YELLOW,
     BarMask,
     MusicCode,
     MusicMode,
@@ -17,56 +21,71 @@ from ..vocab import (
     replace,
 )
 
+MUSIC_PALETTE: tuple[Rgb, ...] = (RED, ORANGE, YELLOW, GREEN, BLUE, CYAN, VIOLET)
+
 _WIRE = schema_root("h6053")
 _PROTOCOL_1_1_CODES = _WIRE.Protocol11MusicMode
 _PROTOCOL_1_1_SUB = Cmd.MultiSub.music_0c
 
 _TARGETS = {target.name: target for target in BarMask}
+_TARGETS_LABELS = {"both": "Both", "left_bar": "Left Bar", "right_bar": "Right Bar"}
 
 _BASE_MODES = (
     MusicMode(
         "energetic",
         MusicCode.energetic,
         colour_targets=_TARGETS,
+        colour_target_labels=_TARGETS_LABELS,
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         supports_calm=False,
         label=music_labels.VIVID,
         default_calm=False,
         sensitivity_alone=False,
+        default_colour=RED,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "rhythm",
         MusicCode.rhythm,
         supports_calm=True,
         colour_targets=_TARGETS,
+        colour_target_labels=_TARGETS_LABELS,
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         label=music_labels.RHYTHM,
         default_calm=False,
         sensitivity_alone=False,
+        default_colour=RED,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "impact",
         MusicCode.impact,
         colour_targets=_TARGETS,
+        colour_target_labels=_TARGETS_LABELS,
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         supports_calm=False,
         label=music_labels.STRIKE,
         default_calm=False,
         sensitivity_alone=False,
+        default_colour=RED,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "spray",
         MusicCode.spray,
         colour_targets=_TARGETS,
+        colour_target_labels=_TARGETS_LABELS,
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         supports_calm=False,
         label=music_labels.VIBRATE,
         default_calm=False,
         sensitivity_alone=False,
+        default_colour=RED,
+        starts=BY_LAMP,
     ),
 )
 
@@ -83,6 +102,8 @@ _WITH_PALETTE_MODES = (
         label=music_labels.BEAT,
         default_calm=False,
         sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "torch",
@@ -95,6 +116,8 @@ _WITH_PALETTE_MODES = (
         palette_range=(1, 8),
         default_calm=False,
         sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "rainbow_ring",
@@ -107,6 +130,8 @@ _WITH_PALETTE_MODES = (
         label=music_labels.RAINBOW_CIRCLE,
         default_calm=False,
         sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "glitter",
@@ -119,6 +144,8 @@ _WITH_PALETTE_MODES = (
         palette_range=(1, 8),
         default_calm=False,
         sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     ),
 )
 
@@ -131,8 +158,14 @@ def music(*, palette_modes: bool, protocol_1_1: bool) -> tuple[MusicMode, ...]:
     return tuple(replace(mode, code=codes.get(mode.slug, mode.code)) for mode in modes)
 
 
+def both_bars_selector(
+    mode_id: int, sensitivity: int, *, calm: bool, colour: Rgb | None, mask: int = BarMask.both
+) -> bytes:
+    return paired_music.music(mode_id, sensitivity, calm=calm, colour=colour, mask=mask)
+
+
 def protocol_1_1_selector(
-    mode_id: int, sensitivity: int, *, calm: bool = False, colour: Rgb | None = None, mask: int = BarMask.both
+    mode_id: int, sensitivity: int, *, calm: bool, colour: Rgb | None, mask: int = BarMask.both
 ) -> bytes:
     root = _WIRE.Protocol11MusicFrame()
     root.body = child(_WIRE.MusicWrite, root, _PROTOCOL_1_1_SUB)

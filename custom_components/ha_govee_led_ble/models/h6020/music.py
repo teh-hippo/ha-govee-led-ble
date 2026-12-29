@@ -5,24 +5,39 @@ from collections.abc import Mapping, Sequence
 from ...protocol.converters import Rgb
 from ...protocol.frame import SharedValues, child, rgb_node, schema_root, serialize
 from ...protocol.transport import fragment_byte_indexed
+from ...protocol.writers import effect_bodies
 from ...protocol.writers.counted_palette_music import selector
 from ...protocol.writers.effect_bodies import Subtype
 from .. import music_labels
+from ..music import BY_LAMP
 from ..vocab import (
     BLUE,
+    CYAN,
     GREEN,
-    MUSIC_PALETTE,
+    ORANGE,
+    RED,
+    VIOLET,
+    YELLOW,
     MusicMode,
     MusicParameterSpec,
     MusicPreset,
     counted_palette,
 )
 
+MUSIC_PALETTE: tuple[Rgb, ...] = (RED, ORANGE, YELLOW, GREEN, BLUE, CYAN, VIOLET)
+
 _Wire = schema_root("h6020")
 _CODE = _Wire.MusicMode
 
 _BLOOM_BASE = (255, 235, 36)
-_BRIGHTNESS = MusicParameterSpec("number", 20, minimum=5, maximum=30, counted=False)
+_BRIGHTNESS = MusicParameterSpec(
+    "number",
+    20,
+    minimum=5,
+    maximum=30,
+    counted=False,
+    allow_none=False,
+)
 _RISING = _Wire.MusicVertical.up
 _UPWARD = _Wire.MusicSpread.up
 _CLOCKWISE = _Wire.MusicRotation.clockwise
@@ -76,12 +91,21 @@ def _mode(
         supports_calm=False,
         label=label,
         default_calm=False,
-        sensitivity_alone=False,
+        sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     )
 
 
 def _base(colour: Rgb) -> dict[str, MusicParameterSpec]:
-    return {"base_colour": MusicParameterSpec("colour", colour), "relative_brightness": _BRIGHTNESS}
+    return {
+        "base_colour": MusicParameterSpec(
+            "colour",
+            colour,
+            allow_none=False,
+        ),
+        "relative_brightness": _BRIGHTNESS,
+    }
 
 
 def _background(slug: str, label: str, minimum_colours: int = 1, base: Rgb = BLUE) -> MusicMode:
@@ -89,8 +113,17 @@ def _background(slug: str, label: str, minimum_colours: int = 1, base: Rgb = BLU
 
 
 _DANDELION = {
-    "direction": MusicParameterSpec.choice(_RISING, _Wire.MusicVertical.up, _Wire.MusicVertical.down),
-    "colourful_effect": MusicParameterSpec("switch", True),
+    "direction": MusicParameterSpec.choice(
+        _RISING,
+        _Wire.MusicVertical.up,
+        _Wire.MusicVertical.down,
+        labels={"up": "Up", "down": "Down"},
+    ),
+    "colourful_effect": MusicParameterSpec(
+        "switch",
+        True,
+        allow_none=False,
+    ),
 }
 
 _FIRST_TAB_BEFORE_RHYTHM = (
@@ -100,9 +133,17 @@ _FIRST_TAB_BEFORE_RHYTHM = (
         music_labels.SEPARATION,
         2,
         parameters={
-            "gradient": MusicParameterSpec("switch", False),
+            "gradient": MusicParameterSpec(
+                "switch",
+                False,
+                allow_none=False,
+            ),
             "direction": MusicParameterSpec.choice(
-                _UPWARD, _Wire.MusicSpread.up, _Wire.MusicSpread.spread, _Wire.MusicSpread.down
+                _UPWARD,
+                _Wire.MusicSpread.up,
+                _Wire.MusicSpread.spread,
+                _Wire.MusicSpread.down,
+                labels={"up": "Up", "spread": "Spread", "down": "Down"},
             ),
         },
         gradient=0,
@@ -122,7 +163,10 @@ _FIRST_TAB_AFTER_RHYTHM = (
         3,
         parameters={
             "direction": MusicParameterSpec.choice(
-                _CLOCKWISE, _Wire.MusicRotation.clockwise, _Wire.MusicRotation.counterclockwise
+                _CLOCKWISE,
+                _Wire.MusicRotation.clockwise,
+                _Wire.MusicRotation.counterclockwise,
+                labels={"clockwise": "Clockwise", "counterclockwise": "Counterclockwise"},
             )
         },
         direction=_CLOCKWISE,
@@ -134,7 +178,13 @@ _SECOND_TAB = (
         "sky",
         "Sky",
         palette=(GREEN,),
-        parameters={"base_colour": MusicParameterSpec("colour", BLUE)},
+        parameters={
+            "base_colour": MusicParameterSpec(
+                "colour",
+                BLUE,
+                allow_none=False,
+            )
+        },
         base_colour=BLUE,
     ),
     _mode(

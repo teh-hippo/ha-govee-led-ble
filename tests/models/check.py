@@ -124,8 +124,6 @@ def _recipes(model: Resolved) -> list[str]:
             errors.append("section layout max_lights must be positive")
         if not has_lights and not (lights is None and Read.PHYSICAL_IC_COUNT in model.product.required_reads):
             errors.append("section layout needs a positive nominal light count")
-    if model.geometry.layer_fit and lights is not None and not has_lights:
-        errors.append("layer_fit needs a positive light count")
     if any(callable(design.editor.choices) for design in model.designs) and not has_lights:
         errors.append("layered recipe needs a positive light count")
     return errors
@@ -253,7 +251,7 @@ def _authored(model: Resolved) -> dict[str, dict[str, Any]]:
             "kind": PALETTE_KIND,
             "family": family.code,
             "style": style.code,
-            "speed": model.palette.basic_speed_min,
+            "speed": family.speed_min,
             "palette": palette,
         }
         if EffectKind.PALETTE_COMBINED in model.effects:
@@ -310,7 +308,7 @@ def _music_targets(model: Resolved) -> list[str]:
                     intents.frames(
                         model,
                         intents.MusicIntent(mode.slug, colour=(1, 2, 3), colour_target=target),
-                    )[1:]
+                    )
                 except (KeyError, TypeError, ValueError) as error:
                     errors.append(f"music {mode.slug} colour target {target} cannot be written: {error}")
     return errors
@@ -339,7 +337,9 @@ def _controls(model: Resolved) -> list[str]:
             seen_registers[spec.register] = control
     if Register.GRADUAL in model.registers and Read.GRADUAL not in model.status.bulk:
         write_op = intents.frames(model, intents.SetRegister(Register.GRADUAL, 0))[0][1]
-        query_op = model.status.queries.gradual()[1]
+        query = model.status.queries.gradual
+        assert query is not None
+        query_op = query()[1]
         if write_op != query_op:
             errors.append(f"gradual write opcode 0x{write_op:02x} does not match gradual query opcode 0x{query_op:02x}")
     if Control.LIGHT_COUNT in model.controls and (
@@ -598,8 +598,6 @@ def _authoring(model: Resolved) -> list[str]:
         errors.append("palette specification has no palette effect route")
     if model.layered_presets and EffectKind.LAYERED not in model.effects:
         errors.append("layered presets have no layered effect route")
-    if model.geometry.layer_fit and EffectKind.LAYERED not in model.effects:
-        errors.append("layer_fit has no layered effect route")
     for kind, route in model.effects.items():
         destination = route.destination_range is not None and route.fixed_code is None
         if route.editor is not None and (
@@ -721,7 +719,7 @@ def _identity(model: Product) -> list[str]:
     justified = used | {Read.FIRMWARE, Read.HARDWARE, Read.PROTOCOL_ID}
     if any(
         isinstance(raw.geometry.sections, SectionLayout)
-        or raw.geometry.layer_fit
+        or raw.layer_limits is not None  # Studio holds a layer's counts to it
         or any(callable(design.editor.choices) for design in raw.designs)
         or (raw.music_spec is not None and not isinstance(raw.music_spec.programmes, tuple))
         or raw.paint is not None

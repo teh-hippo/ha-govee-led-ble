@@ -58,10 +58,43 @@ class LayeredLayerSpec:
     priority: int
     selected_movement: LayeredMovementSpec
     selection: LayerSelection
-    brightness_algorithm: int = 0
+    brightness_algorithm: int = field(kw_only=True)
     unknown_type_high: int = 0
     unknown_type_low: int = 0
     excess: bytes = b""
+
+
+@dataclass(frozen=True, slots=True)
+class FillParameter:
+    """One count of a fill pattern.  It may be at most `at_most`, and at most the applied area's ICs over `share`,
+    less `less`."""
+
+    key: Literal["quantity", "param_1", "param_2", "distance"]  # quantity spans both selection bytes
+    label: str
+    minimum: int = field(kw_only=True)
+    share: int | None = field(kw_only=True)  # None: the ICs do not limit it
+    less: int = field(kw_only=True)
+    at_most: int = field(kw_only=True)
+    start: int | None = field(kw_only=True)  # None: the most it may be
+    not_above: str | None = field(default=None, kw_only=True)  # the key whose value it may not pass
+    not_below: str | None = field(default=None, kw_only=True)
+
+    def opening(self, lights: int | None) -> int:
+        """What a new layer, which covers every IC, starts with."""
+        if self.start is not None:
+            return self.start
+        if self.share is None or lights is None:
+            return self.at_most
+        return min(self.at_most, max(0, lights // self.share - self.less))
+
+
+@dataclass(frozen=True, slots=True)
+class FillPattern:
+    """One way a Studio layer picks its ICs, by selection type code."""
+
+    type: int
+    label: str
+    parameters: tuple[FillParameter, ...]
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -73,8 +106,13 @@ class LayerLimits:
     fewest_colours: int  # a user may leave a layer with
     brightness_patterns: int  # in each layer
     blank: LayeredLayerSpec  # what a new layer starts as
+    fill_patterns: tuple[FillPattern, ...]  # in menu order
+    move_distance: FillParameter  # for either movement
+    editor_lights: int | None  # the ICs a count is held to; None: none is known
     brightness_orders: tuple[str, ...]  # their names, by code
     movement_directions: tuple[str, ...]
+    brightness_types: tuple[str, ...]  # their names, by code
+    distributions: tuple[tuple[str, bool], ...]  # each method's name and whether it takes a direction, by code
 
 
 @dataclass(frozen=True, slots=True)
@@ -224,6 +262,7 @@ def preset_layer(
     brightness_gradient: bool,
     selected_movement: LayeredMovementSpec,
     overall_movement: LayeredMovementSpec,
+    brightness_algorithm: int,
 ) -> LayeredLayerSpec:
     return LayeredLayerSpec(
         LayeredAreaSpec(*area),
@@ -237,4 +276,5 @@ def preset_layer(
         priority,
         selected_movement,
         selection,
+        brightness_algorithm=brightness_algorithm,
     )

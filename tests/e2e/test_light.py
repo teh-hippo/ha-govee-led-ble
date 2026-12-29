@@ -38,6 +38,7 @@ from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX, 
 from tests.conftest import call, setup_loaded
 from tests.fake_lamp import ADDRESS, Domain, frame
 from tests.lamps.colour import SECTIONED
+from tests.lamps.connection import scheduled
 from tests.lamps.editors import STUDIO as MODEL
 
 LAMP_SKU = MODEL.sku
@@ -109,7 +110,7 @@ async def test_scene_and_music_then_back_to_static(hass, setup_entry, lamp) -> N
 
     mark = len(lamp.written)
     state = await call(hass, ENTITY, effect="Music: Energetic")  # an accepted alias
-    assert writes(lamp, mark) == ["3301010000", "3305130563"]
+    assert writes(lamp, mark) == ["3305130563"]
     assert state.attributes["effect"] == "Energetic [Reactive]"  # a scene has the same name
 
     mark = len(lamp.written)
@@ -338,33 +339,26 @@ async def test_diagnostics_report_an_unsupported_protocol_id_instead_of_failing(
 
 
 @pytest.mark.parametrize(
-    ("dim", "rgb", "sections", "mode"),
+    ("rgb", "mode"),
     [
-        pytest.param(True, False, False, ColorMode.BRIGHTNESS, id="dims-without-colour"),
-        pytest.param(True, True, False, ColorMode.RGB, id="colour-without-kelvin"),
-        pytest.param(False, False, False, ColorMode.ONOFF, id="on-off-only"),
-        pytest.param(False, False, True, ColorMode.ONOFF, id="segment-dimming-only"),
+        pytest.param(False, ColorMode.BRIGHTNESS, id="dims-without-colour"),
+        pytest.param(True, ColorMode.RGB, id="colour-without-kelvin"),
     ],
 )
-async def test_the_light_offers_each_colour_mode_the_lamp_takes(
-    hass, setup_entry, lamp, dim, rgb, sections, mode
-) -> None:
+async def test_the_light_offers_each_colour_mode_the_lamp_takes(hass, setup_entry, lamp, rgb, mode) -> None:
     def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
         yield spec.light(
             power=via.power,
-            brightness=via.percent(confirm=read.brightness) if dim else None,
+            brightness=via.percent(confirm=read.brightness),
             rgb=SECTIONED if rgb else None,
+            confirm_power=read.power,
             confirm_rgb=read.ack,
             confirm_white=None,
         )
-        if sections:
-            yield spec.layout(lights=15)
-            yield spec.sections(
-                15, brightness=via.set_section_levels, confirm=Read.SEGMENTS, confirm_brightness=Read.SEGMENTS
-            )
-            yield spec.reports(read.sections(3, colour_only=False, combined=False, colour=None))
-        elif rgb:
+        if rgb:
             yield spec.reports(read.mode)
+        reads = (Read.POWER, Read.BRIGHTNESS, *((Read.COLOUR_MODE,) if rgb else ()))
+        yield spec.reports(*scheduled(read, *reads))
 
     model = replace(MODEL, describe=describe)
     with patch.dict(MODELS, {MODEL.sku: model}):

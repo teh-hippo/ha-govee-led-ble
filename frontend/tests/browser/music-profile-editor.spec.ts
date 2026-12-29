@@ -193,7 +193,7 @@ test("retained-body edit emits only explicit intent and leaves fresh content int
   await editor.evaluate(el => {
     const editor = el as GoveeMusicProfileEditor;
     editor.catalogue!.music!.settings.piano_keys.parameters.gradient = {
-      kind: "switch", label: "Gradient", default: false, min: 0, max: 0, options: [],
+      kind: "switch", label: "Gradient", default: false, options: [],
     };
     editor.configEntryId = "device-a";
     editor.retainedEdit = {

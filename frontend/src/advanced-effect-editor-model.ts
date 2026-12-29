@@ -1,37 +1,5 @@
-import { isKnownSelectionType } from "./advanced-effect-model";
 import type { AdvancedHelpKey } from "./advanced-help";
 import type { ReorderableStripItem } from "./reorderable-strip-model";
-import type { SelectionType } from "./types";
-
-export const FILL_PATTERN_LABELS: Record<SelectionType, string> = {
-  0: "Segment",
-  1: "Continuous",
-  2: "Random",
-  3: "Custom",
-};
-
-export type FillPatternParameterKey = "param_1" | "param_2" | "quantity";
-export type FillPatternParameter = readonly [
-  FillPatternParameterKey,
-  string,
-  AdvancedHelpKey?,
-];
-
-export const FILL_PATTERN_PARAMETERS: Record<
-  SelectionType,
-  readonly FillPatternParameter[]
-> = {
-  0: [["quantity", "Selection Quantity"]],
-  1: [["quantity", "IC Quantity"]],
-  2: [
-    ["param_2", "Random Minimum IC Count"],
-    ["param_1", "Random Maximum IC Count"],
-  ],
-  3: [
-    ["param_1", "Piece IC Count"],
-    ["param_2", "Gap IC Count"],
-  ],
-};
 
 export const DISTRIBUTION_COLOUR_FIELDS = [
   {
@@ -60,14 +28,6 @@ export interface AdvancedLayerAction {
   danger: boolean;
   disabled: boolean;
   visible: boolean;
-}
-
-export function fillPatternParameters(
-  type: number,
-): readonly FillPatternParameter[] {
-  return isKnownSelectionType(type)
-    ? FILL_PATTERN_PARAMETERS[type]
-    : [];
 }
 
 export function advancedLayerItems(

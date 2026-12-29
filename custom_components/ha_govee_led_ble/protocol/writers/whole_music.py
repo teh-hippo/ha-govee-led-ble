@@ -29,7 +29,7 @@ def _colour(body: Any, colour: Rgb | None, tail: int) -> None:
     body.unknown_tail = bytes(tail - _RGB * int(colour is not None))
 
 
-def single_music_selector(_mode_id: int, sensitivity: int, *, calm: bool = False, colour: Rgb | None = None) -> bytes:
+def single_music_selector(_mode_id: int, sensitivity: int, *, calm: bool, colour: Rgb | None) -> bytes:
     """The lamp's only music mode: its selector names no mode."""
     root, body = _selector(WholeMusic.Selector.single, WholeMusic.SingleMusic, sensitivity, calm)
     body.colour_flag = int(colour is not None)
@@ -37,7 +37,7 @@ def single_music_selector(_mode_id: int, sensitivity: int, *, calm: bool = False
     return serialize_frame(root)
 
 
-def music_selector(mode_id: int, sensitivity: int, *, calm: bool = False, colour: Rgb | None = None) -> bytes:
+def music_selector(mode_id: int, sensitivity: int, *, calm: bool, colour: Rgb | None) -> bytes:
     uploaded = mode_id in (Selectors.MusicMode.bloom, Selectors.MusicMode.shiny)
     if uploaded and colour is not None:
         raise ValueError("uploaded music carries its palette in the upload")

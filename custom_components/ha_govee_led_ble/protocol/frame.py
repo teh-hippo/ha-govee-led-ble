@@ -116,9 +116,7 @@ def _parse_refusing(struct_type: Any, data: bytes) -> None:
         raise RefusedFrameError(f"{struct_type.__name__} refuses {data.hex()}: {error}") from error
 
 
-def guard(
-    schema: str, frames: list[bytes], transfers: frozenset[Transfer] = frozenset({Transfer.BYTE_INDEX})
-) -> list[bytes]:
+def guard(schema: str, frames: list[bytes], transfers: frozenset[Transfer]) -> list[bytes]:
     """Parse every frame, and every reassembled upload, back with the model's root schema. An upload travels only in
     the transfers the model's effect routes declare; A3 carries scenes and music bodies on every lamp."""
     root = schema_root(schema)

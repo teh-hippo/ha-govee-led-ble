@@ -1,6 +1,15 @@
 """Palette effects for the backlight."""
 
-from ..vocab import BLUE, GREEN, MUSIC_PALETTE, RED, PaletteFamily, PaletteSpec, PaletteSubstyle
+from ..authoring import SAME_FAMILIES
+from ..vocab import (
+    BLUE,
+    GREEN,
+    RED,
+    PaletteFamily,
+    PaletteSpec,
+    PaletteSubstyle,
+)
+from .music import MUSIC_PALETTE
 
 _WHOLE = PaletteSubstyle(0, "whole", "Whole")
 
@@ -33,6 +42,7 @@ PALETTE = PaletteSpec(
             rate="speed",
             start_style=0,
             style_label="Style",
+            speed_min=1,
         ),
         PaletteFamily(
             1,
@@ -46,6 +56,7 @@ PALETTE = PaletteSpec(
             rate="speed",
             start_style=0,
             style_label="Style",
+            speed_min=1,
         ),
         PaletteFamily(
             2,
@@ -59,6 +70,7 @@ PALETTE = PaletteSpec(
             rate="speed",
             start_style=0,
             style_label="Style",
+            speed_min=1,
         ),
         PaletteFamily(
             3,
@@ -72,6 +84,7 @@ PALETTE = PaletteSpec(
             rate="speed",
             start_style=3,
             style_label="Style",
+            speed_min=1,
         ),
         PaletteFamily(
             8,
@@ -85,6 +98,7 @@ PALETTE = PaletteSpec(
             rate="speed",
             start_style=9,
             style_label="Style",
+            speed_min=1,
         ),
         PaletteFamily(
             9,
@@ -98,6 +112,7 @@ PALETTE = PaletteSpec(
             rate="speed",
             start_style=9,
             style_label="Style",
+            speed_min=1,
         ),
         PaletteFamily(
             10,
@@ -112,6 +127,7 @@ PALETTE = PaletteSpec(
             rate="speed",
             start_style=0,
             style_label="Style",
+            speed_min=1,
         ),
         PaletteFamily(
             37,
@@ -125,6 +141,7 @@ PALETTE = PaletteSpec(
             rate="speed",
             start_style=0,
             style_label="Style",
+            speed_min=1,
         ),
         PaletteFamily(
             38,
@@ -138,6 +155,7 @@ PALETTE = PaletteSpec(
             rate="speed",
             start_style=0,
             style_label="Style",
+            speed_min=1,
         ),
         PaletteFamily(
             39,
@@ -151,6 +169,7 @@ PALETTE = PaletteSpec(
             rate="speed",
             start_style=0,
             style_label="Style",
+            speed_min=1,
         ),
         PaletteFamily(
             40,
@@ -164,11 +183,12 @@ PALETTE = PaletteSpec(
             rate="speed",
             start_style=0,
             style_label="Style",
+            speed_min=1,
         ),
     ),
     combined_speed_min=1,
-    basic_speed_min=1,
     combined_max=4,
     default_colours=MUSIC_PALETTE,
     start_effect=0,
+    combined_families=SAME_FAMILIES,
 )

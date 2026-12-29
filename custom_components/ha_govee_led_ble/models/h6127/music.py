@@ -1,21 +1,29 @@
 """Music effects that this strip takes an upload for."""
 
+from ...protocol.writers import effect_bodies
 from ...protocol.writers.masked_music import Music as MaskedMusic
 from ...protocol.writers.plain_music import Music as PlainMusic
 from .. import music_labels
-from ..authoring import PALETTE_MUSIC
+from ..authoring import PALETTE_MUSIC, SAME_FAMILIES
+from ..music import BY_LAMP
 from ..vocab import (
-    MUSIC_PALETTE,
+    BLUE,
+    CYAN,
+    GREEN,
+    ORANGE,
     PALETTE_BLINKING,
     PALETTE_FADE,
     PALETTE_JUMPING,
     PALETTE_MARQUEE,
     RED,
+    VIOLET,
+    YELLOW,
     MusicCode,
     MusicMode,
     MusicPreset,
     PaletteSpec,
     PianoKeyCount,
+    Rgb,
     SeparationGradient,
     Span,
     day_and_night,
@@ -24,6 +32,8 @@ from ..vocab import (
     piano_keys,
     separation,
 )
+
+MUSIC_PALETTE: tuple[Rgb, ...] = (RED, ORANGE, YELLOW, GREEN, BLUE, CYAN, VIOLET)
 
 FOUNTAIN_DIRECTIONS = ("clockwise", "counterclockwise", "two_way")
 
@@ -37,6 +47,7 @@ STANDARD_MUSIC = (
         label=music_labels.ENERGIC,
         default_calm=False,
         sensitivity_alone=False,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "rhythm",
@@ -47,6 +58,8 @@ STANDARD_MUSIC = (
         label=music_labels.RHYTHM,
         default_calm=False,
         sensitivity_alone=False,
+        default_colour=RED,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "spectrum",
@@ -57,6 +70,8 @@ STANDARD_MUSIC = (
         label=music_labels.SPECTRUM,
         default_calm=False,
         sensitivity_alone=False,
+        default_colour=RED,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "rolling",
@@ -67,6 +82,8 @@ STANDARD_MUSIC = (
         label=music_labels.ROLLING,
         default_calm=False,
         sensitivity_alone=False,
+        default_colour=RED,
+        starts=BY_LAMP,
     ),
 )
 MASKED_MUSIC = (
@@ -79,6 +96,7 @@ MASKED_MUSIC = (
         label=music_labels.ENERGIC,
         default_calm=False,
         sensitivity_alone=False,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "rhythm",
@@ -89,6 +107,8 @@ MASKED_MUSIC = (
         label=music_labels.RHYTHM,
         default_calm=False,
         sensitivity_alone=False,
+        default_colour=RED,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "spectrum",
@@ -99,6 +119,8 @@ MASKED_MUSIC = (
         label=music_labels.SPECTRUM,
         default_calm=False,
         sensitivity_alone=False,
+        default_colour=RED,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "rolling",
@@ -109,6 +131,8 @@ MASKED_MUSIC = (
         label=music_labels.ROLLING,
         default_calm=False,
         sensitivity_alone=False,
+        default_colour=RED,
+        starts=BY_LAMP,
     ),
 )
 PLAIN_MUSIC = (
@@ -121,6 +145,7 @@ PLAIN_MUSIC = (
         label=music_labels.ENERGIC,
         default_calm=False,
         sensitivity_alone=False,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "rhythm",
@@ -131,6 +156,7 @@ PLAIN_MUSIC = (
         label=music_labels.RHYTHM,
         default_calm=False,
         sensitivity_alone=False,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "spectrum",
@@ -142,6 +168,7 @@ PLAIN_MUSIC = (
         label=music_labels.SPECTRUM,
         default_calm=False,
         sensitivity_alone=False,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "rolling",
@@ -153,6 +180,7 @@ PLAIN_MUSIC = (
         label=music_labels.ROLLING,
         default_calm=False,
         sensitivity_alone=False,
+        starts=BY_LAMP,
     ),
 )
 
@@ -171,6 +199,8 @@ def _separation(lights: int) -> MusicMode:
         palette=MUSIC_PALETTE,
         colours=(1, 8),
         sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     )
 
 
@@ -186,6 +216,8 @@ def _hopping(lights: int) -> MusicMode:
         palette=MUSIC_PALETTE,
         colours=(1, 8),
         sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     )
 
 
@@ -204,11 +236,13 @@ def _fountain(lights: int) -> MusicMode:
         pieces={"clockwise": straight, "counterclockwise": straight, "two_way": two_way},
         directions=FOUNTAIN_DIRECTIONS,
         direction="two_way",
-        direction_labels={"two_way": "Two-way"},
+        direction_labels={"clockwise": "Clockwise", "counterclockwise": "Counterclockwise", "two_way": "Two-way"},
         speed=speed,
         palette=MUSIC_PALETTE,
         colours=(1, 8),
         sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     )
 
 
@@ -225,6 +259,8 @@ def _piano_keys(lights: int) -> MusicMode:
         palette=MUSIC_PALETTE,
         colours=(1, 8),
         sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     )
 
 
@@ -240,6 +276,8 @@ def _day_and_night(lights: int) -> MusicMode:
         palette=MUSIC_PALETTE,
         colours=(1, 8),
         sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     )
 
 
@@ -262,6 +300,8 @@ def uploaded_effects(lights: int) -> tuple[MusicMode, ...]:
             palette_range=(1, 8),
             default_calm=False,
             sensitivity_alone=True,
+            upload=effect_bodies.music_body,
+            starts=BY_LAMP,
         ),
         MusicMode(
             "shiny",
@@ -278,6 +318,8 @@ def uploaded_effects(lights: int) -> tuple[MusicMode, ...]:
             palette_range=(1, 8),
             default_calm=False,
             sensitivity_alone=True,
+            upload=effect_bodies.music_body,
+            starts=BY_LAMP,
         ),
     )
 
@@ -293,6 +335,7 @@ PALETTE = PaletteSpec(
             speed_default=50,
             start="whole",
             style_label="Style",
+            speed_min=1,
         ),
         PALETTE_JUMPING.offer(
             "whole",
@@ -302,6 +345,7 @@ PALETTE = PaletteSpec(
             speed_default=50,
             start="whole",
             style_label="Style",
+            speed_min=1,
         ),
         PALETTE_BLINKING.offer(
             "whole",
@@ -312,6 +356,7 @@ PALETTE = PaletteSpec(
             speed_default=50,
             start="whole",
             style_label="Style",
+            speed_min=1,
         ),
         PALETTE_MARQUEE.offer(
             "all",
@@ -322,6 +367,7 @@ PALETTE = PaletteSpec(
             speed_default=50,
             start="all",
             style_label="Style",
+            speed_min=1,
         ),
         PALETTE_MUSIC.offer(
             "rhythm",
@@ -332,11 +378,12 @@ PALETTE = PaletteSpec(
             speed_default=50,
             start="rhythm",
             style_label="Style",
+            speed_min=1,
         ),
     ),
-    basic_speed_min=1,
     combined_speed_min=0,
     combined_max=4,
     default_colours=MUSIC_PALETTE,
     start_effect=0,
+    combined_families=SAME_FAMILIES,
 )

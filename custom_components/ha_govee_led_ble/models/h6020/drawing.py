@@ -8,8 +8,19 @@ from ...protocol.writers.drawing import RGB_SIZE, Layer, png
 from ...protocol.writers.effect_bodies import Subtype
 from .. import action_labels
 from ..authoring import Slider
-from ..drawing import Canvas, Drawing
-from ..vocab import RED
+from ..drawing import (
+    Area,
+    Canvas,
+    Direction,
+    Drawing,
+    Gradient,
+    Targets,
+)
+from ..vocab import (
+    BLUE,
+    GREEN,
+    RED,
+)
 
 _OUTER_CAPACITY = int(schema_root("h6020").RasterCapacity.outer)
 _LAYERS = 10
@@ -77,15 +88,42 @@ def _body(canvas: Canvas, background: Rgb, brightness: int, mode: int, layers: t
     return serialize(drawing, _WORD + size)
 
 
+_GRADIENT = Gradient(
+    colours=(RED, GREEN, BLUE),
+    fewest=2,
+    most=3,
+    areas=(
+        Area(
+            0,
+            0,
+            _WIDTH,
+            _HEIGHT,
+            smallest=(5, 5),
+            directions=(
+                Direction("Up", "up"),
+                Direction("Down", "down"),
+                Direction("Left", "left"),
+                Direction("Right", "right"),
+                Direction("Up and left", "up_left"),
+                Direction("Up and right", "up_right"),
+                Direction("Down and left", "down_left"),
+                Direction("Down and right", "down_right"),
+                Direction("Outward", "outward"),
+                Direction("Inward", "inward"),
+                Direction("Along the drag", "along_line"),
+            ),
+        ),
+    ),
+)
+
 DRAWING = Drawing(
-    Canvas(_WIDTH, _HEIGHT, _LAYERS, speed_min=0),
+    Canvas(_WIDTH, _HEIGHT, _LAYERS, speed_min=1),
     _body,
     duration=Slider(100, 25000, 3000),
-    slowest=0,
+    slowest=1,
     start_action=0,
-    retarget_actions={"all": _STILL, "lamp": _STILL, "base": _STILL},
     actions={"all": _LAMP_ACTIONS, "lamp": _LAMP_ACTIONS, "base": (_STILL, 0, 3, 4)},
-    targets={"lamp": (0, _BASE), "base": (_BASE, _WIDTH * _HEIGHT)},
+    targets=Targets({"lamp": (0, _BASE), "base": (_BASE, _WIDTH * _HEIGHT)}, kept_on_move=True),
     mixed={"background": _OUTER_CAPACITY, "frame": _LAYERS, "foreground": _OUTER_CAPACITY},
     action_names=_ACTION_NAMES,
     speed=50,
@@ -98,4 +136,6 @@ DRAWING = Drawing(
     moving_speed=None,
     subtype=Subtype.native_layers,
     pictures=False,
+    apply_to_all=False,
+    gradient=_GRADIENT,
 ).editor

@@ -9,9 +9,7 @@ from ..frame import child, rgb_node, serialize_frame
 Music = load_generated_class("plain_music", "PlainMusic")
 
 
-def music_selector(
-    mode_id: int, sensitivity: int, *, automatic: Rgb, calm: bool = False, colour: Rgb | None = None
-) -> bytes:
+def music_selector(mode_id: int, sensitivity: int, *, automatic: Rgb, calm: bool, colour: Rgb | None) -> bytes:
     """`automatic` is sent by a mode that carries a colour and is started without one."""
     root = Music()
     body = root.body = child(Music.MusicSelector, root)
@@ -29,5 +27,5 @@ class Selector:
 
     automatic: Rgb
 
-    def __call__(self, mode_id: int, sensitivity: int, *, calm: bool = False, colour: Rgb | None = None) -> bytes:
+    def __call__(self, mode_id: int, sensitivity: int, *, calm: bool, colour: Rgb | None) -> bytes:
         return music_selector(mode_id, sensitivity, automatic=self.automatic, calm=calm, colour=colour)

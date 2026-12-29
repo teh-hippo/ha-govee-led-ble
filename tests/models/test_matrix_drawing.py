@@ -224,7 +224,7 @@ def test_raster_mixed_banks_use_full_canvas_and_local_ordinals() -> None:
         {**layer, "role": "frame", "duration": 25000, "action": 8},
         {**layer, "role": "foreground", "target": "base", "pixels": [None] * 230 + [[0, 255, 0]], "action": 4},
         {**layer, "role": "background", "target": "lamp"},
-        {**layer, "role": "frame", "speed": 0, "duration": 100},
+        {**layer, "role": "frame", "speed": 1, "duration": 100},
     ]
     payload = _payload(RASTER, content)
     ((_, envelope),) = word_indexed_uploads(fragment_word_indexed(0x58, payload))
@@ -235,7 +235,7 @@ def test_raster_mixed_banks_use_full_canvas_and_local_ordinals() -> None:
     assert root.top.layers[0].record.kind == 2
     assert [item.record.ordinal for item in root.middle.layers] == [1, 2]
     assert root.middle.layers[0].record.duration == 25000
-    assert root.middle.layers[1].record.speed == 0
+    assert root.middle.layers[1].record.speed == 1
     assert bytes.fromhex("08326401a8610000") in payload
     base = root.bottom.layers[0].record
     assert (base.kind, base.ordinal) == (3, 1)
@@ -256,8 +256,7 @@ def test_raster_mixed_banks_use_full_canvas_and_local_ordinals() -> None:
         ("coordinates", {"pixels": [None] * 132}),
         ("curtain", {"action": 9}),
         ("raster", {"pixels": [[255, 0, 0]] * 210}),
-        ("raster", {"target": "base"}),
-        ("raster", {"target": "base", "action": 2, "pixels": [None] * 230 + [[0, 255, 0]]}),
+        ("raster", {"speed": 0}),
         ("raster", {"role": "frame"}),
         ("raster", {"duration": 101}),
         ("raster", {"duration": 25010}),
@@ -271,6 +270,16 @@ def test_invalid_layer_is_not_encoded(format, change) -> None:
     content["layers"][0].update(change)
     with pytest.raises(EffectError):
         _payload(model, content)
+
+
+def test_a_layer_moved_to_another_part_keeps_its_action_and_paint() -> None:
+    content = catalogue(RASTER)["drawing"]["content"]
+    content["layers"][0].update(target="base", action=2)  # an action the lamp part offers and the base does not
+    payload = _payload(RASTER, content)
+    ((_, envelope),) = word_indexed_uploads(fragment_word_indexed(0x58, payload))
+    root = parse_exact(schema_root(RASTER.schema).WordIndexedUploadBody, envelope).drawing.effect.body
+    [record] = [layer.record for layer in root.middle.layers]
+    assert (record.kind, record.action) == (3, 2)
 
 
 @pytest.mark.parametrize(

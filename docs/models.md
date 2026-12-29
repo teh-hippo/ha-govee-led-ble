@@ -122,8 +122,8 @@ A name says what happens on the wire or to state, so the lamp's folder reads wit
 
 ## Named fields, not byte strings
 
-Every value sent to a lamp is a named setting, never a hex or byte string to decode.  Colours are named (`RED`,
-`MUSIC_PALETTE`), and a music preset names its settings as the lamp's schema does:
+Every value sent to a lamp is a named setting, never a hex or byte string to decode.  Colours are named (`RED`, or the lamp's
+own `MUSIC_PALETTE`), and a music preset names its settings as the lamp's schema does:
 
 ```python
 MusicMode("rhythm", _WIRE.BacklightMode.rhythm, MusicPreset(MUSIC_PALETTE, {"style": _WIRE.BacklightStyle.soft}), ...)

@@ -2,13 +2,14 @@
 
 from typing import TYPE_CHECKING
 
+from ..protocol.writers import standard_commands
 from .video import Video
-from .vocab import GAME, MOVIE, VideoSetting
+from .vocab import VideoMode, VideoSetting
 
 if TYPE_CHECKING:
     from .product import Resolved
 
-_MODES = {mode.slug: mode for mode in (MOVIE, GAME)}
+_SOURCES = standard_commands.Selectors.VideoSource
 
 
 def bind_video(model: Resolved) -> Video | None:
@@ -30,7 +31,7 @@ def bind_video(model: Resolved) -> Video | None:
         if offered
     }
     return Video(
-        modes=tuple(_MODES[slug] for slug in spec.modes),
+        modes=tuple(VideoMode(slug, _SOURCES[slug], label) for slug, label in spec.modes),
         contract=spec.contract,
         white_balance=spec.white_balance,
         blank_screen=spec.blank_screen,
@@ -39,6 +40,7 @@ def bind_video(model: Resolved) -> Video | None:
         registers=frozenset(registers),
         whole_brightness=spec.whole_brightness,
         controls=spec.controls,
+        mode_settings=spec.mode_settings,
         preserve_edge_pair=spec.edges.preserve_pair if spec.edges else False,
         edge_editor=spec.edges.editor if spec.edges else None,
     )

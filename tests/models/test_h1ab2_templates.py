@@ -22,7 +22,7 @@ def _layers(preset_id: int):
 
 
 def test_sparkle_uploads_the_rainbow_at_its_editor_speed() -> None:
-    assert layered_effect_body(_layers(15), None) == bytes.fromhex(
+    assert layered_effect_body(_layers(15)) == bytes.fromhex(
         f"02 2c 00 02 0a05 02 01 ff0003c80101 01 c80107 {_RAINBOW} 0000c8 0000ef00"
         "1a 00 00 0001 00 01 141400001414 00 001401 0000ff 000080 00008000"
     )
@@ -55,7 +55,9 @@ def test_meteor_shower_settings_change_only_the_first_three_meteors() -> None:
     content["template"]["settings"].update(Speed=210, Direction="Anticlockwise")
     after = compile_content(model, content).intent
     assert isinstance(before, LayeredEffect) and isinstance(after, LayeredEffect)
-    assert [layer.selection for layer in before.layers] == [QuantitySelection(8)] * 3 + [QuantitySelection(1)] * 2
+    assert [layer.selection for layer in before.layers] == [QuantitySelection(8, continuous=False)] * 3 + [
+        QuantitySelection(1, continuous=False)
+    ] * 2
     assert [layer.applied_area & 0x0F for layer in after.layers] == [9, 5, 2, 6, 8]
     assert [layer.movements[1].speed for layer in after.layers] == [210] * 3 + [252] * 2
     assert after.layers[3:] == before.layers[3:]

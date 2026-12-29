@@ -25,6 +25,7 @@ from custom_components.ha_govee_led_ble.effects.layers import preset_layer_conte
 from custom_components.ha_govee_led_ble.effects.scenes import catalogue_content
 from custom_components.ha_govee_led_ble.effects.templates import layered_template, music_template
 from custom_components.ha_govee_led_ble.models import catalogue, registry
+from custom_components.ha_govee_led_ble.models.authoring import PALETTE_MUSIC
 from custom_components.ha_govee_led_ble.models.catalogue import Scene as CatalogueScene
 from custom_components.ha_govee_led_ble.models.catalogue import SceneType, scenes
 from custom_components.ha_govee_led_ble.models.editing import EffectError
@@ -33,8 +34,8 @@ from custom_components.ha_govee_led_ble.models.h617a.palette import PALETTE as S
 from custom_components.ha_govee_led_ble.models.h8604.video import BOX
 from custom_components.ha_govee_led_ble.models.identity import discovery_sku
 from custom_components.ha_govee_led_ble.models.lamp_presets import LampPreset
-from custom_components.ha_govee_led_ble.models.music import Span, bind_music
-from custom_components.ha_govee_led_ble.models.music_replies import InlineMusicObservation
+from custom_components.ha_govee_led_ble.models.music import BY_LAMP, Span, bind_music
+from custom_components.ha_govee_led_ble.models.music_replies import InlineMusicObservation, described_music
 from custom_components.ha_govee_led_ble.models.product import (
     Declaration,
     Design,
@@ -46,17 +47,25 @@ from custom_components.ha_govee_led_ble.models.product import (
     Specification,
     Unit,
     Video,
+    as_picked,
 )
-from custom_components.ha_govee_led_ble.models.scenes import SceneMenu, SceneRoute, SceneRoutes, bind_scenes
+from custom_components.ha_govee_led_ble.models.scenes import (
+    ANY_FORMAT,
+    EVERY_SCENE_OPERATION,
+    SceneMenu,
+    SceneRoutes,
+    bind_scenes,
+)
 from custom_components.ha_govee_led_ble.models.static_colour import (
     Flagged,
     FlaggedOrLowest,
     colour_from_mode_reply_not_mode_0b,
 )
+from custom_components.ha_govee_led_ble.models.status import EVERY_SECTION
 from custom_components.ha_govee_led_ble.models.video import WhiteBalanceScale
 from custom_components.ha_govee_led_ble.models.vocab import (
     ACK,
-    MUSIC_PALETTE,
+    RED,
     Capability,
     Clock,
     Control,
@@ -90,6 +99,7 @@ from custom_components.ha_govee_led_ble.protocol.writers import (
     standard_queries,
     video_settings,
 )
+from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import composed_scene
 from custom_components.ha_govee_led_ble.runtime import status
 from custom_components.ha_govee_led_ble.runtime.intents import (
     DISPLAY_SETTING,
@@ -125,6 +135,8 @@ from tests.lamps import DIRECT_VIDEO, HPAGES, HRGBIC, INDEXED_PARTS, PARTS
 from tests.lamps.layered import BLANK_LAYER
 from tests.lamps.music import ENERGETIC_WITH_PALETTE, strip_music
 from tests.lamps.picture import CAPTURE_REGION_VIDEO
+from tests.lamps.recipes import MUSIC_PALETTE
+from tests.lamps.settings import POWER_ON
 from tests.templates import templates
 lazy from tests.models.check import check
 
@@ -143,6 +155,7 @@ def _music_model(music: tuple[MusicMode, ...], lights: int = 15) -> Resolved:
                 Operations.music,
                 sensitivity=Span(0, 99, 99),
                 confirm=Reports.mode,
+                upload_reply="status" if any(mode.preset for mode in music) else None,
                 kept_sensitivity=None,
                 keeps_choices=False,
                 keeps_colour=False,
@@ -175,25 +188,40 @@ def _needs_reading(model: Resolved, register: Register) -> bool:
 )
 def test_scene_operation_admission(kind: SceneType, version: int, operation: int, default: bool) -> None:
     scene = CatalogueScene("Test", 23, kind, b"", scene_format=version)
-    plain = replace(SceneRoutes.select_or_upload, scene_formats=frozenset({0}))
+    plain = SceneRoutes.scenes_by_upload(
+        operations=EVERY_SCENE_OPERATION,
+        scene_formats=frozenset({0}),
+        compose=composed_scene,
+        confirm_start=False,
+        upload_reply="status",
+    )
     assert (
         bind_scenes(
             SceneMenu("test"),
             plain,
             confirm=Reports.mode,
             speed_names=(),
+            start=Operations.scene_selector,
+            edited_start=None,
         ).accepts(scene)
         is default
     )
     axis = bind_scenes(
         SceneMenu("test"),
-        SceneRoute.of(frozenset({operation})),
+        SceneRoutes.scenes_by_upload(
+            operations=frozenset({operation}),
+            scene_formats=ANY_FORMAT,
+            compose=composed_scene,
+            confirm_start=False,
+            upload_reply="status",
+        ),
         confirm=Reports.mode,
         speed_names=(),
+        start=Operations.scene_selector,
+        edited_start=None,
     )
     assert axis.accepts(scene)
     assert not replace(axis, operations=frozenset()).accepts(scene)
-    assert replace(axis, uploads=False).accepts(scene) is (kind is SceneType.PLAIN)
 
 
 @pytest.mark.parametrize("sku", ["H617A", "H6020", "H6102", "H6125", "H60A6", "H7020", "H7029"])
@@ -220,6 +248,19 @@ def test_h6102_scene_report_uses_resolved_layout(firmware: str, code: int) -> No
     reply = status.decode(model, frame(0xAA, 5, 4, 7, 1))
     assert isinstance(reply, status.Reply)
     assert reply.fields["mode"] == ("scene", code)
+
+
+def test_h6102_without_a_protocol_id_sends_music_speed_zero_whatever_a_design_holds() -> None:
+    model = resolve_for(registry.MODELS["H6102"], protocol=None)
+    assert model.palette is not None
+    music = next(family for family in model.palette.families if family.code == PALETTE_MUSIC.code)
+    colours = [[1, 2, 3]] * music.palette_min
+    content = {"kind": "palette", "family": music.code, "style": music.start_style, "palette": colours}
+
+    def sent(speed: int) -> list[bytes]:
+        return frames(model, compile_content(model, {**content, "speed": speed}, diy_code=1).intent)
+
+    assert sent(0) == sent(80)
 
 
 @pytest.mark.parametrize(
@@ -255,7 +296,7 @@ def test_h7046_music_companions_and_sensitivity(
     palette = ((1, 2, 3), (4, 5, 6), (7, 8, 9), (10, 11, 12))
     intent = MusicIntent(slug, 90, palette=palette[:count], parameters=parameters)
     selector = frame(0x33, 0x05, 0x13, data[0], 90)
-    assert frames(model, intent)[1:] == [*fragment_byte_indexed(0x41, data), selector]
+    assert frames(model, intent) == [*fragment_byte_indexed(0x41, data), selector]
     assert frames(model, MusicIntent(slug, 90, sensitivity_only=True)) == [selector]
 
 
@@ -265,7 +306,7 @@ def test_h6042_music_repeats_style_and_bass_in_the_selector(protocol: ProtocolId
     options = (("style", "soft"), ("heavy_bass", True))
     intent = MusicIntent("rhythm", 90, palette=((1, 2, 3),), parameters=options)
     selector = frame(0x33, 5, 0x13, 90, 75, 1, 1)
-    assert frames(model, intent)[1:] == [*fragment_byte_indexed(0x41, bytes.fromhex("4b 01 01 02 03 01 01")), selector]
+    assert frames(model, intent) == [*fragment_byte_indexed(0x41, bytes.fromhex("4b 01 01 02 03 01 01")), selector]
     assert frames(model, MusicIntent("rhythm", 90, parameters=options, sensitivity_only=True)) == [selector]
     reply = status.decode(model, frame(0xAA, 5, 0x13, 90, 75, 1, 1))
     assert isinstance(reply, status.Reply)
@@ -477,10 +518,14 @@ def test_h6053_music_targets_match_the_bar_switches(protocol: str, selector: int
     assert model.music
     rhythm = next(mode for mode in model.music.modes if mode.slug == "rhythm")
     with pytest.raises(ValueError, match="distinct positive masks"):
-        replace(rhythm, colour_targets={"left_bar": 1, "right_bar": 1})
+        replace(
+            rhythm,
+            colour_targets={"left_bar": 1, "right_bar": 1},
+            colour_target_labels={"left_bar": "Left Bar", "right_bar": "Right Bar"},
+        )
     for target, mask in (("left_bar", 1), ("right_bar", 16), ("both", 17)):
         intent = MusicIntent("rhythm", 50, colour_target=target, colour=(1, 2, 3))
-        assert frames(model, intent)[1:] == [frame(0x33, 5, selector, code, 50, 0, 1, mask, 1, 2, 3)]
+        assert frames(model, intent) == [frame(0x33, 5, selector, code, 50, 0, 1, mask, 1, 2, 3)]
 
 
 def test_h6046_whole_bar_mode_reads_segmented_kelvin() -> None:
@@ -521,7 +566,7 @@ def test_h6046_accepts_a_palette_scene_upload_and_its_acknowledgement() -> None:
     key, scene = next((key, scene) for key, scene in model.scenes.by_name.items() if scene.template == (1172, 1234))
 
     sent = frames(model, Scene(key))
-    assert guard(model.schema, sent) == sent
+    assert guard(model.schema, sent, frozenset({Transfer.BYTE_INDEX})) == sent
     assert sent[0][4] == 0x01
     assert sent[-1] == standard_commands.scene_selector(scene.code)
     assert status.reply_keys(model, sent) == [None] * (len(sent) - 2) + [("ack", 0xA3, 0x01), ("ack", 0x33, 5)]
@@ -532,10 +577,10 @@ def test_h6046_accepts_a_palette_scene_upload_and_its_acknowledgement() -> None:
 def test_h6046_admits_structural_graffiti_uploads() -> None:
     model = resolve_for(registry.MODELS["H6046"], protocol="1/1")
     sent = effect_bodies.graffiti_scene(bytes.fromhex("01000000000000000100000000")).frames
-    assert guard(model.schema, sent) == sent
+    assert guard(model.schema, sent, frozenset({Transfer.BYTE_INDEX})) == sent
     assert status.reply_keys(model, sent) == [None] * (len(sent) - 1) + [("ack", 0xA3, 0x07)]
     with pytest.raises(RefusedFrameError):
-        guard(HPAGES.schema, sent)
+        guard(HPAGES.schema, sent, frozenset({Transfer.BYTE_INDEX}))
 
 
 def test_indexed_parts_are_written_independently() -> None:
@@ -609,10 +654,10 @@ def test_h6179_accepts_only_inline_whole_music_writes(mode: int, accepted: bool)
     raw = bytes([0x33, 0x05, 0x0E, mode, 42]) + bytes(14)
     packet = raw + bytes([xor_checksum(raw)])
     if accepted:
-        assert guard("h6179", [packet]) == [packet]
+        assert guard("h6179", [packet], frozenset({Transfer.BYTE_INDEX})) == [packet]
     else:
         with pytest.raises(RefusedFrameError):
-            guard("h6179", [packet])
+            guard("h6179", [packet], frozenset({Transfer.BYTE_INDEX}))
 
 
 @pytest.mark.parametrize(("sensitivity", "colour_flag"), [(99, 2), (255, 0), (255, 255)])
@@ -649,12 +694,12 @@ def test_models_found() -> None:
 def test_rgbic_energetic_companion_precedes_selector_only_when_requested() -> None:
     model = _music_model((ENERGETIC_WITH_PALETTE,))
     intent = MusicIntent("energetic")
-    selector = frames(resolve_for(HRGBIC), intent)[1:]
+    selector = frames(resolve_for(HRGBIC), intent)
     assert len(selector) == 1 and selector[0][:5] == bytes.fromhex("33 05 13 05 63")
     body = bytes.fromhex("05 07 ff0000 ff7f00 ffff00 00ff00 0000ff 00ffff 8b00ff 01 00")
-    assert frames(model, intent)[1:] == fragment_byte_indexed(0x41, body) + selector
+    assert frames(model, intent) == fragment_byte_indexed(0x41, body) + selector
     edited = replace(intent, palette=((1, 2, 3),))
-    assert frames(model, edited)[1:] == fragment_byte_indexed(0x41, bytes.fromhex("05 01 010203 01 00")) + selector
+    assert frames(model, edited) == fragment_byte_indexed(0x41, bytes.fromhex("05 01 010203 01 00")) + selector
 
 
 @pytest.mark.parametrize(
@@ -1019,8 +1064,8 @@ def test_preset_sensitivity_skips_upload(sku: str, protocol: str, firmware: str,
     assert len(presets) == uploads
     for mode in presets:
         only = MusicIntent(mode.slug, 37, sensitivity_only=True)
-        start = frames(model, MusicIntent(mode.slug, 37))[1:][-1]
-        assert start[:4] == bytes((0x33, 0x05, selector(mode.code, 37)[2], mode.code))
+        start = frames(model, MusicIntent(mode.slug, 37))[-1]
+        assert start[:4] == bytes((0x33, 0x05, selector(mode.code, 37, calm=False, colour=None)[2], mode.code))
         assert frames(model, only) == [start]
 
 
@@ -1031,7 +1076,7 @@ def test_h1ab2_day_and_night_speed() -> None:
     assert mode and mode.preset
     assert mode.preset.settings["speed"] == 50
     assert (mode.parameters["speed"].minimum, mode.parameters["speed"].maximum) == (1, 100)
-    body = b"".join(packet[2:-1] for packet in frames(model, MusicIntent(mode.slug))[1:][:-1])
+    body = b"".join(packet[2:-1] for packet in frames(model, MusicIntent(mode.slug))[:-1])
     assert bytes((cast(int, mode.preset.settings["piece_count"]), 50, 0)) in body
 
 
@@ -1049,7 +1094,7 @@ def test_floor_lamp_preset_sensitivity_skips_upload(sku: str, protocol: str, fir
     assert model.music
     for slug in ("skittles", "torch", "candy_crush", "fusion", "shiny", "separation"):
         full = MusicIntent(slug, 37)
-        packets = frames(model, full)[1:]
+        packets = frames(model, full)
         assert len(packets) > 1
         assert packets[-1][:3] == bytes.fromhex("33 05 0f")
         assert frames(model, replace(full, sensitivity_only=True)) == [packets[-1]]
@@ -1384,15 +1429,15 @@ def test_h6144_colour_brightness_and_music_gates() -> None:
     assert Capability.SEGMENT_BRIGHTNESS in current.capabilities
     assert frames(current, Brightness(50)) == [frame(0x33, 4, 136)]
     assert frames(bk, Brightness(50)) == [frame(0x33, 4, 50)]
-    assert frames(current, MusicIntent("energetic", sensitivity=50))[1:] == [frame(0x33, 5, 0x11, 16, 50)]
-    assert frames(current, MusicIntent("rhythm", sensitivity=50, calm=True))[1:] == [frame(0x33, 5, 0x11, 17, 50, 1, 0)]
-    assert frames(current, MusicIntent("spectrum", sensitivity=50, colour=(17, 34, 51)))[1:] == [
+    assert frames(current, MusicIntent("energetic", sensitivity=50)) == [frame(0x33, 5, 0x11, 16, 50)]
+    assert frames(current, MusicIntent("rhythm", sensitivity=50, calm=True)) == [frame(0x33, 5, 0x11, 17, 50, 1, 0)]
+    assert frames(current, MusicIntent("spectrum", sensitivity=50, colour=(17, 34, 51))) == [
         frame(0x33, 5, 0x11, 18, 50, 1, 17, 34, 51)
     ]
-    assert frames(bk, MusicIntent("energetic", sensitivity=50))[1:] == [frame(0x33, 5, 0x13, 5, 50, 0, 0)]
+    assert frames(bk, MusicIntent("energetic", sensitivity=50)) == [frame(0x33, 5, 0x13, 5, 50, 0, 0)]
     assert below_1_04_00.scenes is not None and not below_1_04_00.scenes.uploads
     assert below_1_06_00.scenes is not None and below_1_06_00.scenes.uploads
-    assert current.scenes is not None and current.scenes.uploads and current.scenes.scene_formats == {0, 1}
+    assert current.scenes is not None and current.scenes.uploads and current.scenes.scene_formats == frozenset({0, 1})
     code_two = resolve_for(model, protocol="1/2", firmware="1.03.99", hardware="1.00.00")
     telink_music = resolve_for(model, protocol="1/1", firmware="1.07.00", hardware="1.00.00")
     bk_below_1_04_00 = resolve_for(model, protocol="2/1", firmware="1.03.99", hardware="2.01.00")
@@ -1709,7 +1754,7 @@ def test_missing_protocol_on_goods_types_17_to_19_reads_power_alone(sku: str, fi
     assert [(step.read, step.clock) for step in model.status.polled] == [(Read.POWER, Clock.EVERY_POLL)]
     assert model.recovery_settings == ()
     refresh = model.status.power_refresh
-    assert refresh is not None
+    assert callable(refresh)
     assert refresh(True) == refresh(False) == (Read.COLOUR_MODE,)
     assert model.evidence(Capability.BRIGHTNESS) == ACK
 
@@ -2011,26 +2056,30 @@ def test_schema_refuses_unlisted_queries_commands_uploads_and_replies(model: Pro
     for read in set(Read) - readable:
         for request in _requests().get(read, frozenset()) - own:  # one request can serve two reads
             with pytest.raises(RefusedFrameError):
-                guard(model.schema, [request])
+                guard(model.schema, [request], frozenset({Transfer.BYTE_INDEX}))
 
     if not any("hdr_contrast" in resolved.video_settings for resolved in resolved_all):
         with pytest.raises(RefusedFrameError):
-            guard(model.schema, [CONTRAST.encode(1)])
+            guard(model.schema, [CONTRAST.encode(1)], frozenset({Transfer.BYTE_INDEX}))
 
     if not any(VideoSetting.BLACK_BORDER in resolved.video_settings for resolved in resolved_all):
         for enabled in (False, True):
             with pytest.raises(RefusedFrameError):
-                guard(model.schema, [video_settings.black_border(enabled)])
+                guard(model.schema, [video_settings.black_border(enabled)], frozenset({Transfer.BYTE_INDEX}))
 
     if not any(
         resolved.video is not None and isinstance(resolved.video.white_balance, WhiteBalanceScale)
         for resolved in resolved_all
     ):
         with pytest.raises(RefusedFrameError):
-            guard(model.schema, [standard_queries.query(DISPLAY_SETTING, setting="white_balance_position")])
+            guard(
+                model.schema,
+                [standard_queries.query(DISPLAY_SETTING, setting="white_balance_position")],
+                frozenset({Transfer.BYTE_INDEX}),
+            )
         for position in (1, 50, 100):
             with pytest.raises(RefusedFrameError):
-                guard(model.schema, [video_settings.white_balance_position(position)])
+                guard(model.schema, [video_settings.white_balance_position(position)], frozenset({Transfer.BYTE_INDEX}))
 
     _check_segment_query_bounds(model)
 
@@ -2040,7 +2089,7 @@ def test_schema_refuses_unlisted_queries_commands_uploads_and_replies(model: Pro
         if domain.name not in used_query_domains:
             raw = bytes([0xAA, int(domain), 1 if "segments" in domain.name else 0]) + bytes(16)
             with pytest.raises(RefusedFrameError):
-                guard(model.schema, [raw + bytes((xor_checksum(raw),))])
+                guard(model.schema, [raw + bytes((xor_checksum(raw),))], frozenset({Transfer.BYTE_INDEX}))
 
     # Unlisted 0x33 command opcodes must be refused.
     used_ops = _used_command_ops(resolved_all)
@@ -2048,7 +2097,7 @@ def test_schema_refuses_unlisted_queries_commands_uploads_and_replies(model: Pro
         if opcode not in used_ops:
             raw = bytes([0x33, opcode]) + bytes(17)
             with pytest.raises(RefusedFrameError):
-                guard(model.schema, [raw + bytes((xor_checksum(raw),))])
+                guard(model.schema, [raw + bytes((xor_checksum(raw),))], frozenset({Transfer.BYTE_INDEX}))
 
     # Unlisted A3 upload subtypes must be refused by UploadBody.
     used_subtypes = _used_upload_subtypes(resolved_all)
@@ -2085,12 +2134,13 @@ def test_only_hdmi_box_models_take_enclosure_writes() -> None:
     for model in MODELS:
         if not any("hdmi_box_light" in resolved.reads for resolved in model.variants):
             with pytest.raises(RefusedFrameError):
-                guard(model.schema, [BOX.encode((True, 50, False, 1))])
+                guard(model.schema, [BOX.encode((True, 50, False, 1))], frozenset({Transfer.BYTE_INDEX}))
 
 
 def _check_segment_query_bounds(model: Product) -> None:
     variants = [m for m in model.variants if Read.SEGMENTS in m.reads]
     for query_fn in {m.status.queries.segments for m in variants}:
+        assert query_fn is not None
         matching = [m for m in variants if m.status.queries.segments is query_fn]
         max_pages = max(
             (
@@ -2101,14 +2151,14 @@ def _check_segment_query_bounds(model: Product) -> None:
             // m.status.page_size
             for m in matching
         )
-        if model.connection.sections_to_read:
+        if model.connection.sections_to_read != EVERY_SECTION:
             # Two signed output counts can exceed the editor's layout.
-            guard(model.schema, [query_fn(max_pages + 1)])
+            guard(model.schema, [query_fn(max_pages + 1)], frozenset({Transfer.BYTE_INDEX}))
             size = matching[0].status.page_size
             max_pages = (2 * 127 + size - 1) // size
-            guard(model.schema, [query_fn(max_pages)])
+            guard(model.schema, [query_fn(max_pages)], frozenset({Transfer.BYTE_INDEX}))
         with pytest.raises(RefusedFrameError):
-            guard(model.schema, [query_fn(max_pages + 1)])
+            guard(model.schema, [query_fn(max_pages + 1)], frozenset({Transfer.BYTE_INDEX}))
 
 
 def _used_query_domains(resolved_all: tuple[Resolved, ...]) -> set[str]:
@@ -2116,7 +2166,7 @@ def _used_query_domains(resolved_all: tuple[Resolved, ...]) -> set[str]:
     domains: set[str] = set()
     for m in resolved_all:
         refresh = m.status.power_refresh
-        reread = {*refresh(True), *refresh(False)} if refresh else set()
+        reread = {*refresh(True), *refresh(False)} if callable(refresh) else set()
         queries = [(read, False) for read in m.reads] + [(read, True) for read in reread]
         for read, standalone in queries:
             query = Query(read, group=1 if read == Read.SEGMENTS else 0, standalone=standalone)
@@ -2218,9 +2268,10 @@ def _used_upload_subtypes(resolved_all: tuple[Resolved, ...]) -> set[int]:
 def _requests() -> Mapping[str, frozenset[bytes]]:
     """Every way a lamp asks for each read."""
     found: defaultdict[str, set[bytes]] = defaultdict(set)
-    found[Read.BULK_STATUS].add(bulk_status.query())
     for model in MODELS:
         for resolved in model.variants:
+            if resolved.bulk_domains:
+                found[Read.BULK_STATUS].add(bulk_status.query(resolved.bulk_domains))
             for read in resolved.reads:
                 found[read] |= {*frames(resolved, Query(read, group=int(read == Read.SEGMENTS)))}
     return {read: frozenset(sent) for read, sent in found.items()}
@@ -2262,6 +2313,8 @@ def test_music_palette_edit_keeps_unedited_companion_settings() -> None:
         palette_range=(1, 8),
         default_calm=False,
         sensitivity_alone=False,
+        starts=BY_LAMP,
+        upload=effect_bodies.music_body,
     )
     model = _music_model((custom,), 30)
 
@@ -2276,8 +2329,14 @@ def _with_setting(setting: Operation) -> Resolved:
 
 
 def test_standalone_power_on_queries_and_replies_decode_valid_and_unknown_values() -> None:
-    standalone_0 = _with_setting(Operations.power_return("previous", "on", "off", readable=True))
-    standalone_2 = _with_setting(Operations.power_return_state("previous", "on", "off"))
+    standalone_0 = _with_setting(
+        Operations.power_return(POWER_ON, recover=True, required=False, readable=True, trusts_ack=False, ack_each=False)
+    )
+    standalone_2 = _with_setting(
+        Operations.power_return_state(
+            POWER_ON, recover=True, required=False, readable=True, trusts_ack=False, ack_each=False
+        )
+    )
     assert frames(standalone_0, Query(Read.POWER_ON_BEHAVIOUR))[0].hex() == "aa410000000000000000000000000000000000eb"
     assert frames(standalone_2, Query(Read.POWER_ON_BEHAVIOUR))[0].hex() == "aa410200000000000000000000000000000000e9"
     assert status.reply_keys(standalone_2, frames(standalone_2, Query(Read.POWER_ON_BEHAVIOUR))) == [
@@ -2344,10 +2403,33 @@ def test_memory_dialect_writes_the_flag_directly_and_cannot_replay_three_state_o
 @pytest.mark.parametrize("variable", [True, False])
 def test_configured_strings_resolves_the_layout_without_a_physical_count(variable: bool) -> None:
     def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
-        installation = via.strings((1, 2), bulbs=15, nominal=30, reported=range(1, 3))
+        installation = via.strings(
+            (1, 2),
+            bulbs=15,
+            nominal=30,
+            reported=range(1, 3),
+            visible_default=True,
+            enabled_default=True,
+            reported_in=Read.CONFIGURED_STRINGS,
+            writer=via.configured_strings,
+            confirm=Read.CONFIGURED_STRINGS,
+        )
         yield spec.layout(lights=installation.lights)
-        yield spec.light(power=via.power, confirm_rgb=None, confirm_white=None)
-        yield spec.sections(installation.lights if variable else 14, confirm=Read.SEGMENTS, confirm_brightness=None)
+        yield spec.light(
+            power=via.power,
+            brightness=via.percent(confirm=read.ack),
+            confirm_power=read.power,
+            confirm_rgb=None,
+            confirm_white=None,
+        )
+        yield spec.brush(RED)
+        yield spec.sections(
+            installation.lights if variable else 14,
+            confirm=Read.SEGMENTS,
+            confirm_brightness=None,
+            white_reach=as_picked,
+            brightness_reach=as_picked,
+        )
         yield spec.settings(installation)
 
     model = replace(PARTS, describe=describe)
@@ -2361,7 +2443,14 @@ def test_configured_strings_resolves_the_layout_without_a_physical_count(variabl
 def test_inherited_music_sensitivity_follows_a_resolved_limit() -> None:
     def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
         yield spec.layout(lights=15)
-        yield spec.light(power=via.power, confirm_rgb=None, confirm_white=None)
+        yield spec.light(
+            power=via.power,
+            brightness=via.percent(confirm=read.ack),
+            confirm_power=read.power,
+            confirm_rgb=None,
+            confirm_white=None,
+        )
+        yield spec.reports(read.music(described_music))
         yield spec.music(
             strip_music,
             via.music,
@@ -2371,6 +2460,7 @@ def test_inherited_music_sensitivity_follows_a_resolved_limit() -> None:
             keeps_choices=False,
             keeps_colour=False,
             start_mode="energetic",
+            upload_reply="status",
         )
 
     model = replace(HRGBIC, describe=describe)
@@ -2419,3 +2509,10 @@ def test_h607c_part_music_lists_the_extra_effect_after_fantasy() -> None:
     for part, effect in (("pole", "torch"), ("base", "whirlwind")):
         choices = [choice.slug for choice in paired.parts[part]]
         assert choices[choices.index("fantasy") + 1] == effect
+
+
+@pytest.mark.parametrize("sku", registry.MODELS)
+def test_a_lamp_without_uploads_can_select_every_scene_it_takes(sku: str) -> None:
+    for variant in registry.MODELS[sku].variants:
+        if (scenes := variant.scenes) and not scenes.uploads:
+            assert all(scenes.by_selector(each) for each in scenes.by_name.values() if scenes.accepts(each))

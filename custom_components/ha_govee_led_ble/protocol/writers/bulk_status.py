@@ -8,7 +8,7 @@ from ..frame import child, serialize_frame
 Bulk = load_generated_class("bulk_status", "BulkStatus")
 
 
-def query(domains: Iterable[str] = ()) -> bytes:
+def query(domains: Iterable[str]) -> bytes:
     """Keep the caller's selector order; the count is for extras, not base records."""
     root = Bulk.Query()
     root.body = child(Bulk.QueryBody, root)

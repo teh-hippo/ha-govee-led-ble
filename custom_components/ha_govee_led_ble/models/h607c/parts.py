@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Any
 from ...protocol.writers import parts
 from ..part_status import packed_switches
 from ..status import PartStatus, Read
+from ..vocab import ACK
 
 if TYPE_CHECKING:
     from ..product import Resolved
@@ -21,4 +22,6 @@ PARTS = PartStatus(
     individual=True,
     remembers_appearance=False,
     lowest_section_level=0,
+    confirm=ACK,
+    restore_order="as listed",
 )

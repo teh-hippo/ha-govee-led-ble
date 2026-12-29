@@ -1,5 +1,7 @@
 import {
   advancedLayerLabels,
+  clampDistance,
+  clampFillPattern,
   cloneLayer,
   nextAdvancedLayerLabel,
   setAdvancedLayerLabel,
@@ -29,6 +31,13 @@ export class AdvancedEffectEditorController {
       return;
     }
     installAdvancedLayerLabels(content, advancedLayerLabels(content));
+    // A user's own layers are cut to the lights installed on upload; a scene and a template are sent as stored.
+    if (limits && content.kind === "layered" && !content.template) {
+      for (const layer of content.layers) {
+        layer.selection = clampFillPattern(layer, limits.fill_patterns, limits.editor_lights);
+        layer.selected_movement = clampDistance(layer, limits.move_distance, limits.editor_lights);
+      }
+    }
     this.activeLayerIndex = clampInteger(this.activeLayerIndex, 0, content.layers.length - 1);
     const patternCount = this.activeLayer.brightness_patterns.length;
     this.activePatternIndex = patternCount ? clampInteger(this.activePatternIndex, 0, patternCount - 1) : 0;
@@ -79,6 +88,10 @@ export class AdvancedEffectEditorController {
       replacement,
       this.layerLabels[this.activeLayerIndex],
     );
+    if (this.limits && replacement.area.width_tenths !== this.activeLayer.area.width_tenths) {
+      replacement.selection = clampFillPattern(replacement, this.limits.fill_patterns, this.limits.editor_lights);
+      replacement.selected_movement = clampDistance(replacement, this.limits.move_distance, this.limits.editor_lights);
+    }
     return this.replaceActive(replacement);
   }
 

@@ -2,10 +2,19 @@
 
 from collections.abc import Iterator
 
-from ..identity import Advertised, Decision, connect_reads, listed_rules
+from ..identity import Advertised, Decision, as_reported, connect_reads, listed_rules
+from ..music_replies import described_music
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..status import Connection, Pacing
-from ..vocab import Span, colour_from_mode_reply, white_or_its_reported_rgb, white_swatch_sent_with_kelvin
+from ..status import EVERY_SECTION, REREAD_EVERYTHING, Connection, Pacing, Read
+from ..vocab import (
+    RED,
+    Register,
+    Span,
+    SwitchSpec,
+    colour_from_mode_reply,
+    white_or_its_reported_rgb,
+    white_swatch_sent_with_kelvin,
+)
 from .breathing import BREATHING
 from .drawing import DRAWING
 from .effects import PALETTE
@@ -15,15 +24,32 @@ from .scenes import SCENES
 
 DIY_SLOTS = (1, 240)
 
+hardware = as_reported
 protocols = ("1/1", "2/1", "2/2")
 name_chosen = False
 identity_reads = connect_reads(versions=("firmware", "hardware"))
 connection = Connection(
-    section_pages_report_static_appearance_in_any_mode=False, pacing=Pacing(identity_interval=0.0), bulk_partial=False
+    section_pages_report_static_appearance_in_any_mode=False,
+    pacing=Pacing(
+        identity_interval=0.0,
+        reply=6.0,
+        read=3.0,
+        idle_release=3.0,
+        hold_poll=2.0,
+        state_poll=15.0,
+        segment_poll=60.0,
+        handshake=6.0,
+    ),
+    power_refresh=REREAD_EVERYTHING,
+    sections_to_read=EVERY_SECTION,
 )
 
 
+GRADUAL_CONTROL = SwitchSpec(Register.GRADUAL, visible_default=True, reported_in=Register.GRADUAL)
+
+
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    yield spec.brush(RED)
     wait = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
     white = via.kelvin(2700, 6500, direct_rgb=(0, 0, 0), palette_aliases=False)
 
@@ -37,15 +63,28 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         white=white,
         confirm_rgb=read.ack,
         confirm_white=read.ack,
+        confirm_power=read.power,
     )
-    yield spec.settings(via.gradual(recover=True))
+    yield spec.settings(
+        via.gradual(
+            GRADUAL_CONTROL,
+            recover=True,
+            required=True,
+            readable=True,
+            trusts_ack=False,
+            ack_each=False,
+        )
+    )
 
     yield spec.scenes(
         unit.menu.scenes,
         SCENES.with_before_write_interval(wait),
         confirm=read.mode,
         speed_names=(),
+        start=via.scene_selector,
+        edited_start=None,
     )
+    yield spec.reports(read.music(described_music))
     yield spec.music(
         MUSIC,
         sensitivity=Span(0, 99, 99),
@@ -54,20 +93,40 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         keeps_choices=False,
         keeps_colour=False,
         start_mode="energetic",
+        start=None,
+        upload_reply="status",
     )
     yield spec.design(
         unit.menu.drawing(editor=DRAWING),
-        via.upload_then_start("a3", require=read.prefix_status, slots=DIY_SLOTS),
+        via.upload_then_start(
+            slots=DIY_SLOTS,
+            upload_reply="prefix_status",
+            write_start=via.diy_selector,
+            numbered=False,
+            confirm_start=False,
+        ).sent_as("a3"),
         confirm=read.mode,
     )
     yield spec.design(
-        unit.menu.palettes(PALETTE, combined=False), via.upload_then_start(slots=DIY_SLOTS), confirm=read.mode
+        unit.menu.palettes(PALETTE, combined=False),
+        via.upload_then_start(
+            slots=DIY_SLOTS,
+            upload_reply="status",
+            write_start=via.diy_selector,
+            numbered=False,
+            confirm_start=False,
+        ),
+        confirm=read.mode,
     )
 
     yield PRESETS
     for action in BREATHING:
         yield spec.actions(action)
     yield spec.reports(read.mode)
+    yield spec.reports(
+        read.on_connect(Read.POWER, Read.BRIGHTNESS, Read.COLOUR_MODE),
+        read.polled(every_poll=(Read.POWER,), state=(Read.BRIGHTNESS, Read.COLOUR_MODE), segments=()),
+    )
 
 
 def identify(evidence: Advertised) -> Decision:

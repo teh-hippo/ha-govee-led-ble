@@ -7,6 +7,7 @@ import integrationManifest from "../../../custom_components/ha_govee_led_ble/man
 
 const testCatalogue = {
   custom_kinds: ["static_rgb", "painted", "palette", "palette_combined", "layered"],
+  brush_colour: [255, 0, 0],
   painted: {
     count: 15, background: [0, 0, 0],
     effects: [{ id: "cycle", label: "Cycle" }],
@@ -86,7 +87,7 @@ test("accumulation-only catalogue offers a new single-layer effect", async ({ pa
         palette: null,
         layered: null, layer_limits: null,
         music: null,
-        accumulations: [{ id: "template:native:0", label: "Accumulation", palette: [1, 8] as [number, number], speed: [1, 100] as [number, number], directions: [1, 2], content: { family: 3, return_flag: false } }],
+        accumulations: [{ id: "template:native:0", label: "Accumulation", palette: [1, 8] as [number, number], speed: [1, 100] as [number, number], directions: [{ value: 1, label: "Forward" }, { value: 2, label: "Backward" }], content: { family: 3, return_flag: false } }],
         accumulation_start: "template:native:0",
       },
       libraryItems: [],
@@ -183,7 +184,7 @@ for (const preset of [0, 1]) {
       device.effect_categories = ["effects"];
       device.catalogue = {
         ...device.catalogue, custom_kinds: ["accumulation"], painted: null, palette: null, layered: null, layer_limits: null, music: null, video: null,
-        accumulations: [0, 1].map(index => ({ id: `template:native:${index}`, label: `Accumulation ${index + 1}`, palette: [1, 8] as [number, number], speed: [1, 100] as [number, number], directions: [1, 2], content: { family: 3, return_flag: Boolean(index) } })),
+        accumulations: [0, 1].map(index => ({ id: `template:native:${index}`, label: `Accumulation ${index + 1}`, palette: [1, 8] as [number, number], speed: [1, 100] as [number, number], directions: [{ value: 1, label: "Forward" }, { value: 2, label: "Backward" }], content: { family: 3, return_flag: Boolean(index) } })),
         accumulation_start: "template:native:0",
       };
       device.effect_compatibilities[contracts.responses.library_item.id] = {

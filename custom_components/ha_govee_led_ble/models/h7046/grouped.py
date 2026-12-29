@@ -21,8 +21,12 @@ _HEADER = 3  # reserved, group count and mask size
 _GROUP_HEADER = _MASK_SIZE + 5  # mode and effect length
 _CODE_MAX = 0xFF
 _SPEED_MAX = 100
-# Where a drawn look starts: its one or three colours, top first, and what lies behind them.
-_STARTS = {"colours": [[255, 159, 10], [255, 69, 58], [94, 92, 230]], "background": [0, 0, 0]}
+# Where a drawn look starts: its one or three colours, top first, what lies behind them, and how a still one moves.
+_STARTS = {
+    "colours": [[255, 159, 10], [255, 69, 58], [94, 92, 230]],
+    "background": [0, 0, 0],
+    "still": {"speed": 0, "action": 0},
+}
 
 
 def grouped_body(assignments: Sequence[tuple[Sequence[int], bytes]]) -> bytes:
@@ -65,7 +69,7 @@ def _palette_body(content: Mapping[str, Any]) -> bytes:
     low, high = _PALETTE.colour_bounds(((code, substyle),))
     if not isinstance(colours, Sequence) or not low <= len(colours) <= high:
         raise EffectError(f"palette must contain {low} to {high} colours")
-    speed = integer(content, "speed", _PALETTE.minimum_speed(family), _SPEED_MAX)
+    speed = integer(content, "speed", family.speed_min, _SPEED_MAX)
     return family.body(substyle, speed, tuple(rgb(colour, "palette colour") for colour in colours), content)
 
 

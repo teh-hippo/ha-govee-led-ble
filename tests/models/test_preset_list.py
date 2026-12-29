@@ -11,7 +11,7 @@ from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import Read
 from custom_components.ha_govee_led_ble.protocol.converters import KelvinRange
 from custom_components.ha_govee_led_ble.protocol.frame import guard
-from custom_components.ha_govee_led_ble.protocol.transport import BulkAssembly, fragment_byte_indexed, uploads
+from custom_components.ha_govee_led_ble.protocol.transport import BulkAssembly, Transfer, fragment_byte_indexed, uploads
 from custom_components.ha_govee_led_ble.runtime.intents import Query, Scene, frames, preset_scene
 from custom_components.ha_govee_led_ble.runtime.intents.effects import scene_upload
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode, reply_keys
@@ -139,7 +139,7 @@ def test_lamps_with_the_mixed_list_accept_every_message(sku: str) -> None:
         records, frames = presets.add(records, value)
         sent += [*frames, *presets.delete(records, len(records) - 1)]
     sent += presets.reorder(records, records[::-1])
-    assert guard(model.schema, sent) == sent
+    assert guard(model.schema, sent, frozenset({Transfer.BYTE_INDEX})) == sent
     reply = frame(0xAC, 0, 1, 0, len(COLOUR), 4, 0, COLOUR)
     event = decode(model, reply, BulkAssembly())
     assert isinstance(event, Reply) and event.fields == {"lamp_presets": COLOUR}
@@ -177,7 +177,7 @@ def test_paged_list_reads_a_count_then_three_presets_a_page(sku: str, limit: int
     for value in (RGB, 2700, preset_scene(model, uploaded)):
         added, frames = presets.add((), value)
         sent += [*frames, *presets.delete(added, 0)]
-    assert guard(model.schema, sent) == sent
+    assert guard(model.schema, sent, frozenset({Transfer.BYTE_INDEX})) == sent
     with pytest.raises(ValueError, match="no section colours"):
         presets.add((), STRIP)
     empty = decode(model, frame(0xAA, 0x7B, 0, 0))
@@ -209,7 +209,7 @@ def test_separate_lists_are_read_page_by_page(sku: str) -> None:
     for page in map(bytes.fromhex, pages):
         query = presets.request(replies)
         assert query == frame(0xAA, page[:1] if not replies else page[:2])
-        assert guard(model.schema, [query]) == [query]
+        assert guard(model.schema, [query], frozenset({Transfer.BYTE_INDEX})) == [query]
         event = decode(model, frame(0xAA, page))
         assert isinstance(event, Reply) and [event.key] == reply_keys(model, [query])
         replies = (*replies, event.fields["lamp_presets"])
@@ -233,7 +233,7 @@ def test_separate_colours_are_always_sent_as_a_whole_list(sku: str) -> None:
     assert presets.delete(two, 0) == fragment_byte_indexed(11, bytes.fromhex("02 01 010a8c00"))
     assert presets.delete(one, 0) == fragment_byte_indexed(11, bytes.fromhex("02 00"))
     assert presets.reorder(two, two[::-1]) == fragment_byte_indexed(11, bytes.fromhex("02 02 010a8c00 00010203"))
-    assert guard(model.schema, [*added, *presets.delete(one, 0)])
+    assert guard(model.schema, [*added, *presets.delete(one, 0)], frozenset({Transfer.BYTE_INDEX}))
     full = one
     for blue in range(4, 9):
         full, _ = presets.add(full, (1, 2, blue))
@@ -261,7 +261,7 @@ def test_separate_scenes_are_added_moved_and_deleted_one_command_at_a_time(sku: 
     assert presets.delete(records, 0) == [frame(0x33, delete, first)]
     assert presets.reorder(records, swapped) == [frame(0x33, order, 8, second, first, *rest)]
     sent += [*presets.delete(records, 0), *presets.reorder(records, swapped)]
-    assert guard(model.schema, sent) == sent
+    assert guard(model.schema, sent, frozenset({Transfer.BYTE_INDEX})) == sent
     with pytest.raises(ValueError, match="inventory is full"):
         presets.add(records, preset_scene(model, names[8]))
 
@@ -285,7 +285,7 @@ def test_every_scene_can_be_kept_as_a_preset(sku: str, stored) -> None:
             continue
         music = frames(model, Scene(name))[-1][5:6] if sku == "H6093" else bytes(2)
         _, sent_frames = presets.add((), preset_scene(model, name))
-        assert guard(model.schema, sent_frames) == sent_frames
+        assert guard(model.schema, sent_frames, frozenset({Transfer.BYTE_INDEX})) == sent_frames
         [(_, envelope)] = uploads(sent_frames)
         start = b"\x0b" + head + scene.code.to_bytes(2, "little") + music
         assert envelope[2:].startswith(start)

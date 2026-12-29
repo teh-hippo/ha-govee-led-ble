@@ -1,9 +1,26 @@
 """The backlight's music modes."""
 
 from ...protocol.frame import schema_root
+from ...protocol.writers import effect_bodies
 from ...protocol.writers.counted_palette_music import music_body, selector
 from .. import music_labels
-from ..vocab import MUSIC_PALETTE, MusicMode, MusicParameterSpec, MusicPreset, counted_palette
+from ..music import BY_LAMP
+from ..vocab import (
+    BLUE,
+    CYAN,
+    GREEN,
+    ORANGE,
+    RED,
+    VIOLET,
+    YELLOW,
+    MusicMode,
+    MusicParameterSpec,
+    MusicPreset,
+    Rgb,
+    counted_palette,
+)
+
+MUSIC_PALETTE: tuple[Rgb, ...] = (RED, ORANGE, YELLOW, GREEN, BLUE, CYAN, VIOLET)
 
 _WIRE = schema_root("h1771")
 
@@ -14,6 +31,7 @@ _STYLE = {
         _WIRE.BacklightStyle.soft,
         _WIRE.BacklightStyle.dynamic,
         _WIRE.BacklightStyle.soft,
+        labels={"dynamic": "Dynamic", "soft": "Soft"},
     )
 }
 
@@ -29,7 +47,9 @@ MUSIC = counted_palette(
         label=music_labels.RHYTHM,
         palette_range=(1, 8),
         default_calm=False,
-        sensitivity_alone=False,
+        sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "expansion",
@@ -41,7 +61,9 @@ MUSIC = counted_palette(
         label=music_labels.FLEXING,
         palette_range=(1, 8),
         default_calm=False,
-        sensitivity_alone=False,
+        sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "piano",
@@ -53,7 +75,9 @@ MUSIC = counted_palette(
         supports_calm=False,
         label=music_labels.PIANO_KEYS,
         default_calm=False,
-        sensitivity_alone=False,
+        sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "pulse",
@@ -65,7 +89,9 @@ MUSIC = counted_palette(
         label=music_labels.HOPPING,
         palette_range=(1, 8),
         default_calm=False,
-        sensitivity_alone=False,
+        sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "flowing",
@@ -77,7 +103,9 @@ MUSIC = counted_palette(
         supports_calm=False,
         label=music_labels.LUMINOUS,
         default_calm=False,
-        sensitivity_alone=False,
+        sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "rolling",
@@ -89,7 +117,9 @@ MUSIC = counted_palette(
         label=music_labels.ROLLING,
         palette_range=(1, 8),
         default_calm=False,
-        sensitivity_alone=False,
+        sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     ),
     upload=music_body,
     starts=selector,

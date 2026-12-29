@@ -1,13 +1,12 @@
 """The sound wave and clap games, and the result the lamp reports when a clap round ends."""
 
 from collections.abc import Mapping
-from functools import partial
 from typing import TYPE_CHECKING, Any
 
 from ...protocol.frame import child, schema_root, serialize_frame
 from ...protocol.writers import standard_queries
 from ..own_protocol import OwnProtocol, OwnSetting
-from ..vocab import SensorSpec
+from ..vocab import ACK, SensorSpec
 
 if TYPE_CHECKING:
     from ..product import Resolved
@@ -150,10 +149,19 @@ def _details(value: object) -> Mapping[str, object] | None:
 
 OWN = OwnProtocol(
     settings={
-        "game": OwnSetting(_set, _shows, spec=SensorSpec("game", _GAMES, state=_state, attributes=_details)),
-        "game_round": OwnSetting(_set_round, lambda _m, _values: {}),
+        "game": OwnSetting(
+            _set,
+            _shows,
+            spec=SensorSpec("game", _GAMES, state=_state, attributes=_details),
+            confirm=ACK,
+        ),
+        "game_round": OwnSetting(
+            _set_round,
+            lambda _m, _values: {},
+            confirm=ACK,
+        ),
     },
     sensors={"game_result": SensorSpec("game_result", (_WON_RESULT, _LOST_RESULT), state=_state, attributes=_details)},
-    queries=dict.fromkeys(("game", "game_result"), partial(standard_queries.query, "colour_mode")),
+    queries=dict.fromkeys(("game", "game_result"), standard_queries.colour_mode),
     replies={"colour_mode": _reported, "game_result": _result},
 )

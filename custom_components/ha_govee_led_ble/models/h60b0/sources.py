@@ -182,7 +182,8 @@ PARTS = PartStatus(
         ("ripple_speed", _TOP): "ripple_speed",
     },
     lowest_section_level=1,
-    restore_order=(3, 1, 2),  # the bottom before the top and side
+    restore_order=(3, 1, 2),
     individual=False,
+    confirm=Read.PARTS,
 )
 PARTS_WITH_EXCHANGE = replace(PARTS, refuses=_keep_one_on)

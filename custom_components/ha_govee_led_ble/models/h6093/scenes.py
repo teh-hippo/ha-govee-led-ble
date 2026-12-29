@@ -47,7 +47,7 @@ def scene_sound(code: int) -> int:
     return track_code(_SOUNDS[code]) if code in _SOUNDS else _SILENT
 
 
-def _start(code: int) -> bytes:
+def start_scene(code: int) -> bytes:
     command = _WIRE.Command()
     command.opcode = _WIRE.CommandOp.multi
     multi = command.body = child(_WIRE.Multi, command)
@@ -64,6 +64,6 @@ SCENES = SceneRoute(
     operations=frozenset({SceneOperation.PLAIN, SceneOperation.NATIVE}),
     native_upload=scene,
     native_speeds=speeds,
-    start=_start,
     confirm_start=True,
+    upload_reply="status",
 )

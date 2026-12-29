@@ -5,7 +5,7 @@ from dataclasses import replace
 import pytest
 
 from custom_components.ha_govee_led_ble.models.authoring import PaletteFamily, resolve_palette
-from custom_components.ha_govee_led_ble.models.drawing import Canvas, Drawing, Slider, TextRules
+from custom_components.ha_govee_led_ble.models.drawing import Canvas, Drawing, Gradient, Slider, TextRules
 from custom_components.ha_govee_led_ble.models.effects import NativeEffects
 from custom_components.ha_govee_led_ble.models.layered_presets import Choice
 from custom_components.ha_govee_led_ble.models.registry import MODELS
@@ -26,7 +26,8 @@ def _drawing(*, action_names: dict[int, str], start_action: int, start_mode: str
         duration=off,
         actions={"all": (0, 1)},
         start_action=start_action,
-        retarget_actions={"all": 0},
+        apply_to_all=False,
+        gradient=Gradient(colours=((0, 0, 0), (0, 0, 0)), fewest=2, most=2, areas=()),
         action_names=action_names,
         speed=0,
         slowest=0,
@@ -76,6 +77,7 @@ def test_a_single_secondary_colour_states_where_it_starts() -> None:
             start_style=0,
             style_label="Style",
             rate="speed",
+            speed_min=0,
         )
 
 
@@ -97,14 +99,6 @@ def test_new_drawing_text_starts_where_the_lamp_states(field: str) -> None:
 def test_a_drawing_with_a_mixed_mode_states_its_roles() -> None:
     with pytest.raises(ValueError, match="states its roles"):
         replace(_drawing(action_names={0: "one", 1: "two"}, start_action=0), modes=("overlay", "mixed"))
-
-
-def test_a_moved_drawing_layer_takes_an_action_its_target_offers() -> None:
-    drawing = _drawing(action_names={0: "one", 1: "two"}, start_action=0)
-    assert drawing.studio()["drawing"]["retarget_actions"] == {"all": 0}
-    for stated, single in (({}, frozenset()), ({"all": 2}, frozenset()), ({"all": 0}, frozenset({0}))):
-        with pytest.raises(ValueError, match="moved to it"):
-            replace(drawing, retarget_actions=stated, single_actions=single)
 
 
 def test_section_sources_are_presets_the_lamp_offers() -> None:
@@ -129,6 +123,7 @@ def test_a_video_contract_names_its_capture_areas() -> None:
         start_sound=False,
         area_labels=("All", "Some"),
         remembers=False,
+        partial_edits=True,
     )
     with pytest.raises(ValueError, match="names its capture areas"):
         replace(contract, area_labels=None)

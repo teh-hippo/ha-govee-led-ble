@@ -2,24 +2,29 @@
 
 import sys
 from collections.abc import Iterator
+from dataclasses import replace
 from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
 
 from custom_components.ha_govee_led_ble.models.music import Span
+from custom_components.ha_govee_led_ble.models.music_replies import described_music
 from custom_components.ha_govee_led_ble.models.product import (
     Declaration,
     Operations,
     Reports,
     Specification,
     Unit,
+    as_picked,
 )
-from custom_components.ha_govee_led_ble.models.status import Connection, Pacing, Read
+from custom_components.ha_govee_led_ble.models.status import Read
+from custom_components.ha_govee_led_ble.models.vocab import RED
 from custom_components.ha_govee_led_ble.protocol.converters import RGB_WHITE
 from tests.identified import synthetic
 from tests.lamps import choices
 from tests.lamps.bulk import BULK
 from tests.lamps.colour import SECTIONED
-from tests.lamps.layered import BLANK_LAYER, twinkles
+from tests.lamps.connection import PLAIN
+from tests.lamps.layered import BLANK_LAYER, FILL_PATTERNS, MOVE_DISTANCE, twinkles
 from tests.lamps.music import strip_music
 from tests.lamps.native import ACCUMULATION, NATIVE
 from tests.lamps.pages import HPAGES
@@ -49,6 +54,7 @@ def _strip(unit: Unit, spec: Specification, via: Operations, read: Reports) -> I
     white = via.kelvin(2000, 9000, direct_rgb=RGB_WHITE, palette_aliases=False)
     yield spec.layout(lights=15)
     yield spec.light(
+        confirm_power=read.power,
         power=via.power,
         brightness=via.percent(confirm=read.brightness),
         rgb=SECTIONED,
@@ -56,6 +62,7 @@ def _strip(unit: Unit, spec: Specification, via: Operations, read: Reports) -> I
         confirm_rgb=read.ack,
         confirm_white=read.ack,
     )
+    yield spec.brush(RED)
     yield spec.sections(
         15,
         rgb=SECTIONED,
@@ -63,7 +70,10 @@ def _strip(unit: Unit, spec: Specification, via: Operations, read: Reports) -> I
         brightness=via.set_section_levels,
         confirm=Read.SEGMENTS,
         confirm_brightness=Read.SEGMENTS,
+        white_reach=as_picked,
+        brightness_reach=as_picked,
     )
+    yield spec.reports(read.music(described_music))
     yield spec.music(
         strip_music,
         via.music,
@@ -73,11 +83,22 @@ def _strip(unit: Unit, spec: Specification, via: Operations, read: Reports) -> I
         keeps_choices=False,
         keeps_colour=False,
         start_mode="energetic",
+        upload_reply="status",
     )
     yield spec.design(
-        unit.menu.palettes(choices.PALETTE, combined=True), via.upload_then_start(slots=DIY_SLOTS), confirm=read.mode
+        unit.menu.palettes(choices.PALETTE, combined=True),
+        via.upload_then_start(
+            slots=DIY_SLOTS, upload_reply="status", write_start=via.diy_selector, numbered=False, confirm_start=False
+        ),
+        confirm=read.mode,
     )
-    yield spec.design(unit.menu.paint(15, choices.paint()), via.upload_then_start(slots=DIY_SLOTS), confirm=read.mode)
+    yield spec.design(
+        unit.menu.paint(15, choices.paint()),
+        via.upload_then_start(
+            slots=DIY_SLOTS, upload_reply="status", write_start=via.diy_selector, numbered=False, confirm_start=False
+        ),
+        confirm=read.mode,
+    )
     yield spec.colour_pieces(15)
     yield spec.layer_limits(
         layers=5,
@@ -85,6 +106,9 @@ def _strip(unit: Unit, spec: Specification, via: Operations, read: Reports) -> I
         fewest_colours=1,
         brightness_patterns=3,
         blank=BLANK_LAYER,
+        fill_patterns=FILL_PATTERNS,
+        move_distance=MOVE_DISTANCE,
+        editor_lights=15,
         brightness_orders=(
             "Brightest to Darkest",
             "Brightest, Darkest, Brightest",
@@ -92,28 +116,49 @@ def _strip(unit: Unit, spec: Specification, via: Operations, read: Reports) -> I
             "Darkest, Brightest, Darkest",
         ),
         movement_directions=("Forward", "Backward", "Forward and Back", "Back and Forward"),
+        brightness_types=("0", "1", "2", "3"),
+        distributions=(("Unified", False), ("By IC", True), ("By Segment", True), ("By Segment with Gradient", True)),
     )
-    yield spec.layer_fit(most_random=25, lights_per_segment=2, spare_lights=2)
-    yield spec.design(unit.menu.layers(twinkles), via.upload_then_start_as_scene(default=402), confirm=read.mode)
-    yield spec.reports(read.mode, read.sections(3, colour_only=False, combined=False, colour=None))
+    yield spec.design(
+        unit.menu.layers(twinkles),
+        via.upload_then_start_as_scene(
+            default=402,
+            upload_reply="prefix_status",
+            write_start=via.scene_selector,
+            numbered=False,
+            confirm_start=False,
+        ),
+        confirm=read.mode,
+    )
+    yield spec.reports(read.mode, read.sections(3, colour_only=False, colour=None))
+    yield spec.reports(
+        read.on_connect(Read.POWER, Read.BRIGHTNESS, Read.COLOUR_MODE, Read.SEGMENTS),
+        read.polled(every_poll=(Read.POWER,), state=(Read.BRIGHTNESS, Read.COLOUR_MODE), segments=(Read.SEGMENTS,)),
+    )
 
 
 def _receiver(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
-    yield spec.light(power=via.power, confirm_rgb=None, confirm_white=None)
+    yield spec.light(
+        power=via.power,
+        brightness=via.percent(confirm=read.ack),
+        confirm_power=read.power,
+        confirm_rgb=None,
+        confirm_white=None,
+    )
+    yield spec.reports(
+        read.on_connect(Read.POWER),
+        read.polled(every_poll=(Read.POWER,), state=(), segments=()),
+    )
 
 
 HRGBIC = synthetic(
     "HRGBIC",
     _strip,
-    Connection(
-        section_pages_report_static_appearance_in_any_mode=True,
-        pacing=Pacing(identity_interval=0.0),
-        bulk_partial=False,
-    ),
+    replace(PLAIN, section_pages_report_static_appearance_in_any_mode=True),
     protocols=("10/1",),
 )
-HTRANSFER = synthetic("HTRANSFER", _receiver, reads=())
-POWER_ONLY_HVIDEO = synthetic("HVIDEO", _receiver, reads=())
+HTRANSFER = synthetic("HTRANSFER", _receiver, PLAIN, reads=())
+POWER_ONLY_HVIDEO = synthetic("HVIDEO", _receiver, PLAIN, reads=())
 SYNTHETIC_MODELS = {
     product.sku: product
     for product in (HRGBIC, HSCENEFORMAT, HPAGES, PARTS, INDEXED_PARTS, BULK, NATIVE, ACCUMULATION, HVIDEO)

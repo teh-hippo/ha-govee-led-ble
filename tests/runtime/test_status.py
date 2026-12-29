@@ -43,6 +43,7 @@ from custom_components.ha_govee_led_ble.runtime.status import Ack, Reply, decode
 from tests.fake_lamp import frame
 from tests.identified import resolve_for
 from tests.lamps import HPAGES, HVIDEO, NATIVE
+from tests.lamps.connection import scheduled
 from tests.runtime.products import pair
 
 
@@ -52,8 +53,12 @@ def _bulb(unit, spec, via, read, *, layout=colour_from_mode_reply):
         white=via.kelvin(2000, 9000, direct_rgb=RGB_WHITE, palette_aliases=False),
         confirm_rgb=read.ack,
         confirm_white=read.ack,
+        power=via.power,
+        brightness=via.percent(confirm=read.ack),
+        confirm_power=read.power,
     )
     yield spec.reports(read.mode)
+    yield spec.reports(*scheduled(read, Read.POWER, Read.COLOUR_MODE))
 
 
 MODEL = resolve_for(replace(HPAGES, describe=_bulb))
@@ -212,7 +217,7 @@ def test_paired_colour_write_reply_confirmation_and_restore() -> None:
 @pytest.mark.parametrize(("target", "mask"), [("left_bar", 0x01), ("right_bar", 0x10), (None, 0x11)])
 def test_paired_music_colours_the_chosen_light(target: str | None, mask: int) -> None:
     model = resolve_for(pair())
-    sent = frames(model, MusicIntent("rhythm", 30, colour=(1, 2, 3), colour_target=target))[1:]
+    sent = frames(model, MusicIntent("rhythm", 30, colour=(1, 2, 3), colour_target=target))
     assert sent[0][:11] == bytes([0x33, 5, 0x13, 3, 30, 0, 1, mask, 1, 2, 3])
     assert reply_keys(model, sent) == [("ack", 0x33, 5)]
 

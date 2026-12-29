@@ -1,7 +1,14 @@
 """Video as the H6099 takes it."""
 
 from ..video import WhiteBalanceScale, capture_region_video
-from ..vocab import LOW_BRIGHTNESS_DETECTION, SAME_TONE_DETECTION, BlankScreenTimerChoices, VideoSettings
+from ..vocab import (
+    LOW_BRIGHTNESS_DETECTION,
+    SAME_TONE_DETECTION,
+    BlankScreenTimerChoices,
+    Read,
+    SentDelay,
+    VideoSettings,
+)
 
 VIDEO = capture_region_video(
     levels=(1, 100),
@@ -11,10 +18,18 @@ VIDEO = capture_region_video(
     area_labels=("Full screen", "Part screen"),
     start_sound=False,
     remembers=True,
+    partial_edits=True,
 )
-WHITE_BALANCE = WhiteBalanceScale(scale=range(1, 101), adjustable=True, start=None)
+WHITE_BALANCE = WhiteBalanceScale(
+    scale=range(1, 101),
+    adjustable=True,
+    start=None,
+    evidence=Read.WHITE_BALANCE,
+)
 BLANK_SCREEN_TIMERS = BlankScreenTimerChoices(
     detections=(LOW_BRIGHTNESS_DETECTION, SAME_TONE_DETECTION),
     low_brightness=(*range(5, 60), *range(60, 301, 60)),
     same_tone=tuple(range(120, 1801, 60)),
+    low_brightness_sent=SentDelay(5, 300, 10),
+    same_tone_sent=SentDelay(120, 1800, 300),
 )

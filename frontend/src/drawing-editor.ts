@@ -3,11 +3,13 @@ import { property, state } from "lit/decorators.js";
 import { advancedEffectEditorStyles } from "./advanced-effect-editor-styles";
 import { bulbStyles } from "./bulb-styles";
 import {
-  actions, banks, blankDrawing, capacity, composition, durationScale, editable, paintLine, reorder, retarget,
-  allowedText, ordered, picturePixels, rowOffset, rowWidth, textLayer, type DrawingCatalogue, type DrawingContent, type DrawingLayer,
+  actions, banks, blankDrawing, capacity, composition, durationScale, editable, movingAs, paintLine, reorder, retarget,
+  allowedText, fillGradient, ordered, picturePixels, rowOffset, rowWidth, textLayer, type DrawingCatalogue, type DrawingContent, type DrawingLayer,
   type Picture, type Role,
 } from "./drawing-model";
+import { areaAt } from "./drawing-gradient";
 import { DEFAULT_CROP, type GifCrop } from "./gif-model";
+import "./palette-editor";
 import "./reorderable-strip";
 import "./single-colour-field";
 import "./segmented-control";
@@ -47,11 +49,14 @@ class DrawingEditor extends LitElement {
   private timer?: number;
   @state() private targetWarning = "";
   @state() private tool: Tool = "paint";
-  @state() private ink: RGB = [255, 0, 0];
-  @state() private stop: RGB = [0, 0, 255];
+  @state() private ink!: RGB;
+  @state() private stops!: RGB[];
+  @state() private direction!: string;
+  @state() private gradientWarning = "";
   @state() private picture?: { source: Picture; crop: GifCrop; pixels: string };
   @state() private pictureError = "";
   @state() private stroke?: { pointer: number; start: number; last: number; pixels: DrawingLayer["pixels"] };
+  @state() private applyToAll = false;
   private past: Snapshot[] = [];
   private future: Snapshot[] = [];
   private emitted?: DrawingContent;
@@ -67,8 +72,11 @@ class DrawingEditor extends LitElement {
         this.defaultDuration = undefined;
         this.select(0);
         this.tool = "paint";
-        this.ink = [255, 0, 0];
-        this.stop = [0, 0, 255];
+        this.applyToAll = false;
+        this.ink = [...this.catalogue.ink];
+        this.stops = this.catalogue.gradient.colours.map(colour => [...colour]);
+        this.direction = this.catalogue.gradient.areas[0].directions[0].label;
+        this.gradientWarning = "";
       }
       this.emitted = undefined;
     }
@@ -128,8 +136,9 @@ class DrawingEditor extends LitElement {
 
   private patch(patch: Partial<DrawingLayer>) {
     const layers = this.content.layers.slice();
-    layers[this.selected] = { ...this.layer, ...patch };
-    this.commit({ layers });
+    const changed = layers[this.selected] = { ...this.layer, ...patch };
+    const copied = this.applyToAll && ["speed", "action", "duration"].some(key => key in patch);
+    this.commit({ layers: copied ? layers.map(layer => movingAs(layer, changed, this.catalogue)) : layers });
   }
 
   private showPicture(source: Picture, crop: GifCrop) {
@@ -174,8 +183,35 @@ class DrawingEditor extends LitElement {
   }
 
   private draw(from: number, to: number, pixels = this.layer.pixels) {
-    return paintLine({ ...this.layer, pixels }, this.catalogue, from, to,
-      this.tool === "erase" ? null : this.ink, this.tool === "gradient" ? this.stop : undefined);
+    const layer = { ...this.layer, pixels };
+    if (this.tool !== "gradient") return paintLine(layer, this.catalogue, from, to, this.tool === "erase" ? null : this.ink);
+    const area = areaAt(this.catalogue.gradient, this.catalogue.width, from)!;
+    return fillGradient(layer, this.catalogue, area, this.direction, this.stops, from, to);
+  }
+
+  private refusesGradient(start: number) {
+    const offered = areaAt(this.catalogue.gradient, this.catalogue.width, start)!.directions.map(direction => direction.label);
+    this.gradientWarning = offered.includes(this.direction) ? "" : `These cells offer ${offered.join(", ")} only.`;
+    return this.gradientWarning !== "";
+  }
+
+  private gradientTools() {
+    const { fewest, most, areas } = this.catalogue.gradient;
+    const directions = areas.flatMap(area => area.directions);
+    const options = [...new Set(directions.map(direction => direction.label))].map(label => ({ value: label, label }));
+    const smallest = areas[0].smallest;
+    const line = directions.find(direction => direction.label === this.direction)?.shape === "along_line";
+    const hint = line ? "Drag from the first colour to the last." : smallest
+      ? `Drag over the cells to fill${smallest.some(side => side > 1) ? `, at least ${smallest[0]} by ${smallest[1]}` : ""}.`
+      : "Click the drawing to fill it.";
+    return html`
+      <govee-palette-editor .palette=${this.stops} .minColours=${fewest} .maxColours=${most} .disabled=${this.disabled}
+        @palette-changed=${({ detail }: CustomEvent<{ palette: RGB[] }>) => this.stops = detail.palette}></govee-palette-editor>
+      <govee-segmented-control label="Direction" .value=${this.direction} .options=${options} .disabled=${this.disabled}
+        @value-changed=${({ detail }: CustomEvent<{ value: string }>) => { this.direction = detail.value; this.gradientWarning = ""; }}>
+      </govee-segmented-control>
+      <p class="muted">${hint}</p>
+      ${this.gradientWarning ? html`<span role="alert">${this.gradientWarning}</span>` : nothing}`;
   }
 
   private point(event: PointerEvent) {
@@ -192,6 +228,7 @@ class DrawingEditor extends LitElement {
     if (this.disabled || this.layer.text || this.previewFrame !== undefined || this.stroke || event.button !== 0) return;
     const start = this.point(event);
     if (!editable(this.layer.target, start, this.catalogue)) return;
+    if (this.tool === "gradient" && this.refusesGradient(start)) return;
     const canvas = event.currentTarget as HTMLCanvasElement;
     canvas.setPointerCapture(event.pointerId);
     this.stroke = { pointer: event.pointerId, start, last: start, pixels: this.draw(start, start) };
@@ -291,7 +328,9 @@ class DrawingEditor extends LitElement {
         @item-added=${() => {
           const layer = blankDrawing(this.catalogue).layers[0];
           if (role === "frame") layer.duration = this.frameDefault;
-          this.commit({ layers: [...layers, { ...layer, role }] }, layers.length);
+          const next = this.applyToAll
+            ? movingAs(layer, [...layers].reverse().find(other => !other.text) ?? layers[0], this.catalogue) : layer;
+          this.commit({ layers: [...layers, { ...next, role }] }, layers.length);
         }}
         @items-reordered=${({ detail }: CustomEvent<{ from: number; to: number }>) =>
           this.commit({ layers: reorder(layers, indices[detail.from], detail.to) }, indices[detail.to])}>
@@ -418,6 +457,8 @@ class DrawingEditor extends LitElement {
           this.patch(value === "still" ? { speed: 0 } : { action: Number(value), speed: still ? moving : speed });
         }}>
           ${moving !== null ? html`<option value="still" .selected=${still}>Still</option>` : nothing}
+          ${!still && !text && !this.catalogue.actions[target].includes(action)
+            ? html`<option value="" disabled hidden .selected=${true}></option>` : nothing}
           ${(text ? this.catalogue.text!.actions : actions(target, this.catalogue, mode === "overlay" && layers.length === 1))
             .map(id => html`<option value=${id} .selected=${!still && action === id}>${this.actionName(id)}</option>`)}
         </select>
@@ -427,6 +468,9 @@ class DrawingEditor extends LitElement {
       ${role === "frame" ? this.timing() : nothing}
       ${mode === "mixed" && ordered(this.catalogue, mode, role)
         ? this.slider("Priority", priority, priority => this.patch({ priority }), 1, this.catalogue.max_layers) : nothing}
+      ${this.catalogue.apply_to_all ? html`<label><input type="checkbox" .checked=${this.applyToAll} ?disabled=${this.disabled}
+        @change=${(event: Event) => this.applyToAll = (event.target as HTMLInputElement).checked}>
+        Apply speed, effect and duration changes to all layers</label>` : nothing}
     </div>`;
   }
 
@@ -472,8 +516,8 @@ class DrawingEditor extends LitElement {
             title="Clear this ${layerName(this.layer.role)}" @click=${() => this.patch({ pixels: this.layer.pixels.map(() => null) })}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"></path></svg>Clear ${layerName(this.layer.role)}</button>
         </div>
-        ${this.tool === "erase" ? nothing : this.colour(this.tool === "gradient" ? "Start colour" : "Brush colour", this.ink, ink => this.ink = ink)}
-        ${this.tool === "gradient" ? this.colour("End colour", this.stop, stop => this.stop = stop) : nothing}
+        ${this.tool === "paint" ? this.colour("Brush colour", this.ink, ink => this.ink = ink) : nothing}
+        ${this.tool === "gradient" ? this.gradientTools() : nothing}
         ${this.catalogue.pictures ? this.pictureTools() : nothing}
         ${this.detail()}
       </section>`;

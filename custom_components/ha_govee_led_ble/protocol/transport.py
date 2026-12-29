@@ -205,7 +205,7 @@ class Upload:
 
     subtype: int
     body: bytes
-    transfer: Transfer = Transfer.BYTE_INDEX
+    transfer: Transfer
 
     @property
     def frames(self) -> list[bytes]:

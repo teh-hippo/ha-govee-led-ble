@@ -10,9 +10,11 @@ from ...protocol.frame import child, schema_root, serialize_frame
 from ..authoring import Slider
 from ..video import VIDEO_ZONES, Captures, FreshVideo, VideoContract, VideoRequest, WhiteBalanceSteps
 from ..vocab import (
+    ACK,
     LOW_BRIGHTNESS_DETECTION,
     SAME_TONE_DETECTION,
     BlankScreenTimerChoices,
+    SentDelay,
     VideoSettings,
     WhiteBalanceGains,
 )
@@ -35,6 +37,7 @@ THREE_STYLES = Captures(
     "Capture mode",
     partial=False,
     start="vivid",
+    labels={"smooth": "Smooth", "vivid": "Vivid", "solid": "Solid"},
 )
 TWO_REGIONS = Captures(
     (("part", CaptureRegion.PART), ("all", CaptureRegion.ALL)),
@@ -42,6 +45,7 @@ TWO_REGIONS = Captures(
     "Capture mode",
     partial=False,
     start="part",
+    labels={"part": "Part", "all": "All"},
 )
 _FIELD = "inline"
 EDGE_LEVELS = Slider(1, 100, 50)
@@ -162,6 +166,7 @@ def video(*, three_styles: bool, zones: bool) -> VideoContract:
         captures=captures,
         area_labels=None,
         brightness=None,
+        partial_edits=True,
     )
 
 
@@ -195,10 +200,18 @@ _GAINS = tuple(
         (21, 5),
     )
 )
-WHITE_BALANCE = WhiteBalanceSteps(_GAINS, adjustable=True, start=13, end_labels=("Cool", "Warm"))
+WHITE_BALANCE = WhiteBalanceSteps(
+    _GAINS,
+    adjustable=True,
+    start=13,
+    end_labels=("Cool", "Warm"),
+    evidence=ACK,
+)
 
 BLANK_SCREEN_TIMERS = BlankScreenTimerChoices(
     detections=(LOW_BRIGHTNESS_DETECTION, SAME_TONE_DETECTION),
     low_brightness=(*range(5, 60), *range(60, 301, 60)),
     same_tone=tuple(range(120, 1801, 60)),
+    low_brightness_sent=SentDelay(5, 300, 10),
+    same_tone_sent=SentDelay(120, 1800, 300),
 )

@@ -1,13 +1,21 @@
 """The strip's music effects, for its light count."""
 
+from ...protocol.writers import effect_bodies
 from .. import music_labels
+from ..music import BY_LAMP
 from ..vocab import (
-    MUSIC_PALETTE,
+    BLUE,
+    CYAN,
+    GREEN,
+    ORANGE,
     RED,
+    VIOLET,
+    YELLOW,
     MusicCode,
     MusicMode,
     MusicPreset,
     PianoKeyCount,
+    Rgb,
     SeparationGradient,
     Span,
     day_and_night,
@@ -16,6 +24,8 @@ from ..vocab import (
     piano_keys,
     separation,
 )
+
+MUSIC_PALETTE: tuple[Rgb, ...] = (RED, ORANGE, YELLOW, GREEN, BLUE, CYAN, VIOLET)
 
 FOUNTAIN_DIRECTIONS = ("clockwise", "counterclockwise", "two_way")
 
@@ -31,6 +41,8 @@ _LIVE = (
         palette_range=(1, 8),
         default_calm=False,
         sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "rhythm",
@@ -41,6 +53,8 @@ _LIVE = (
         label=music_labels.RHYTHM,
         default_calm=False,
         sensitivity_alone=False,
+        default_colour=RED,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "spectrum",
@@ -51,6 +65,8 @@ _LIVE = (
         label=music_labels.SPECTRUM,
         default_calm=False,
         sensitivity_alone=False,
+        default_colour=RED,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "rolling",
@@ -61,6 +77,8 @@ _LIVE = (
         label=music_labels.ROLLING,
         default_calm=False,
         sensitivity_alone=False,
+        default_colour=RED,
+        starts=BY_LAMP,
     ),
 )
 
@@ -76,6 +94,8 @@ _BLOOM = MusicMode(
     palette_range=(1, 8),
     default_calm=False,
     sensitivity_alone=True,
+    upload=effect_bodies.music_body,
+    starts=BY_LAMP,
 )
 _SHINY = MusicMode(
     "shiny",
@@ -92,6 +112,8 @@ _SHINY = MusicMode(
     palette_range=(1, 8),
     default_calm=False,
     sensitivity_alone=True,
+    upload=effect_bodies.music_body,
+    starts=BY_LAMP,
 )
 
 
@@ -109,6 +131,8 @@ def _separation(lights: int) -> MusicMode:
         palette=MUSIC_PALETTE,
         colours=(1, 8),
         sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     )
 
 
@@ -124,6 +148,8 @@ def _hopping(lights: int) -> MusicMode:
         palette=MUSIC_PALETTE,
         colours=(1, 8),
         sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     )
 
 
@@ -142,11 +168,13 @@ def _fountain(lights: int) -> MusicMode:
         pieces={"clockwise": straight, "counterclockwise": straight, "two_way": two_way},
         directions=FOUNTAIN_DIRECTIONS,
         direction="two_way",
-        direction_labels={"two_way": "Two-way"},
+        direction_labels={"clockwise": "Clockwise", "counterclockwise": "Counterclockwise", "two_way": "Two-way"},
         speed=speed,
         palette=MUSIC_PALETTE,
         colours=(1, 8),
         sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     )
 
 
@@ -168,6 +196,8 @@ def _piano_keys(lights: int) -> MusicMode:
         palette=MUSIC_PALETTE,
         colours=(1, 8),
         sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     )
 
 
@@ -187,6 +217,8 @@ def _day_and_night(lights: int) -> MusicMode:
         palette=MUSIC_PALETTE,
         colours=(1, 8),
         sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     )
 
 

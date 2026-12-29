@@ -1,7 +1,7 @@
 import pytest
 
 from custom_components.ha_govee_led_ble.protocol.frame import guard, parse, xor_checksum
-from custom_components.ha_govee_led_ble.protocol.transport import uploads
+from custom_components.ha_govee_led_ble.protocol.transport import Transfer, uploads
 from custom_components.ha_govee_led_ble.protocol.writers import counted_palette_music
 
 PALETTE = ((1, 2, 3), (4, 5, 6), (7, 8, 9), (10, 11, 12), (13, 14, 15), (16, 17, 18))
@@ -26,7 +26,7 @@ def test_counted_palette_body_preserves_colour_and_brightness() -> None:
     assert envelope[2 : 3 + len(body)] == bytes((0x41,)) + body
     decoded = parse(counted_palette_music.CountedPaletteMusic.Outdoor, body)
     assert (decoded.mode, decoded.num_palette, decoded.tail.relative_brightness) == (mode, len(PALETTE), 25)
-    assert guard("musiccounted", frames) == frames
+    assert guard("musiccounted", frames, frozenset({Transfer.BYTE_INDEX})) == frames
 
 
 def test_counted_palette_selector_preserves_raw_code_and_sensitivity() -> None:
@@ -39,7 +39,7 @@ def test_counted_palette_selector_preserves_raw_code_and_sensitivity() -> None:
     assert sent[-1] == xor_checksum(expected)
     decoded = parse(counted_palette_music.CountedPaletteMusicSelector, sent)
     assert (decoded.mode, decoded.sensitivity) == (opaque_code, sensitivity)
-    assert guard("musiccounted", [sent]) == [sent]
+    assert guard("musiccounted", [sent], frozenset({Transfer.BYTE_INDEX})) == [sent]
 
 
 @pytest.mark.parametrize(

@@ -19,11 +19,19 @@ class Option:
 
 
 @dataclass(frozen=True, slots=True)
+class Completion:
+    """How the lamp says a long action has ended, and the longest it takes to."""
+
+    ended: Callable[[Any], bool]  # whether this report ends it
+    within: float  # seconds
+
+
+@dataclass(frozen=True, slots=True)
 class Action:
     name: str
     write: Callable[..., bytes | list[bytes]]  # takes its options by name
     then: tuple[ReadName, ...] = ()  # read back once it is done, where the lamp reports it
-    finished: Callable[[Any], bool] | None = None  # whether a report ends one that takes a while
+    completion: Completion | None = None  # for one that takes a while
     rearranges: bool = field(kw_only=True)  # the appearance known before no longer holds
     button: bool = field(kw_only=True)
     while_reported: str | None = None  # the field that must be reported true for its button to work

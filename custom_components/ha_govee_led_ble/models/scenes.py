@@ -2,44 +2,53 @@
 
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Final, Literal
 
 from ..protocol.transport import Upload
 from ..protocol.writers.effect_bodies import SpeedPage
+from ..protocol.writers.recolour import Recolour
 from .catalogue import Scene, SceneOperation, SceneType, scenes
 
 if TYPE_CHECKING:
+    from .layered_presets import LayeredReply
     from .product import Observation
 
 RGB_SCENE_OPERATIONS = frozenset({SceneOperation.PLAIN, SceneOperation.PALETTE})
 FORMAT_ZERO_LAYERED_OPERATIONS = RGB_SCENE_OPERATIONS | {SceneOperation.LAYERED_FORMAT_ZERO}
 ALL_LAYERED_OPERATIONS = FORMAT_ZERO_LAYERED_OPERATIONS | {SceneOperation.LAYERED_FORMAT_NONZERO}
+EVERY_SCENE_OPERATION = frozenset(SceneOperation)
+ANY_FORMAT: Final = "any"  # layered scenes of every format
+
+
+@dataclass(frozen=True, kw_only=True)
+class SceneColours:
+    """The colour shift a lamp offers on its catalogue scenes, and how each kind of scene body takes it."""
+
+    offsets: range  # the hue turns offered, in degrees
+    start: int  # the turn a scene runs at until another is chosen
+    # native scenes state theirs with their family
+    by_type: Mapping[SceneType, Recolour] = field(hash=False)
 
 
 @dataclass(frozen=True, kw_only=True)
 class SceneRoute:
-    scene_formats: frozenset[int]  # scene formats the lamp accepts for type-2 catalogue scenes
+    scene_formats: frozenset[int] | Literal["any"]  # the layered scene formats the lamp accepts
     uploads: bool  # it takes scene uploads, which every other scene needs
     selects_every_scene: bool  # without uploads, every catalogue scene is chosen by its code alone
-    operations: frozenset[SceneOperation] | None = None
+    operations: frozenset[SceneOperation]  # the kinds of catalogue scene it takes
     native_upload: Callable[[bytes], Upload] | None = None
     native_speeds: Callable[[bytes, Any], bytes] | None = None  # takes the catalogue's own speed option
+    # by family, for native scenes the lamp uploads itself
+    native_recolour: Mapping[int, Recolour] | None = field(default=None, hash=False)
+    recolouring: SceneColours | None = None
     # The lamp's own upload of a composed scene and its speed option.
     compose: Callable[[bytes, Sequence[SpeedPage], int | None], Upload] | None = None
-    start: Callable[[int], bytes] | None = None  # the lamp's own command to start a scene by its code
     confirm_start: bool  # the lamp must accept the upload before it is asked to start
+    upload_reply: LayeredReply | None = field(kw_only=True)  # the acknowledgement of its uploads; None: it takes none
     before_write_interval: float | None = None  # seconds before each write of a scene request
 
-    @classmethod
-    def of(cls, operations: frozenset[SceneOperation]) -> SceneRoute:
-        """The lamp uploads the scenes needing these operations."""
-        return cls(
-            scene_formats=frozenset(),
-            uploads=True,
-            selects_every_scene=False,
-            operations=operations,
-            confirm_start=False,
-        )
+    def with_recolouring(self, recolouring: SceneColours) -> SceneRoute:
+        return replace(self, recolouring=recolouring)
 
     def with_before_write_interval(self, seconds: float) -> SceneRoute:
         return replace(self, before_write_interval=seconds)
@@ -52,6 +61,14 @@ class Scenes(SceneRoute):
     confirm: Observation = field(kw_only=True)
     names: tuple[tuple[int, str], ...] = ()  # what a short list calls the scenes it lists
     speed_names: tuple[tuple[str, ...], ...] = field(kw_only=True)  # what a scene's speeds are called, per count
+    start: Callable[[int], bytes] = field(kw_only=True)  # starts a catalogue scene by its code
+    # starts a scene the user edited; None: edited scenes are not offered
+    edited_start: Callable[[int], bytes] | None = field(kw_only=True)
+
+    def __post_init__(self) -> None:
+        composes = self.uploads and SceneOperation.COMPOSE in self.operations
+        if composes and self.compose is None:
+            raise ValueError("scenes that are composed need their composing upload")
 
     def speed_labels(self, count: int) -> list[str]:
         """The lamp's names for that many speeds; speeds it does not name are numbered."""
@@ -86,13 +103,12 @@ class Scenes(SceneRoute):
         )
 
     def accepts(self, scene: Scene) -> bool:
-        if not self.uploads:
-            if self.selector_codes:
-                return scene.code in self.selector_codes
-            return self.selects_every_scene or scene.scene_type is SceneType.PLAIN
-        if self.operations is not None:
-            return scene.operation in self.operations
-        return scene.scene_type is not SceneType.LAYERED or scene.scene_format in self.scene_formats
+        if not self.uploads and self.selector_codes:
+            return scene.code in self.selector_codes
+        if scene.operation not in self.operations:
+            return False
+        formats = self.scene_formats
+        return scene.scene_type is not SceneType.LAYERED or formats == ANY_FORMAT or scene.scene_format in formats
 
 
 @dataclass(frozen=True, slots=True)
@@ -106,18 +122,42 @@ class SceneMenu:
 
 
 class SceneRoutes:
-    select_scene = SceneRoute(scene_formats=frozenset(), uploads=False, selects_every_scene=False, confirm_start=False)
-    select_any_scene = SceneRoute(
-        scene_formats=frozenset(), uploads=False, selects_every_scene=True, confirm_start=False
-    )
-    select_or_upload = SceneRoute(
-        scene_formats=frozenset({0, 1}), uploads=True, selects_every_scene=False, confirm_start=False
-    )
-    select_or_upload_palette = SceneRoute.of(RGB_SCENE_OPERATIONS)
+    @staticmethod
+    def scenes_by_code(
+        *,
+        operations: frozenset[SceneOperation],
+        scene_formats: frozenset[int] | Literal["any"],
+        selects_every_scene: bool,
+    ) -> SceneRoute:
+        """The lamp takes a scene's code and no upload."""
+        return SceneRoute(
+            operations=operations,
+            scene_formats=scene_formats,
+            uploads=False,
+            selects_every_scene=selects_every_scene,
+            confirm_start=False,
+            upload_reply=None,
+        )
 
     @staticmethod
-    def layered_scenes(*, any_scene_format: bool) -> SceneRoute:
-        return SceneRoute.of(ALL_LAYERED_OPERATIONS if any_scene_format else FORMAT_ZERO_LAYERED_OPERATIONS)
+    def scenes_by_upload(
+        *,
+        operations: frozenset[SceneOperation],
+        scene_formats: frozenset[int] | Literal["any"],
+        compose: Callable[[bytes, Sequence[SpeedPage], int | None], Upload] | None,
+        confirm_start: bool,
+        upload_reply: LayeredReply,
+    ) -> SceneRoute:
+        """The lamp takes uploads of the scenes it does not choose by code alone."""
+        return SceneRoute(
+            operations=operations,
+            scene_formats=scene_formats,
+            uploads=True,
+            selects_every_scene=False,
+            compose=compose,
+            confirm_start=confirm_start,
+            upload_reply=upload_reply,
+        )
 
 
 def bind_scenes(
@@ -127,6 +167,8 @@ def bind_scenes(
     local: tuple[int, ...] = (),
     speed_names: tuple[tuple[str, ...], ...],
     confirm: Observation,
+    start: Callable[[int], bytes],
+    edited_start: Callable[[int], bytes] | None,
 ) -> Scenes:
     return Scenes(
         menu.catalogue,
@@ -140,8 +182,12 @@ def bind_scenes(
         operations=route.operations,
         native_upload=route.native_upload,
         native_speeds=route.native_speeds,
+        native_recolour=route.native_recolour,
+        recolouring=route.recolouring,
         compose=route.compose,
-        start=route.start,
+        start=start,
+        edited_start=edited_start,
         confirm_start=route.confirm_start,
+        upload_reply=route.upload_reply,
         before_write_interval=route.before_write_interval,
     )

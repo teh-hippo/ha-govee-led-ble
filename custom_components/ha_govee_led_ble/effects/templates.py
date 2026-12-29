@@ -18,7 +18,7 @@ def music_template(model: Resolved, slug: str) -> dict[str, Any]:
         "kind": "music",
         "mode": mode.slug,
         "sensitivity": model.music.sensitivity_start,
-        "colour": None if mode.default_colour is None else list(mode.default_colour),
+        "colour": None if mode.starting_colour is None else list(mode.starting_colour),
         "calm": None,
         "parameters": {
             key: list(spec.default) if isinstance(spec.default, tuple) else spec.default

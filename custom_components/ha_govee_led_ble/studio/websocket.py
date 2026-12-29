@@ -357,10 +357,11 @@ def _scene_detail(hass: HomeAssistant, entry: ConfigEntry, scene_id: int, effect
             scene,
             bytes.fromhex(stored["canonical_body"]),
             stored.get("speed_index"),
+            stored.get("colour_offset"),
         )
     )
     return {
-        "scene": summary,
+        "scene": summary | {"recolouring": scene_content.colour_choices(entry.runtime_data.resolved, scene)},
         "content": content,
         "catalogue_content": catalogue,
         "has_default": stored is not None,
@@ -607,6 +608,7 @@ def _snapshot_item(msg: dict[str, Any]) -> Item:
         vol.Optional("effect_id"): SAFE_INTEGER,
         vol.Optional("speed_index"): _strict_int(0, 0xFF),
         vol.Optional("direction"): _strict_int(0, 0xFF),
+        vol.Optional("colour_offset"): _strict_int(0, 359),
     }
 )
 async def _preview(studio: Studio, hass: HomeAssistant, connection: ActiveConnection, msg: dict[str, Any]) -> Any:
@@ -618,7 +620,7 @@ async def _preview(studio: Studio, hass: HomeAssistant, connection: ActiveConnec
     scene_identity = None
     diy_code = None
     if content_branch:
-        if any(key in msg for key in ("scene_id", "effect_id", "speed_index", "direction")):
+        if any(key in msg for key in ("scene_id", "effect_id", "speed_index", "direction", "colour_offset")):
             raise EffectError("content preview does not take scene fields")
         diy_code = msg.get("diy_code")
         content = Item.new(msg.get("name") or "Draft", msg["content"]).content
@@ -639,6 +641,8 @@ async def _preview(studio: Studio, hass: HomeAssistant, connection: ActiveConnec
             content["speed_index"] = msg["speed_index"]
         if "direction" in msg:
             content["direction"] = msg["direction"]
+        if "colour_offset" in msg:
+            content["colour_offset"] = msg["colour_offset"]
         scene_identity = (msg["scene_id"], msg["effect_id"])
     session = studio.live.session(msg["session_id"], connection)
     await studio.live.preview(

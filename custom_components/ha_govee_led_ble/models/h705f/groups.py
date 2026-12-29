@@ -9,6 +9,7 @@ from ..catalogue import Scene, SceneType
 from ..geometry import SceneGroupLayout
 from ..own_protocol import OwnProtocol
 from ..scene_groups import SceneGrouping
+from ..vocab import Read
 
 if TYPE_CHECKING:
     from ..product import Resolved
@@ -80,5 +81,15 @@ def _reported(_m: Resolved, data: Any) -> Mapping[Any, object]:
     return {"scene_groups": tuple(zip(data.lengths, data.reversed[: data.num_groups], strict=True))}
 
 
-GROUPS = SceneGrouping(_MOST, 1, 10, _assign, _start, _arrange)
+GROUPS = SceneGrouping(
+    _MOST,
+    1,
+    10,
+    _assign,
+    _start,
+    _arrange,
+    confirm=Read.COLOUR_MODE,
+    layout_confirm=Read.SCENE_GROUPS,
+    layout_reread=(Read.COLOUR_MODE,),
+)
 OWN = OwnProtocol(replies={"scene_groups": _reported})

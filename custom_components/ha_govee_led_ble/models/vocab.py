@@ -3,7 +3,6 @@
 from collections.abc import Callable, Mapping
 from dataclasses import KW_ONLY, dataclass, field, replace
 from enum import StrEnum
-from types import MappingProxyType
 from typing import Literal, NamedTuple, Protocol
 
 from ..protocol.advertisement import ProtocolId
@@ -13,9 +12,6 @@ from ..protocol.converters import (
     KelvinRange,
 )
 from ..protocol.transport import Transfer
-from ..protocol.writers import (
-    standard_commands,
-)
 from ..protocol.writers.counted_palette_music import CountedPaletteMusic
 from ..protocol.writers.cut_length import CutLength
 from ..protocol.writers.effect_bodies import (
@@ -70,7 +66,6 @@ from .music import (
     BLUE,
     CYAN,
     GREEN,
-    MUSIC_PALETTE,
     NO_COLOUR,
     ORANGE,
     RED,
@@ -133,6 +128,7 @@ from .static_colour import (
 from .status import (
     COUNT_READS,
     IDENTITY_READS,
+    READ_BY_NAME,
     Clock,
     ConnectRead,
     Pacing,
@@ -158,7 +154,6 @@ class VideoSetting(StrEnum):
 
 
 # Every video lamp takes these in its mode command; the rest depend on identity.
-VIDEO_MODE_SETTINGS = frozenset({VideoSetting.CAPTURE_REGION, VideoSetting.SATURATION})
 
 
 class Register(StrEnum):
@@ -196,12 +191,12 @@ type ControlName = str  # an entity's translation key and unique-ID suffix
 class SwitchSpec:
     register: RegisterName
     visible_default: bool = field(kw_only=True)
-    reported_in: ReadName | None = None  # None: the reply of the same name
+    reported_in: ReadName = field(kw_only=True)  # the reply that carries it
     registered_as: str | None = None  # the entity's lasting ID, where it is not the control's name
 
     @property
     def read(self) -> ReadName:
-        return self.reported_in or self.register
+        return self.reported_in
 
 
 @dataclass(frozen=True)
@@ -211,11 +206,11 @@ class SelectSpec:
     _: KW_ONLY
     visible_default: bool
     enabled_default: bool
-    reported_in: ReadName | None = None  # None: the reply of the same name
+    reported_in: ReadName = field(kw_only=True)  # the reply that carries it
 
     @property
     def read(self) -> ReadName:
-        return self.reported_in or self.register
+        return self.reported_in
 
 
 @dataclass(frozen=True)
@@ -225,6 +220,7 @@ class SensorSpec:
     state: Callable[..., str | None] | None = None  # the option a value stands for, where it is not one itself
     held: tuple[str, ...] = ()  # further held values the option depends on, passed to `state` after the value
     attributes: Callable[[object], Mapping[str, object] | None] | None = None
+    unread: str | None = None  # the option shown until a reply names one, and for a status it does not name
 
 
 @dataclass(frozen=True)
@@ -247,36 +243,6 @@ class LevelSwitchSpec:
 
 
 type ControlSpec = SwitchSpec | SelectSpec | SensorSpec | NumberSpec | LevelSwitchSpec
-
-_POWER_ON_OFF = 2
-
-INSTALLATION_DIAGRAMS = SelectSpec(
-    Register.STRIP_DIRECTION,
-    (("diagram_1", 3), ("diagram_2", 4), ("diagram_3", 2), ("diagram_4", 5)),
-    enabled_default=False,
-    visible_default=True,
-)
-
-CONTROL_SPECS: Mapping[ControlName, ControlSpec] = MappingProxyType(
-    {
-        Control.POWER_ON_BEHAVIOUR: SelectSpec(
-            Register.POWER_ON_BEHAVIOUR,
-            (("previous", 0), ("on", 1), ("off", _POWER_ON_OFF)),
-            visible_default=False,
-            enabled_default=True,
-        ),
-        Control.GRADUAL: SwitchSpec(Register.GRADUAL, visible_default=True),
-        Control.CURRENT_LIMIT: SwitchSpec(Register.CURRENT_LIMIT, visible_default=True),
-        Control.CAMERA_POSITION: SelectSpec(
-            Register.CAMERA_POSITION, (("top", 0), ("bottom", 1)), enabled_default=False, visible_default=True
-        ),
-        Control.CAMERA_STATUS: SensorSpec(
-            Read.CAMERA_STATUS,
-            ("absent", "healthy", "incompatible", "unknown"),
-        ),
-        Control.LIGHT_COUNT: NumberSpec(Read.PHYSICAL_IC_COUNT, enabled_default=False),
-    }
-)
 
 
 DISPLAY_SETTING_READS = frozenset(
@@ -307,9 +273,9 @@ class Writers:
 
     power: Callable[[bool], bytes]
     brightness: Callable[[int], bytes]
-    music_selector: Callable[..., bytes]
-    part_enable: Callable[[int, bool], bytes]
-    part_mask: Callable[[int], bytes] | None = None
+    music_selector: Callable[..., bytes] | None  # None: it has no music
+    part_enable: Callable[[int, bool], bytes] | None  # None: no switch of its own for each part
+    part_mask: Callable[[int], bytes] | None  # None: no command that switches the parts together
 
 
 @dataclass(frozen=True)
@@ -320,8 +286,8 @@ class StandardCommands:
     brightness: Callable[[int], int]  # a percentage to what the frame carries
     writers: Writers
     direct_rgb: Rgb | None
-    brightness_groups: tuple[tuple[int, ...], ...] = ()  # selecting one section dims its entire group
-    kelvin_groups: tuple[tuple[int, ...], ...] = ()
+    brightness_groups: tuple[tuple[int, ...], ...]  # selecting one section dims its entire group
+    kelvin_groups: tuple[tuple[int, ...], ...]
 
     @property
     def kelvin(self) -> KelvinRange:
@@ -358,10 +324,6 @@ class VideoMode:
     label: str  # what the lamp's camera picture is treated as
 
 
-MOVIE = VideoMode("movie", standard_commands.Selectors.VideoSource.movie, "Movie")
-GAME = VideoMode("game", standard_commands.Selectors.VideoSource.game, "Game")
-
-
 @dataclass(frozen=True)
 class VideoSettings:
     """What a video mode command carries besides its source."""
@@ -382,6 +344,17 @@ class BlankScreenPolicy:
     same_tone_seconds: int
 
 
+class SentDelay(NamedTuple):
+    """The delays in seconds a lamp is sent; any other is replaced on the way out."""
+
+    low: int
+    high: int
+    otherwise: int
+
+    def of(self, seconds: int) -> int:
+        return seconds if self.low <= seconds <= self.high else self.otherwise
+
+
 class BlankDetection(NamedTuple):
     """One way of telling that the screen is blank: its number in the policy and its name."""
 
@@ -399,6 +372,8 @@ class BlankScreenTimerChoices(NamedTuple):
     detections: tuple[BlankDetection, ...]
     low_brightness: tuple[int, ...]
     same_tone: tuple[int, ...]
+    low_brightness_sent: SentDelay
+    same_tone_sent: SentDelay
 
 
 class WhiteBalanceGains(NamedTuple):
@@ -411,17 +386,12 @@ class WhiteBalanceGains(NamedTuple):
 __all__ = [
     "ACK",
     "BLUE",
-    "CONTROL_SPECS",
     "COUNT_READS",
     "CYAN",
     "DISPLAY_SETTING_READS",
-    "GAME",
     "GREEN",
     "IDENTITY_READS",
-    "INSTALLATION_DIAGRAMS",
     "LOW_BRIGHTNESS_DETECTION",
-    "MOVIE",
-    "MUSIC_PALETTE",
     "NATIVE_BODY_SUBTYPE",
     "NO_COLOUR",
     "ORANGE",
@@ -438,6 +408,7 @@ __all__ = [
     "PALETTE_JUMPING",
     "PALETTE_MARQUEE",
     "PALETTE_STREAM",
+    "READ_BY_NAME",
     "RED",
     "RGB_WHITE",
     "SAME_TONE_DETECTION",
@@ -494,11 +465,13 @@ __all__ = [
     "ReadName",
     "Register",
     "RegisterName",
+    "Rgb",
     "SceneDirections",
     "Scenes",
     "SectionLayout",
     "SelectSpec",
     "SensorSpec",
+    "SentDelay",
     "SeparationGradient",
     "Slider",
     "Span",

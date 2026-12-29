@@ -3,7 +3,7 @@
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from enum import StrEnum
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Final, Literal
 
 from ..protocol.converters import KelvinRange
 from ..protocol.frame import schema_root
@@ -11,6 +11,7 @@ from .section_colour import SectionColour, SectionsShown
 
 if TYPE_CHECKING:
     from .music_replies import MusicReading
+    from .vocab import Evidence
 
 ColourMode = schema_root("standard_status").ColourMode
 
@@ -58,6 +59,11 @@ type ReadName = str  # a `Read`, or a name of the lamp's own
 type BulkReads = tuple[str, ...]  # `Read`s and the lamp's own record names
 
 
+REREAD_EVERYTHING: Final = "everything"  # all the state is read again
+EVERY_SECTION: Final = "every section"  # every section the lamp has is read
+READ_BY_NAME: Final = "by read name"  # asked with the standard read of the same name
+
+
 @dataclass(frozen=True, slots=True)
 class SectionsToRead:
     """Sections to read on a lamp whose light count reply can give their number."""
@@ -66,18 +72,22 @@ class SectionsToRead:
     otherwise: int
 
 
+type PowerRefresh = Callable[[bool], tuple[ReadName, ...]] | Literal["everything"]
+type SectionsRead = SectionsToRead | Literal["every section"]
+
+
 @dataclass(frozen=True, slots=True)
 class Pacing:
     """Timeouts and operation intervals in seconds."""
 
     identity_interval: float  # before each identity read; the lamp says how long
-    reply: float = 6.0
-    read: float = 3.0
-    idle_release: float = 3.0
-    hold_poll: float = 2.0
-    state_poll: float = 15.0
-    segment_poll: float = 60.0
-    handshake: float = 6.0
+    reply: float
+    read: float
+    idle_release: float
+    hold_poll: float
+    state_poll: float
+    segment_poll: float
+    handshake: float
 
 
 @dataclass(frozen=True, slots=True)
@@ -85,13 +95,11 @@ class Connection:
     # Section and part fields set the static baseline in any mode.
     section_pages_report_static_appearance_in_any_mode: bool
     pacing: Pacing
-    power_refresh: Callable[[bool], tuple[ReadName, ...]] | None = None  # reads after the lamp was switched; None: all
+    power_refresh: PowerRefresh = field(kw_only=True)  # what is read after the lamp was switched
     bulk_connect: BulkReads = ()
     optional_reads: tuple[ReadName, ...] = ()
-    part_poll: Clock | None = None
-    bulk_partial: bool = field(kw_only=True)
     fresh_only: frozenset[ReadName] = frozenset()  # settings an earlier reading says nothing about
-    sections_to_read: SectionsToRead | None = None  # None: all that the lamp has
+    sections_to_read: SectionsRead = field(kw_only=True)
     after_connect: tuple[bytes, ...] = ()  # commands sent once per connection, after its state reads
 
 
@@ -113,14 +121,6 @@ class ConnectRead:
     unless_known: bool = field(kw_only=True)  # asked again only while an earlier read of the same value went unanswered
 
 
-connection_reads = (
-    ConnectRead(Read.POWER, optional=False, unless_known=False),
-    ConnectRead(Read.BRIGHTNESS, optional=False, unless_known=False),
-    ConnectRead(Read.COLOUR_MODE, optional=False, unless_known=False),
-)
-SEGMENT_READS = (ConnectRead(Read.SEGMENTS, optional=False, unless_known=False),)
-
-
 class Clock(StrEnum):
     """When a held connection's poll reads a value: the clocks are the model's pacing."""
 
@@ -137,22 +137,14 @@ class PolledRead:
     clock: Clock
 
 
-STANDARD_POLLED = (
-    PolledRead(Read.POWER, Clock.EVERY_POLL),
-    PolledRead(Read.BRIGHTNESS, Clock.STATE),
-    PolledRead(Read.COLOUR_MODE, Clock.STATE),
-    PolledRead(Read.SEGMENTS, Clock.SEGMENTS),
-)
-
-
 @dataclass(frozen=True)
 class Queries:
-    """The standalone query each read uses, standard unless named; a rule swaps any of them by version."""
+    """The reads that differ between lamps, each as the lamp's own reports and settings name it."""
 
-    colour_mode: Callable[[], bytes]
-    segments: Callable[[int], bytes]
-    gradual: Callable[[], bytes]
-    power_on_behaviour: Callable[[], bytes]
+    colour_mode: Callable[[], bytes] | None  # None: no mode report
+    segments: Callable[[int], bytes] | None  # None: no section report
+    gradual: Callable[[], bytes] | None  # None: no such setting
+    power_on_behaviour: Callable[[], bytes] | None  # None: no such setting
 
 
 type _PartFields = Callable[[Any, Any], Mapping[Any, object] | None]
@@ -162,11 +154,11 @@ type _PartFields = Callable[[Any, Any], Mapping[Any, object] | None]
 class PartStatus:
     """How a lamp reports and settles its part switches."""
 
-    query: Callable[[], bytes] | None = None  # None: the shared standalone or combined read
+    # None: no switched parts; READ_BY_NAME: the standard read of `parts`
+    query: Callable[[], bytes] | Literal["by read name"] | None = field(kw_only=True)
     replies: Mapping[str, _PartFields] = field(default_factory=dict)  # by the domain that carries the switches
     combined: Mapping[str, _PartFields] = field(default_factory=dict)  # the same within the combined reply
     connect: tuple[ConnectRead, ...] = ()  # after the section pages
-    bulk: frozenset[ReadName] = frozenset()
     individual: bool = field(
         kw_only=True
     )  # each switch settles on its acknowledgement, and whole power follows the switches
@@ -176,29 +168,37 @@ class PartStatus:
     )  # chosen section colours survive a restart; put-back includes the switches
     put_back: Mapping[tuple[str, int], str] = field(default_factory=dict)  # more fields, each with its own setting
     lowest_section_level: int = field(kw_only=True)
-    restore_order: tuple[int, ...] = ()  # part numbers, in the order a put-back switches them; off always goes first
+    confirm: Evidence | None = field(kw_only=True)  # a part switch's; None: no parts
+    # part numbers in the order a put-back switches them, off always first
+    restore_order: tuple[int, ...] | Literal["as listed"] = field(kw_only=True)
 
 
-NO_PART_STATUS = PartStatus(individual=False, remembers_appearance=False, lowest_section_level=0)  # no switched parts
+NO_PART_STATUS = PartStatus(
+    query=None,
+    individual=False,
+    remembers_appearance=False,
+    lowest_section_level=0,
+    confirm=None,
+    restore_order="as listed",
+)  # no switched parts
 
 
 @dataclass(frozen=True)
 class StandardStatus:
     """Status axis: standard "aa" queries; segment pages hold `segment_group_size` records."""
 
-    read_music: Callable[[Any], MusicReading]
+    read_music: Callable[[Any], MusicReading] | None  # None: the lamp has no music
     brightness_reply: Callable[[int], int]
     segment_group_size: int | None  # None: the lamp has no segment pages
     minimum_page_lights: int | None
     # Initial state after identity has been resolved.
     connect: tuple[ConnectRead, ...]
-    requires_blending: bool  # setup waits for the blending setting, where the lamp has one
     # Kept up to date afterwards by polling. The lamp's own reports and the reads after a write keep
     # values current too; a value may be read at connect, kept up to date, or both.
     polled: tuple[PolledRead, ...]
-    power_refresh: Callable[[bool], tuple[ReadName, ...]] | None  # reads after the lamp was switched; None: all
+    power_refresh: PowerRefresh
     # What the lamp's combined reply can carry beyond power, brightness and mode. Empty: no combined reply.
-    bulk: frozenset[ReadName]
+    bulk: tuple[ReadName, ...]
     bulk_connect: BulkReads
     bulk_partial: bool  # a well-framed combined reply answers the read even when records are absent
     reports_light_count: bool
@@ -213,7 +213,8 @@ class StandardStatus:
 
     @property
     def reads(self) -> frozenset[ReadName]:
-        refreshed = (*self.power_refresh(True), *self.power_refresh(False)) if self.power_refresh else ()
+        refresh = self.power_refresh
+        refreshed = () if refresh == REREAD_EVERYTHING else (*refresh(True), *refresh(False))
         polled = frozenset(step.read for step in self.polled)
         return frozenset(step.read for step in self.connect) | polled | frozenset(refreshed)
 

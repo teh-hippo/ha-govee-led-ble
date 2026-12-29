@@ -12,7 +12,13 @@ from ..layered_presets import (
     brightness_block,
     preset_layer,
 )
-from ..music import BLUE, GREEN, MUSIC_PALETTE, RED, Rgb
+from ..music import (
+    BLUE,
+    GREEN,
+    RED,
+    Rgb,
+)
+from .music import MUSIC_PALETTE
 
 STARTED_WHILE_EDITING = 2002
 _MAX_SELECTION_WIDTH = 0xFFFF
@@ -34,6 +40,7 @@ def _meteor(*, start: int, order: int, direction: int) -> LayeredLayerSpec:
         brightness_gradient=True,
         selected_movement=LayeredMovementSpec(0, 0, False, False, 250),
         overall_movement=LayeredMovementSpec(direction, 1, True, False, 253),
+        brightness_algorithm=0,
     )
 
 
@@ -57,6 +64,7 @@ def _shower(lights: int, *, starts: tuple[int, int, int], order: int, direction:
             brightness_gradient=True,
             selected_movement=LayeredMovementSpec(0, 0, False, False, 250),
             overall_movement=LayeredMovementSpec(direction, 1, True, False, 253),
+            brightness_algorithm=0,
         )
         for index, start in enumerate(starts)
     )
@@ -82,6 +90,7 @@ def _twinkle(palette: tuple[Rgb, ...]) -> LayeredLayerSpec:
         brightness_gradient=False,
         selected_movement=_STILL,
         overall_movement=LayeredMovementSpec(2, 1, True, False, 250),
+        brightness_algorithm=0,
     )
 
 
@@ -100,6 +109,7 @@ def _sweep(
         brightness_gradient=False,
         selected_movement=LayeredMovementSpec(direction, 0, True, True, 255),
         overall_movement=_STILL,
+        brightness_algorithm=0,
     )
 
 
@@ -134,6 +144,7 @@ def _stack(sweep: tuple[Rgb, ...], *, directions: tuple[int, int]) -> tuple[Laye
             brightness_gradient=False,
             selected_movement=LayeredMovementSpec(direction, 0, True, True, speed),
             overall_movement=_STILL,
+            brightness_algorithm=0,
         )
         for (palette, continuous, speed, priority), direction in zip(
             ((MUSIC_PALETTE, False, 206, 1), (sweep, True, 255, 0)), directions, strict=True

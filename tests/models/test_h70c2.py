@@ -5,7 +5,6 @@ import pytest
 
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.content import PAINTED_KIND, PALETTE_COMBINED_KIND, PALETTE_KIND
-from custom_components.ha_govee_led_ble.effects.layers import preset_layer_content
 from custom_components.ha_govee_led_ble.effects.templates import layered_template, music_template
 from custom_components.ha_govee_led_ble.models.editing import EffectError
 from custom_components.ha_govee_led_ble.models.product import Resolved
@@ -38,7 +37,7 @@ def test_sprawl_starts_from_the_bottom_by_default() -> None:
     model = _at("1.00.14")
     sent = frames(model, compile_content(model, music_template(model, "sprawl")).intent)
 
-    assert sent[2].startswith(bytes.fromhex("a3ff0000ff00ffff8b00ff02"))
+    assert sent[1].startswith(bytes.fromhex("a3ff0000ff00ffff8b00ff02"))
 
 
 @pytest.mark.parametrize("firmware", ["1.00.08", "1.00.09"])
@@ -182,19 +181,6 @@ def test_brilliant_keeps_its_random_range_unfitted() -> None:
     _, body = next(uploads(frames(model, compile_content(model, layered_template(model, 21)).intent)))
 
     assert bytes.fromhex("012000021e0a0001ff") in body
-
-
-@pytest.mark.parametrize("edited_preset", [False, True])
-def test_an_effect_built_from_brilliant_is_fitted_to_the_strip(edited_preset: bool) -> None:
-    model = _at("1.00.14")
-    brilliant = next(preset for preset in model.layered_presets if preset.preset_id == 21)
-    built: dict[str, Any] = {"kind": "layered", "layers": [preset_layer_content(layer) for layer in brilliant.layers]}
-    if edited_preset:
-        built["preset_id"] = 21
-        built["layers"][0]["colour_speed"] += 1
-    _, body = next(uploads(frames(model, compile_content(model, built, diy_code=37).intent)))
-
-    assert bytes.fromhex("01200002190a0001ff") in body
 
 
 @pytest.mark.parametrize(

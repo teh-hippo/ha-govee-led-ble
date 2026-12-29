@@ -5,14 +5,14 @@ import { bulbStringStyles, bulbStyles } from "./bulb-styles";
 import "./custom-effect-editor";
 import { renderDrawing } from "./drawing-editor";
 import { blankDrawing, editable, rowOffset } from "./drawing-model";
-import { blankCustomEffect } from "./effect-editor-model";
+import { blankCustomEffect, carryChoices, type CarriedChoices } from "./effect-editor-model";
 import type { LivePreviewInteraction } from "./live-preview-controller";
 import { bulbGlobe, PaintedStrip } from "./painted-segment-editor";
 import { SavedLooks } from "./saved-looks";
 import "./segmented-control";
 import "./single-colour-field";
 import { studioActionStyles, studioBaseStyles, studioCardStyles, studioFormStyles } from "./studio-styles";
-import type { BulbColours, DeviceCatalogue, GroupedContent, LibraryItem, LibrarySummary, PaletteContent, RGB } from "./types";
+import type { BulbColours, DeviceCatalogue, GroupedContent, LibraryItem, LibrarySummary, PaletteContent, RGB, BulbLook } from "./types";
 import { clamp, errorMessage, rgbToHex } from "./ui-utils";
 
 type Group = GroupedContent["groups"][number];
@@ -96,12 +96,8 @@ function sameDrawing(a: DrawingContent, b: DrawingContent) {
   return JSON.stringify(order(a)) === JSON.stringify(order(b));
 }
 
-type Look = "off" | "one" | "three" | "moving" | "drawing";
-const LOOKS: { value: Look; label: string }[] = [
-  { value: "off", label: "Off" }, { value: "one", label: "One colour" }, { value: "three", label: "Three colours" },
-  { value: "moving", label: "Effect" }, { value: "drawing", label: "Draw" },
-];
-const ZONES = ["Top", "Middle", "Bottom"] as const;
+type Look = BulbLook;
+const LOOKS: Look[] = ["off", "one", "three", "moving", "drawing"];
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 
 class BulbEditor extends PaintedStrip {
@@ -122,6 +118,8 @@ class BulbEditor extends PaintedStrip {
   });
   /** What each look was set to for the chosen bulbs, so trying another look loses nothing. */
   private readonly tried = new Map<Look, Omit<Group, "bulbs">>();
+  /** What was changed while switching effect, kept by each group of bulbs for this draft. */
+  private readonly carried = new Map<string, CarriedChoices>();
 
   /** The content last sent up; anything else arriving is an Undo or another effect. */
   private emitted?: string;
@@ -131,6 +129,7 @@ class BulbEditor extends PaintedStrip {
     this.emitted = undefined;
     this.look = undefined;
     this.tried.clear();
+    this.carried.clear();
   }
 
   private get locked() { return this.disabled || this.busy; }
@@ -224,7 +223,8 @@ class BulbEditor extends PaintedStrip {
     const child = blankDrawing(surface);
     child.layers.length = 1;
     child.background = this.catalogue.grouped_starts!.background;
-    child.layers[0].speed = surface.speed_min;
+    const { speed, action } = this.catalogue.grouped_starts!.still;
+    Object.assign(child.layers[0], { speed, action });
     child.layers[0].pixels = child.layers[0].pixels.map((_, i) => editable(child.layers[0].target, i, surface)
       ? blend(colours, Math.floor(i / surface.width) / (surface.height - 1)) : null);
     return child;
@@ -380,7 +380,7 @@ class BulbEditor extends PaintedStrip {
             const chosen = this.chosen.includes(n);
             return html`<div class="bulb ${chosen ? "chosen" : ""}">
               <button class="pick" data-segment=${n - 1} aria-pressed=${chosen} ?disabled=${this.locked}
-                aria-label="Edit bulb ${n}, ${group ? group.name ?? LOOKS.find(look => look.value === this.lookOf(group))!.label : "off"}">${this.face(group)}</button>
+                aria-label="Edit bulb ${n}, ${group ? group.name ?? this.catalogue.bulbs!.looks[this.lookOf(group)] : "off"}">${this.face(group)}</button>
               <label class="tick"><input type="checkbox" aria-label="Select bulb ${n}" .checked=${chosen} ?disabled=${this.locked}
                 @change=${(event: Event) => { this.toggle(n); (event.target as HTMLInputElement).checked = this.chosen.includes(n); }}>${n}</label>
             </div>`;
@@ -407,8 +407,8 @@ class BulbEditor extends PaintedStrip {
         </div>
         <div class="details">
           <div class="looks" role="group" aria-label="Look">
-            ${LOOKS.filter(item => this.catalogue.drawing || !["one", "three", "drawing"].includes(item.value)).map(({ value, label }) => html`
-              <button class="secondary" aria-pressed=${look === value} ?disabled=${this.locked} @click=${() => this.setLook(value, group)}>${label}</button>`)}
+            ${LOOKS.filter(value => this.catalogue.drawing || !["one", "three", "drawing"].includes(value)).map(value => html`
+              <button class="secondary" aria-pressed=${look === value} ?disabled=${this.locked} @click=${() => this.setLook(value, group)}>${this.catalogue.bulbs!.looks[value]}</button>`)}
           </div>
           ${this.savedLooks(look, group)}
           <p class="note" role="status">${this.note(group)}</p>
@@ -463,7 +463,7 @@ class BulbEditor extends PaintedStrip {
     if (look === "off" || !colours) return nothing;
     return html`<section class="card stack">
       ${look === "three" ? html`<govee-segmented-control label="Part of the bulb" .value=${this.zone} .disabled=${this.locked}
-        .options=${ZONES.map((label, value) => ({ label, value }))}
+        .options=${this.catalogue.bulbs!.zones.map((label, value) => ({ label, value }))}
         @value-changed=${(event: CustomEvent<{ value: number }>) => { this.zone = event.detail.value; }}></govee-segmented-control>` : nothing}
       ${this.colourField(look, colours)}
     </section>`;
@@ -500,14 +500,15 @@ class BulbEditor extends PaintedStrip {
   }
 
   private colourField(look: Look, stored: RGB[]) {
-    const colours = look === "three" && stored.length === 1 ? ZONES.map(() => stored[0]) : stored;
+    const zones = this.catalogue.bulbs!.zones;
+    const colours = look === "three" && stored.length === 1 ? zones.map(() => stored[0]) : stored;
     const zone = look === "three" ? this.zone : 0;
     const set = (colour: RGB, interaction: LivePreviewInteraction) => {
       const next = colours.map((value, i) => i === zone ? colour : value);
       this.look = look;
       this.edit(this.still(next), interaction);
     };
-    return html`<govee-single-colour-field label=${look === "three" ? `${ZONES[zone]} colour` : "Colour"} .colour=${colours[zone]} .disabled=${this.locked}
+    return html`<govee-single-colour-field label=${look === "three" ? `${zones[zone]} colour` : "Colour"} .colour=${colours[zone]} .disabled=${this.locked}
       @colour-changing=${(event: CustomEvent<{ colour: RGB }>) => set(event.detail.colour, "changing")}
       @colour-changed=${(event: CustomEvent<{ colour: RGB }>) => set(event.detail.colour, "committed")}></govee-single-colour-field>`;
   }
@@ -516,7 +517,11 @@ class BulbEditor extends PaintedStrip {
     return html`<div><section class="card stack"><label class="field"><span class="parameter-label">Effect</span><select ?disabled=${this.locked}
         @change=${(event: Event) => {
           const next = blankCustomEffect("palette", this.catalogue, Number((event.target as HTMLSelectElement).value));
-          if (next.kind === "palette") this.edit(next);
+          if (next.kind !== "palette") return;
+          const key = String(this.chosen);
+          const record = this.carried.get(key) ?? {};
+          this.carried.set(key, record);
+          this.edit(carryChoices(record, this.catalogue, child, next));
         }}>${this.catalogue.palette?.effects.filter(effect => effect.grouped !== false).map(effect => html`<option value=${effect.family}
           .selected=${child.family === effect.family}>${effect.label}</option>`)}</select></label></section>
       <govee-custom-effect-editor .content=${child} .catalogue=${this.catalogue} .disabled=${this.locked}

@@ -2,8 +2,6 @@
 
 from dataclasses import dataclass
 
-from ..protocol.writers.effect_bodies import LayerFit
-
 type SceneGroupLayout = tuple[tuple[int, bool], ...]
 
 
@@ -42,6 +40,5 @@ class Geometry:
 
     sections: int | SectionLayout
     lights: int | None = None
-    layer_fit: LayerFit | None = None  # None: authored layers are sent as they are
     configured_strings: ConfiguredStrings | None = None
     physical_limit: int | None = None

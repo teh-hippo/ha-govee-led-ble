@@ -79,7 +79,6 @@ import {
   showHomeAssistantHeader,
 } from "./ui-utils";
 const PAINTED_EFFECT_KIND = "painted";
-const BULB_ZONES = ["Top", "Middle", "Bottom"] as const;
 const isPaintedEffectContent = (content: unknown): content is PaintedContent =>
   typeof content === "object" && content !== null && "kind" in content && content.kind === "painted";
 const isSinglePaletteEffectContent = (content: unknown): content is import("./types").PaletteContent =>
@@ -1052,7 +1051,7 @@ export class GoveeLedEffectStudio extends LitElement {
                 @change=${(event: Event) => this.editor.customContentChanged({
                   ...content, direction: Number((event.target as HTMLSelectElement).value),
                 })}>
-                ${limits.directions.map(direction => html`<option value=${direction}>Direction ${direction}</option>`)}
+                ${limits.directions.map(({ value, label }) => html`<option value=${value}>${label}</option>`)}
               </select>
             </label>
           </div>
@@ -1080,7 +1079,7 @@ export class GoveeLedEffectStudio extends LitElement {
               <select ?disabled=${this.editorDisabled}
                 @change=${(event: Event) => {
                   const target = (event.target as HTMLSelectElement).value;
-                  this.editor.customContentChanged({ ...content, side: fadeCompanion(side, target, find(target)) });
+                  this.editor.customContentChanged({ ...content, side: fadeCompanion(side, target, find(target), find(side.target)) });
                 }}>
                 ${fadeCompanionOptions(side, main, find).map(option =>
                   html`<option value=${option.value} .selected=${option.selected}>${option.label}</option>`)}
@@ -1674,15 +1673,16 @@ export class GoveeLedEffectStudio extends LitElement {
   }
 
   private renderBulbBrush(blend: boolean) {
+    const { zones, looks } = this.model.modelCatalogue!.bulbs!;
     return html`
       <govee-segmented-control label="Each bulb" .value=${blend} .disabled=${this.editorDisabled}
-        .options=${[{ value: false, label: "One colour" }, { value: true, label: "Three colours" }]}
+        .options=${[{ value: false, label: looks.one }, { value: true, label: looks.three }]}
         @value-changed=${(event: CustomEvent<{ value: boolean }>) =>
           this.model.patch({ paintBlend: event.detail.value, paintBrushOff: false })}></govee-segmented-control>
       ${blend ? html`<div class="bulb-brush">
-        ${bulbGlobe(this.model.paintBlendColours)}
+        ${bulbGlobe(this.model.brushBlend)}
         <govee-segmented-control label="Part of the bulb" .value=${this.model.paintZone} .disabled=${this.editorDisabled}
-          .options=${BULB_ZONES.map((label, value) => ({ value, label }))}
+          .options=${zones.map((label, value) => ({ value, label }))}
           @value-changed=${(event: CustomEvent<{ value: number }>) =>
             this.model.patch({ paintZone: event.detail.value })}></govee-segmented-control>
       </div>` : nothing}`;
@@ -1718,7 +1718,7 @@ export class GoveeLedEffectStudio extends LitElement {
             event.detail.interaction,
           );
           if (changed && !this.model.paintBrushOff) {
-            for (const colour of blend ? this.model.paintBlendColours : [this.model.paintColour]) rememberRecentColour(colour);
+            for (const colour of blend ? this.model.brushBlend : [this.model.brushColour]) rememberRecentColour(colour);
           }
         }}
       ></govee-painted-segment-editor>
@@ -1727,8 +1727,8 @@ export class GoveeLedEffectStudio extends LitElement {
         <section class="card">
           ${this.model.bulbColoursAvailable ? this.renderBulbBrush(blend) : nothing}
           <govee-single-colour-field
-            label=${blend ? `${BULB_ZONES[this.model.paintZone]} colour` : "Paint colour"}
-            .colour=${blend ? this.model.paintBlendColours[this.model.paintZone] : this.model.paintColour}
+            label=${blend ? `${this.model.modelCatalogue!.bulbs!.zones[this.model.paintZone]} colour` : "Paint colour"}
+            .colour=${blend ? this.model.brushBlend[this.model.paintZone] : this.model.brushColour}
             .disabled=${this.editorDisabled}
             .selectionActive=${!this.model.paintBrushOff}
             .rememberOnCommit=${false}
@@ -1795,6 +1795,7 @@ export class GoveeLedEffectStudio extends LitElement {
       <govee-custom-effect-editor
         .content=${content}
         .catalogue=${this.model.editorCatalogue}
+        .carried=${this.editor.carried}
         .disabled=${this.editorDisabled}
         @content-changed=${(
           event: CustomEvent<{

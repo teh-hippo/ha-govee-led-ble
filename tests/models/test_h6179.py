@@ -148,7 +148,7 @@ def test_brightness_scale_and_music_selector_follow_the_controller(
 ) -> None:
     model = _lamp(name, protocol)
     assert frames(model, Brightness(50)) == [_frame(brightness)]
-    assert frames(model, MusicIntent("soft", 50))[1:] == [_frame(music)]
+    assert frames(model, MusicIntent("soft", 50)) == [_frame(music)]
 
 
 @pytest.mark.parametrize(

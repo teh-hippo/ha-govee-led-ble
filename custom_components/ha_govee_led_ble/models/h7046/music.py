@@ -4,24 +4,36 @@ from collections.abc import Mapping, Sequence
 
 from ...protocol.converters import Rgb
 from ...protocol.frame import schema_root
+from ...protocol.writers import effect_bodies
 from ...protocol.writers.counted_palette_music import music_body, selector
 from .. import music_labels
+from ..music import BY_LAMP
 from ..vocab import (
     BLUE,
+    CYAN,
     GREEN,
-    MUSIC_PALETTE,
     NO_COLOUR,
+    ORANGE,
     RED,
+    VIOLET,
+    YELLOW,
     MusicMode,
     MusicParameterSpec,
     MusicPreset,
     counted_palette,
 )
 
+MUSIC_PALETTE: tuple[Rgb, ...] = (RED, ORANGE, YELLOW, GREEN, BLUE, CYAN, VIOLET)
+
 _WIRE = schema_root("h7046")
 _PRIMARY = (RED, GREEN, BLUE)
 
-_VERTICAL = MusicParameterSpec.choice(_WIRE.Direction.down, _WIRE.Direction.up, _WIRE.Direction.down)
+_VERTICAL = MusicParameterSpec.choice(
+    _WIRE.Direction.down,
+    _WIRE.Direction.up,
+    _WIRE.Direction.down,
+    labels={"up": "Up", "down": "Down"},
+)
 
 
 def _vertical(slug: str, label: str) -> MusicMode:
@@ -36,7 +48,9 @@ def _vertical(slug: str, label: str) -> MusicMode:
         supports_calm=False,
         label=label,
         default_calm=False,
-        sensitivity_alone=False,
+        sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     )
 
 
@@ -45,14 +59,22 @@ def _switched(slug: str, label: str, setting: str) -> MusicMode:
         slug,
         _WIRE.ModeCode[slug],
         MusicPreset(MUSIC_PALETTE, {setting: 0}),
-        parameters={setting: MusicParameterSpec("switch", False)},
+        parameters={
+            setting: MusicParameterSpec(
+                "switch",
+                False,
+                allow_none=False,
+            )
+        },
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
         label=label,
         palette_range=(1, 8),
         default_calm=False,
-        sensitivity_alone=False,
+        sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     )
 
 
@@ -74,7 +96,9 @@ MUSIC = counted_palette(
         supports_calm=False,
         label="Cover",
         default_calm=False,
-        sensitivity_alone=False,
+        sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     ),
     _vertical("flowing_light", music_labels.FLOWING_LIGHT),
     _switched("color_painting", music_labels.COLOR_PAINTING, "scatter"),
@@ -88,7 +112,9 @@ MUSIC = counted_palette(
         label=music_labels.FIRE,
         palette_range=(1, 8),
         default_calm=False,
-        sensitivity_alone=False,
+        sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     ),
     _switched("light_waves", music_labels.LIGHT_WAVES, "sync"),
     _vertical("smudge", "Smudge"),
@@ -103,20 +129,30 @@ MUSIC = counted_palette(
         label=music_labels.SWAY,
         palette_range=(1, 8),
         default_calm=False,
-        sensitivity_alone=False,
+        sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "hopping",
         _WIRE.ModeCode.hopping,
         MusicPreset(MUSIC_PALETTE, {"background": NO_COLOUR}),
         palette_range=(4, 8),
-        parameters={"background": MusicParameterSpec("colour", NO_COLOUR)},
+        parameters={
+            "background": MusicParameterSpec(
+                "colour",
+                NO_COLOUR,
+                allow_none=False,
+            )
+        },
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
         label=music_labels.HOPPING,
         default_calm=False,
-        sensitivity_alone=False,
+        sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "flow",
@@ -124,9 +160,19 @@ MUSIC = counted_palette(
         MusicPreset(MUSIC_PALETTE, {"direction": _WIRE.FlowDirection.forward, "groups": 2}),
         parameters={
             "direction": MusicParameterSpec.choice(
-                _WIRE.FlowDirection.forward, _WIRE.FlowDirection.forward, _WIRE.FlowDirection.reverse
+                _WIRE.FlowDirection.forward,
+                _WIRE.FlowDirection.forward,
+                _WIRE.FlowDirection.reverse,
+                labels={"forward": "Forward", "reverse": "Reverse"},
             ),
-            "groups": MusicParameterSpec("number", 2, minimum=1, maximum=3, counted=True),
+            "groups": MusicParameterSpec(
+                "number",
+                2,
+                minimum=1,
+                maximum=3,
+                counted=True,
+                allow_none=False,
+            ),
         },
         colour_modes=(),
         default_colour_mode=None,
@@ -134,7 +180,9 @@ MUSIC = counted_palette(
         label=music_labels.FLOW,
         palette_range=(1, 8),
         default_calm=False,
-        sensitivity_alone=False,
+        sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "separation",
@@ -148,6 +196,7 @@ MUSIC = counted_palette(
                 _WIRE.SeparationDirection.right,
                 _WIRE.SeparationDirection.spread,
                 _WIRE.SeparationDirection.inward,
+                labels={"left": "Left", "right": "Right", "spread": "Spread", "inward": "Inward"},
             )
         },
         colour_modes=(),
@@ -155,7 +204,9 @@ MUSIC = counted_palette(
         supports_calm=False,
         label=music_labels.SEPARATION,
         default_calm=False,
-        sensitivity_alone=False,
+        sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "luminous",
@@ -167,7 +218,9 @@ MUSIC = counted_palette(
         supports_calm=False,
         label=music_labels.LUMINOUS,
         default_calm=False,
-        sensitivity_alone=False,
+        sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     ),
     upload=_write_body,
     starts=selector,

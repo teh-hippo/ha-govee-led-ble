@@ -12,7 +12,8 @@ const catalogue = decodeDrawingCatalogue({ ...picture({
     pixels: [[255, 0, 0], ...Array(519).fill(null)],
   }],
 }), text: offered.has("text") ? words : null, pictures: offered.has("pictures"),
-  ...offered.has("unusual") ? { moving_speed: 30, brightness_min: 5 } : {} });
+  ...offered.has("unusual") ? { moving_speed: 30, brightness_min: 5 } : {},
+  apply_to_all: offered.has("apply-all") });
 
 class DrawingFixture extends LitElement {
   static override styles = [studioTokenStyles, studioBaseStyles, studioCardStyles, css`

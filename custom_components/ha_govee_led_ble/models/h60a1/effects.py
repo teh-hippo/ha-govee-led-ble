@@ -1,6 +1,21 @@
 """Palette effects for the whole light."""
 
-from ..vocab import MUSIC_PALETTE, PaletteFamily, PaletteSpec, PaletteSubstyle
+from ..authoring import SAME_FAMILIES
+from ..vocab import (
+    BLUE,
+    CYAN,
+    GREEN,
+    ORANGE,
+    RED,
+    VIOLET,
+    YELLOW,
+    PaletteFamily,
+    PaletteSpec,
+    PaletteSubstyle,
+    Rgb,
+)
+
+MUSIC_PALETTE: tuple[Rgb, ...] = (RED, ORANGE, YELLOW, GREEN, BLUE, CYAN, VIOLET)
 
 _WHOLE = PaletteSubstyle(0, "whole", "Whole")
 
@@ -33,6 +48,7 @@ PALETTE = PaletteSpec(
             rate="speed",
             start_style=0,
             style_label="Style",
+            speed_min=0,
         ),
         PaletteFamily(
             1,
@@ -46,6 +62,7 @@ PALETTE = PaletteSpec(
             rate="speed",
             start_style=0,
             style_label="Style",
+            speed_min=0,
         ),
         PaletteFamily(
             2,
@@ -59,6 +76,7 @@ PALETTE = PaletteSpec(
             rate="speed",
             start_style=0,
             style_label="Style",
+            speed_min=0,
         ),
         PaletteFamily(
             3,
@@ -72,6 +90,7 @@ PALETTE = PaletteSpec(
             rate="speed",
             start_style=3,
             style_label="Style",
+            speed_min=0,
         ),
         PaletteFamily(
             8,
@@ -85,6 +104,7 @@ PALETTE = PaletteSpec(
             rate="speed",
             start_style=9,
             style_label="Style",
+            speed_min=0,
         ),
         PaletteFamily(
             9,
@@ -98,6 +118,7 @@ PALETTE = PaletteSpec(
             rate="speed",
             start_style=9,
             style_label="Style",
+            speed_min=0,
         ),
         PaletteFamily(
             10,
@@ -111,11 +132,12 @@ PALETTE = PaletteSpec(
             rate="speed",
             start_style=0,
             style_label="Style",
+            speed_min=0,
         ),
     ),
-    basic_speed_min=0,
     combined_speed_min=0,
     combined_max=4,
     default_colours=MUSIC_PALETTE,
     start_effect=0,
+    combined_families=SAME_FAMILIES,
 )

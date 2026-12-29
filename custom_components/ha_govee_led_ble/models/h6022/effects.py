@@ -1,6 +1,12 @@
 """Palette effects for the matrix."""
 
-from ..vocab import MUSIC_PALETTE, PaletteFamily, PaletteSpec, PaletteSubstyle
+from ..authoring import SAME_FAMILIES
+from ..vocab import (
+    PaletteFamily,
+    PaletteSpec,
+    PaletteSubstyle,
+)
+from .music import MUSIC_PALETTE
 
 _DEFAULT = (PaletteSubstyle(0, "default", "Default"),)
 
@@ -20,6 +26,7 @@ PALETTE = PaletteSpec(
             rate="speed",
             start_style=0,
             style_label="Style",
+            speed_min=1,
         ),
         PaletteFamily(
             0,
@@ -33,6 +40,7 @@ PALETTE = PaletteSpec(
             rate="speed",
             start_style=0,
             style_label="Style",
+            speed_min=1,
         ),
         PaletteFamily(
             15,
@@ -46,6 +54,7 @@ PALETTE = PaletteSpec(
             rate="speed",
             start_style=0,
             style_label="Style",
+            speed_min=1,
         ),
         PaletteFamily(
             9,
@@ -101,11 +110,12 @@ PALETTE = PaletteSpec(
             rate="speed",
             start_style=0,
             style_label="Style",
+            speed_min=1,
         ),
     ),
-    basic_speed_min=1,
     combined_speed_min=0,
     combined_max=4,
     default_colours=MUSIC_PALETTE,
     start_effect=5,
+    combined_families=SAME_FAMILIES,
 )

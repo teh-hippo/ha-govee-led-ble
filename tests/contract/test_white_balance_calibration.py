@@ -8,7 +8,7 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers.entity import Entity
 
 from custom_components.ha_govee_led_ble import button, sensor
-from custom_components.ha_govee_led_ble.models.actions import Action
+from custom_components.ha_govee_led_ble.models.actions import Action, Completion
 from custom_components.ha_govee_led_ble.models.own_protocol import OwnProtocol
 from custom_components.ha_govee_led_ble.models.product import Specification
 from custom_components.ha_govee_led_ble.models.vocab import SensorSpec
@@ -21,7 +21,13 @@ from tests.lamps import HRGBIC
 
 async def test_calibration_entities_keep_unknown_and_do_not_infer_completion(hass) -> None:
     action_spec = Specification.actions(
-        Action("calibrate_white_balance", bytes, finished=bool, rearranges=False, button=True)
+        Action(
+            "calibrate_white_balance",
+            bytes,
+            completion=Completion(bool, within=30.0),
+            rearranges=False,
+            button=True,
+        )
     )
     diagnostic_spec = OwnProtocol(
         sensors={
@@ -35,7 +41,17 @@ async def test_calibration_entities_keep_unknown_and_do_not_infer_completion(has
     product = replace(
         HRGBIC,
         describe=lambda unit, spec, via, read: iter(
-            (spec.light(power=via.power, confirm_rgb=None, confirm_white=None), action_spec, diagnostic_spec)
+            (
+                spec.light(
+                    power=via.power,
+                    brightness=via.percent(confirm=read.ack),
+                    confirm_power=read.power,
+                    confirm_rgb=None,
+                    confirm_white=None,
+                ),
+                action_spec,
+                diagnostic_spec,
+            )
         ),
     )
     model = resolve_for(product)

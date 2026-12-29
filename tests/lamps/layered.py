@@ -2,7 +2,13 @@
 
 from dataclasses import replace
 
-from custom_components.ha_govee_led_ble.models.layered_presets import Colours, LayeredLayerSpec, TemplateEditor
+from custom_components.ha_govee_led_ble.models.layered_presets import (
+    Colours,
+    FillParameter,
+    FillPattern,
+    LayeredLayerSpec,
+    TemplateEditor,
+)
 from custom_components.ha_govee_led_ble.models.vocab import (
     BLUE,
     RED,
@@ -30,7 +36,7 @@ def _twinkle(lights: int) -> tuple[LayeredLayerSpec, ...]:
     return (
         preset_layer(
             palette=((0, 0, 255),),
-            selection=QuantitySelection(1),
+            selection=QuantitySelection(1, continuous=False),
             brightness_blocks=brightness_block(0, 0, 0, 1, 50, 50),
             colour_speed=250,
             colour_retention=0,
@@ -40,6 +46,7 @@ def _twinkle(lights: int) -> tuple[LayeredLayerSpec, ...]:
             brightness_gradient=False,
             selected_movement=_STILL,
             overall_movement=_STILL,
+            brightness_algorithm=0,
         ),
         preset_layer(
             palette=((255, 0, 0), (255, 255, 0)),
@@ -53,13 +60,14 @@ def _twinkle(lights: int) -> tuple[LayeredLayerSpec, ...]:
             brightness_gradient=False,
             selected_movement=_STILL,
             overall_movement=_STILL,
+            brightness_algorithm=0,
         ),
     )
 
 
 BLANK_LAYER = preset_layer(
     palette=(RED, BLUE),
-    selection=QuantitySelection(1),
+    selection=QuantitySelection(1, continuous=False),
     brightness_blocks=brightness_block(20, 128, 20, 0, 255, 0),
     colour_speed=128,
     colour_retention=20,
@@ -69,4 +77,90 @@ BLANK_LAYER = preset_layer(
     overall_movement=LayeredMovementSpec(0, 1, False, False, 128),
     priority=0,
     brightness_gradient=False,
+    brightness_algorithm=0,
+)
+
+MOVE_DISTANCE = FillParameter("distance", "ICs per Step", minimum=0, share=1, less=2, at_most=255, start=0)
+
+FILL_PATTERNS = (
+    FillPattern(
+        1,
+        "Select IC Continuously",
+        (
+            FillParameter(
+                "quantity",
+                "Number of IC",
+                minimum=1,
+                share=1,
+                less=0,
+                at_most=65535,
+                start=None,
+            ),
+        ),
+    ),
+    FillPattern(
+        2,
+        "Select IC Randomly",
+        (
+            FillParameter(
+                "param_2",
+                "IC Minimum",
+                minimum=1,
+                share=1,
+                less=0,
+                at_most=25,
+                start=1,
+                not_above="param_1",
+            ),
+            FillParameter(
+                "param_1",
+                "IC Maximum",
+                minimum=1,
+                share=1,
+                less=0,
+                at_most=25,
+                start=None,
+                not_below="param_2",
+            ),
+        ),
+    ),
+    FillPattern(
+        0,
+        "Subsection",
+        (
+            FillParameter(
+                "quantity",
+                "Number of Segment",
+                minimum=1,
+                share=2,
+                less=0,
+                at_most=65535,
+                start=None,
+            ),
+        ),
+    ),
+    FillPattern(
+        3,
+        "Customize Segment",
+        (
+            FillParameter(
+                "param_1",
+                "Number of IC in Each Segment",
+                minimum=1,
+                share=1,
+                less=0,
+                at_most=255,
+                start=1,
+            ),
+            FillParameter(
+                "param_2",
+                "Number of IC in Each Interval",
+                minimum=0,
+                share=1,
+                less=2,
+                at_most=255,
+                start=0,
+            ),
+        ),
+    ),
 )

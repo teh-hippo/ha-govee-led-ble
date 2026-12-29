@@ -10,14 +10,17 @@ from custom_components.ha_govee_led_ble.models.product import (
     Reports,
     Specification,
     Unit,
+    as_picked,
 )
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.scenes import SceneMenu, SceneRoutes, bind_scenes
+from custom_components.ha_govee_led_ble.models.scenes import EVERY_SCENE_OPERATION, SceneMenu, SceneRoutes, bind_scenes
 from custom_components.ha_govee_led_ble.models.status import Read
 from custom_components.ha_govee_led_ble.protocol.advertisement import ProtocolId
 from custom_components.ha_govee_led_ble.runtime.identity import Identity
 from tests.identified import resolve_for, synthetic
 from tests.lamps.colour import SECTIONED
+from tests.lamps.connection import PLAIN
+from tests.lamps.settings import LIGHT_COUNT
 
 
 def test_binding_video_does_not_prevent_resolving_another_controller() -> None:
@@ -28,7 +31,11 @@ def test_binding_video_does_not_prevent_resolving_another_controller() -> None:
 
 def _conditional(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     yield spec.light(
-        power=via.power, brightness=via.percent(confirm=read.brightness), confirm_rgb=None, confirm_white=None
+        power=via.power,
+        brightness=via.percent(confirm=read.brightness),
+        confirm_rgb=None,
+        confirm_white=None,
+        confirm_power=read.power,
     )
     if (
         unit.firmware.at_least("1.02.00")
@@ -36,12 +43,19 @@ def _conditional(unit: Unit, spec: Specification, via: Operations, read: Reports
         and unit.wifi_firmware.at_least("1.01.00")
         and unit.protocol == "2/1"
     ):
-        yield spec.sections(4, rgb=SECTIONED, confirm=Read.SEGMENTS, confirm_brightness=None)
+        yield spec.sections(
+            4,
+            rgb=SECTIONED,
+            confirm=Read.SEGMENTS,
+            confirm_brightness=None,
+            white_reach=as_picked,
+            brightness_reach=as_picked,
+        )
 
 
 def test_nested_conditions_are_discovered_but_only_activate_on_report() -> None:
     reads = connect_reads(optional=("wifi_firmware", "wifi_hardware"), versions=("firmware", "hardware"))
-    product = synthetic("H0000", _conditional, protocols=("1/1", "2/1"), reads=reads)
+    product = synthetic("H0000", _conditional, protocols=("1/1", "2/1"), reads=reads, connection=PLAIN)
     assert {variant.segments for variant in product.variants} == {1, 4}
     identity = Identity(product)
     assert "protocol ID (from its advertisement)" in identity.missing
@@ -57,18 +71,39 @@ def test_nested_conditions_are_discovered_but_only_activate_on_report() -> None:
 
 
 def _installed(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
-    installation = via.light_count(1, 20, nominal=20)
+    installation = via.locate_last_light(
+        1,
+        20,
+        nominal=20,
+        spec=LIGHT_COUNT,
+        confirm=Read.PHYSICAL_IC_COUNT,
+        reread=(Read.POWER, Read.COLOUR_MODE, Read.SEGMENTS),
+    )
     yield spec.layout(lights=installation.lights)
     yield spec.light(
-        power=via.power, brightness=via.percent(confirm=read.brightness), confirm_rgb=None, confirm_white=None
+        power=via.power,
+        brightness=via.percent(confirm=read.brightness),
+        confirm_rgb=None,
+        confirm_white=None,
+        confirm_power=read.power,
     )
-    yield spec.sections(installation.lights, rgb=SECTIONED, confirm=Read.SEGMENTS, confirm_brightness=None)
+    yield spec.sections(
+        installation.lights,
+        rgb=SECTIONED,
+        confirm=Read.SEGMENTS,
+        confirm_brightness=None,
+        white_reach=as_picked,
+        brightness_reach=as_picked,
+    )
 
 
 def test_installed_geometry_does_not_change_factory_geometry_or_require_an_unused_id() -> None:
     identity = Identity(
         synthetic(
-            "H0000", _installed, reads=connect_reads(query="physical_ic_count", versions=("firmware", "hardware"))
+            "H0000",
+            _installed,
+            reads=connect_reads(query="physical_ic_count", versions=("firmware", "hardware")),
+            connection=PLAIN,
         )
     )
     identity.observe(ProtocolId(1, 1), "Govee_H0000_ABCD")
@@ -86,9 +121,13 @@ def test_scenes_confirmed_by_an_observation_stay_hashable() -> None:
     def listed(sku, confirm):
         return bind_scenes(
             SceneMenu(sku),
-            SceneRoutes.select_scene,
+            SceneRoutes.scenes_by_code(
+                operations=EVERY_SCENE_OPERATION, scene_formats=frozenset(), selects_every_scene=False
+            ),
             confirm=confirm,
             speed_names=(),
+            start=Operations.scene_selector,
+            edited_start=None,
         )
 
     assert hash(listed("H6102", Reports.ack)) == hash(listed("H6102", Reports.ack))

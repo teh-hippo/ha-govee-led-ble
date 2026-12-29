@@ -2,6 +2,7 @@
 
 from ...models.catalogue import Scene
 from ...models.product import Resolved
+from .effects import saved_upload
 from .requests import SceneGroups, SetSceneGroupLayout
 
 _SIGNED_CODE_LIMIT = 32768
@@ -65,11 +66,13 @@ def scene_group_frames(model: Resolved, intent: SceneGroups) -> list[bytes]:
     for index, scene in enumerate(selected):
         masks[scene.code] = masks.get(scene.code, 0) | (1 << index)
         entries[scene.code] = scene
+    saved = dict(zip(intent.keys, intent.saved, strict=False))
+    keys = {scene.code: key for scene, key in zip(selected, intent.keys, strict=True)}
     frames = []
     for code, mask in masks.items():
         scene = entries[code]
-        value = b"" if model.scenes.by_selector(scene) else scene.param
-        frames.extend(model.scene_grouping.assign(mask, scene, value))
+        _scene, upload = saved_upload(model, keys[code], saved.get(keys[code]))
+        frames.extend(model.scene_grouping.assign(mask, scene, upload.body if upload else b""))
     return [*frames, model.scene_grouping.start(len(selected))]
 
 

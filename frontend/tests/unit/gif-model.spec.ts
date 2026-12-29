@@ -45,6 +45,15 @@ describe("GIF import", () => {
     expect([...rows]).toStrictEqual([0, 0x99, 0x9c, 0x9c]);
   });
 
+  // The same rule as tests/protocol/test_drawing_colours.py.
+  it("rounds every channel value to the nearest level of the light's colour depth", async () => {
+    const png = await pngFrame(Uint8Array.from({ length: 256 * 3 }, (_, index) => Math.floor(index / 3)), 256, [5, 6, 5]);
+    const compressed = png.subarray(41, 41 + new DataView(png.buffer).getUint32(33));
+    const rows = new Uint8Array(await new Response(new Blob([new Uint8Array(compressed)]).stream().pipeThrough(new DecompressionStream("deflate"))).arrayBuffer());
+    const nearest = (value: number, bits: number) => Math.round(Math.round(value * ((1 << bits) - 1) / 255) * 255 / ((1 << bits) - 1));
+    expect([...rows.subarray(1)]).toStrictEqual(Array.from({ length: 256 }, (_, value) => [5, 6, 5].map(bits => nearest(value, bits))).flat());
+  });
+
   it("stores each frame as the light's RGB565 picture", async () => {
     const png = await pngFrame(Uint8Array.from({ length: 1560 }, (_, index) => [0x9c, 0x9c, 0x9c][index % 3]), 20, curtain.bits);
     const view = new DataView(png.buffer);

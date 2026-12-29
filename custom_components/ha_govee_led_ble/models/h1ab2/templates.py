@@ -16,7 +16,14 @@ from ..layered_presets import (
     brightness_block,
     preset_layer,
 )
-from ..music import BLUE, GREEN, MUSIC_PALETTE, ORANGE, VIOLET, Rgb
+from ..music import (
+    BLUE,
+    GREEN,
+    ORANGE,
+    VIOLET,
+    Rgb,
+)
+from .music import MUSIC_PALETTE
 
 STARTED_WHILE_EDITING = 2002
 
@@ -37,10 +44,14 @@ _SPARKLE = (
         overall_movement=LayeredMovementSpec(0, 0, False, False, 239),
         priority=0,
         area=(0, 0),
+        brightness_algorithm=0,
     ),
     preset_layer(
         palette=(BLUE,),
-        selection=QuantitySelection(1),
+        selection=QuantitySelection(
+            1,
+            continuous=False,
+        ),
         brightness_blocks=brightness_block(20, 0, 20, 0, 20, 20),
         colour_speed=0,
         colour_retention=20,
@@ -50,13 +61,17 @@ _SPARKLE = (
         distribution=(False, 0),
         area=(0, 0),
         brightness_gradient=False,
+        brightness_algorithm=0,
     ),
 )
 
 _METEOR = preset_layer(
     area=(0, 2),
     palette=MUSIC_PALETTE,
-    selection=QuantitySelection(1),
+    selection=QuantitySelection(
+        1,
+        continuous=False,
+    ),
     brightness_blocks=brightness_block(1, 0, 1, 2, 255, 10),
     brightness_gradient=True,
     colour_speed=200,
@@ -65,6 +80,7 @@ _METEOR = preset_layer(
     overall_movement=LayeredMovementSpec(0, 0, True, False, 252),
     priority=0,
     distribution=(False, 0),
+    brightness_algorithm=0,
 )
 _DEALT = 3  # the first meteors take the chosen colours
 _SHOWER = (
@@ -78,7 +94,10 @@ _SHOWER = (
 _FORWARD = preset_layer(
     area=(0, 2),
     palette=MUSIC_PALETTE,
-    selection=QuantitySelection(1),
+    selection=QuantitySelection(
+        1,
+        continuous=False,
+    ),
     brightness_blocks=brightness_block(10, 128, 10, 3, 255, 0),
     brightness_gradient=True,
     colour_speed=243,
@@ -87,6 +106,7 @@ _FORWARD = preset_layer(
     overall_movement=_STILL,
     priority=0,
     distribution=(False, 0),
+    brightness_algorithm=0,
 )
 _BACKWARD = replace(_FORWARD.selected_movement, direction=1)
 _SPIN = (
@@ -127,7 +147,19 @@ def templates(lights: int) -> tuple[LayeredPreset, ...]:
         ),
     )
     shower = TemplateEditor(
-        (*(replace(layer, selection=QuantitySelection(lights // 5)) for layer in _SHOWER[:_DEALT]), *_SHOWER[_DEALT:]),
+        (
+            *(
+                replace(
+                    layer,
+                    selection=QuantitySelection(
+                        lights // 5,
+                        continuous=False,
+                    ),
+                )
+                for layer in _SHOWER[:_DEALT]
+            ),
+            *_SHOWER[_DEALT:],
+        ),
         _edit_shower,
         (
             Colours("Colours", 5, 8, start=MUSIC_PALETTE),

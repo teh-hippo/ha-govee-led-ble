@@ -1,12 +1,13 @@
 """Palette effects for the bulb string."""
 
 from ...protocol.writers.effect_bodies import Subtype
+from ..authoring import SAME_FAMILIES
 from ..vocab import (
     BLUE,
-    MUSIC_PALETTE,
     PaletteSpec,
     PaletteSubstyle,
 )
+from .music import MUSIC_PALETTE
 from .palette import ChromaticFamily, Effect
 
 _UP = PaletteSubstyle(3, "up", "Up", motion="up")
@@ -189,9 +190,9 @@ PALETTE = PaletteSpec(
             background=True,
         ),
     ),
-    basic_speed_min=1,
     combined_speed_min=0,
     combined_max=4,
     default_colours=MUSIC_PALETTE,
     start_effect=101,
+    combined_families=SAME_FAMILIES,
 )

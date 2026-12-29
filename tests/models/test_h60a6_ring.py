@@ -2,6 +2,7 @@
 
 import pytest
 
+from custom_components.ha_govee_led_ble.models.product import as_picked
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from tests.identified import resolve_for
 
@@ -34,4 +35,4 @@ def test_a_ring_showing_one_white_dims_as_a_whole(protocol) -> None:
 
 def test_protocol_1_2_dims_only_the_sections_picked() -> None:
     sections = _sections("1/2")
-    assert sections.white_reach is None and sections.brightness_reach is None
+    assert sections.white_reach is sections.brightness_reach is as_picked

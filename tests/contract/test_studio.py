@@ -2,6 +2,7 @@
 
 import copy
 import json
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 from unittest.mock import patch
@@ -34,6 +35,7 @@ from tests.fake_lamp import ADDRESS, Domain
 from tests.identified import resolve_for
 from tests.lamps import ACCUMULATION, HVIDEO
 from tests.lamps.editors import STUDIO
+from tests.lamps.layered import FILL_PATTERNS, MOVE_DISTANCE
 from tests.studio_client import SESSION, apply_custom_effect, live, saved, ws
 
 MODEL = resolve_for(STUDIO, firmware="1.06.10")
@@ -287,6 +289,7 @@ async def test_panel_device_fields_match_the_catalogue(hass, setup_entry, hass_w
     assert "readback" not in device
     assert {"workflows", "supports", "apply"} & device["catalogue"].keys() == set()
     assert set(device["catalogue"]) == {
+        "brush_colour",
         "custom_kinds",
         "painted",
         "palette",
@@ -325,10 +328,23 @@ async def test_panel_device_fields_match_the_catalogue(hass, setup_entry, hass_w
             "Darkest, Brightest, Darkest",
         ],
         "movement_directions": ["Forward", "Backward", "Forward and Back", "Back and Forward"],
+        "brightness_types": ["0", "1", "2", "3"],
+        "distributions": [
+            {"label": label, "directed": directed}
+            for label, directed in (
+                ("Unified", False),
+                ("By IC", True),
+                ("By Segment", True),
+                ("By Segment with Gradient", True),
+            )
+        ],
+        "editor_lights": 15,
+        "fill_patterns": json.loads(json.dumps([asdict(pattern) for pattern in FILL_PATTERNS])),
+        "move_distance": asdict(MOVE_DISTANCE),
     }
     assert device["catalogue"]["layered"]["default_layer"] == {
         "area": {"start_tenths": 0, "width_tenths": 10},
-        "selection": {"type": 0, "param_1": 0, "param_2": 1},
+        "selection": {"type": 0, "param_1": 0, "param_2": 7},
         "brightness_algorithm": 0,
         "brightness_gradient": False,
         "unknown_type_high": 0,

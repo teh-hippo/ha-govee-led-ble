@@ -1,11 +1,12 @@
 """Upload routes and native effect families."""
 
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from enum import StrEnum
-from typing import Any
+from typing import Any, Final, Literal
 
 from ..protocol.transport import Transfer
+from ..protocol.writers.recolour import Recolour
 from .editing import Editor, OwnBody
 from .layered_presets import LayeredReply
 
@@ -54,16 +55,19 @@ class EffectRoute:
 
     transfer: Transfer
     start: Start
+    write_start: Callable[[int], bytes]  # starts the uploaded code
     default_code: int | None = field(default=None, kw_only=True)
     fixed_code: int | None = field(default=None, kw_only=True)
     destination_range: tuple[int, int] | None = field(default=None, kw_only=True)
-    upload_destination: bool = field(default=False, kw_only=True)
-    upload_reply: LayeredReply = field(default="status", kw_only=True)
-    confirm_start: bool = field(default=False, kw_only=True)
+    upload_destination: bool = field(kw_only=True)
+    upload_reply: LayeredReply = field(kw_only=True)
+    confirm_start: bool = field(kw_only=True)
     before_write_interval: float | None = field(default=None, kw_only=True)
     # Brightness algorithm sent in every layer of a layered effect not started from a preset; None: the content's own.
     authored_brightness_algorithm: int | None = field(default=None, kw_only=True)
-    authored_before_write_interval: float | None = field(default=None, kw_only=True)  # None: as every other upload
+    authored_before_write_interval: float | None = field(
+        default=None, kw_only=True
+    )  # seconds, for layers not started from a preset
     editor: Editor | None = field(default=None, kw_only=True)
 
     def destination(self, code: int | None) -> int:
@@ -83,6 +87,9 @@ class SceneDirections:
     labels: Mapping[int, str]
 
 
+WAIT_AS_SCENES: Final = "as scenes"  # a family with no wait of its own
+
+
 @dataclass(frozen=True)
 class NativeFamily:
     """How one native effect family's body travels, for the lamp's own scenes and for content authored for it."""
@@ -93,10 +100,11 @@ class NativeFamily:
     read: Callable[[Any, Mapping[str, Any]], OwnBody] | None = None  # saved content to its body
     open_scene: Callable[[bytes], OwnBody] | None = None  # a catalogue scene's body, to edit
     set_speeds: Callable[[bytes, Any], bytes] | None = None  # in its catalogue scenes
+    recolour: Recolour | None = None  # turns the colours of its catalogue scenes
     directions: SceneDirections | None = None
     rewrite_scene: Callable[[bytes], bytes] | None = None  # its catalogue body as the lamp's editor writes it
     marked: bool = field(kw_only=True)  # its catalogue bodies start with a marker that the lamp is never sent
-    before_write_interval: float | None = None  # seconds before each write of its catalogue scenes; None: the route's
+    before_write_interval: float | Literal["as scenes"] = field(kw_only=True)  # for its catalogue scenes
 
     def from_catalogue(self, body: bytes) -> bytes:
         if not self.marked:
@@ -107,11 +115,6 @@ class NativeFamily:
 
     def to_catalogue(self, body: bytes) -> bytes:
         return _CATALOGUE_MARKER + body if self.marked else body
-
-
-DIY_ROUTE = EffectRoute(Transfer.BYTE_INDEX, Start.DIY)
-COUNTED_DIY_ROUTE = replace(DIY_ROUTE, transfer=Transfer.COUNTED)
-SCENE_START_ROUTE = EffectRoute(Transfer.BYTE_INDEX, Start.SCENE, upload_reply="prefix_status")
 
 
 @dataclass(frozen=True)

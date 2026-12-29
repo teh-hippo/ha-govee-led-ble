@@ -8,11 +8,9 @@ from typing import Any, ClassVar, cast
 
 from ..protocol.writers import standard_commands, video_settings
 from .authoring import Slider
-from .status import Read, ReadName
+from .status import ReadName
 from .vocab import (
     ACK,
-    GAME,
-    MOVIE,
     BlankDetection,
     BlankScreenPolicy,
     BlankScreenTimerChoices,
@@ -23,6 +21,7 @@ from .vocab import (
     WhiteBalanceGains,
 )
 
+_SOURCES = standard_commands.Selectors.VideoSource
 VIDEO_ZONES = ("left", "top", "right", "bottom")  # in wire order
 
 
@@ -43,7 +42,7 @@ class VideoRequest:
 class FreshVideo(ABC):
     """For a command that repeats every setting: an edit starts from the mode the lamp reports now."""
 
-    takes_zones: ClassVar[bool] = False  # its mode command carries the zone levels
+    takes_zones: ClassVar[bool]  # its mode command carries the zone levels
 
     @abstractmethod
     def read(self, source: int, fields: Mapping[str, object]) -> Any | None:
@@ -87,9 +86,13 @@ class Captures:
     label: str
     partial: bool
     start: str = field(kw_only=True)  # the choice Studio starts from
+    labels: Mapping[str, str] = field(kw_only=True)  # the name of each choice
 
     def __post_init__(self) -> None:
-        if self.start not in {name for name, _value in self.choices}:
+        names = {name for name, _value in self.choices}
+        if self.labels.keys() != names:
+            raise ValueError("captures name each choice")
+        if self.start not in names:
             raise ValueError(f"the starting capture choice {self.start!r} is not offered")
 
     @property
@@ -157,6 +160,7 @@ class VideoContract:
     authoring: VideoSettings  # what Studio starts from, and what `compose` is given where a request is silent
     compose: Callable[[int, VideoSettings, Mapping[str, object]], bytes] | None = None
     fresh: FreshVideo | None = None
+    partial_edits: bool = field(kw_only=True)  # an edit may bring only some settings
     captures: Captures | None = None
     area_labels: tuple[str, str] | None = field(kw_only=True)  # the full and part screen, where there are no captures
     brightness: Slider | None = field(kw_only=True)  # the whole-strip level in the mode command, where it has one
@@ -179,7 +183,7 @@ class WhiteBalance(ABC):
     """A lamp's cool-to-warm calibration scale."""
 
     setting: ClassVar[str]  # the display setting that holds it
-    evidence: ClassVar[Evidence]
+    evidence: Evidence
     adjustable: bool
 
     @property
@@ -202,9 +206,9 @@ class WhiteBalanceSteps(WhiteBalance):
     """Positions the lamp keeps as red and blue gains."""
 
     setting: ClassVar[str] = "white_balance"
-    evidence: ClassVar[Evidence] = ACK
     gains: tuple[WhiteBalanceGains, ...]
     adjustable: bool
+    evidence: Evidence = field(kw_only=True)
     start: int = field(kw_only=True)  # the position Studio starts from
     end_labels: tuple[str, str] = field(kw_only=True)  # the first and last position
 
@@ -234,9 +238,9 @@ class WhiteBalanceScale(WhiteBalance):
     """A position the lamp takes and reports itself."""
 
     setting: ClassVar[str] = "white_balance_position"
-    evidence: ClassVar[Evidence] = Read.WHITE_BALANCE
     scale: range
     adjustable: bool
+    evidence: Evidence = field(kw_only=True)
     start: int | None = field(kw_only=True)  # the position Studio starts from; None: it starts with none chosen
 
     def __post_init__(self) -> None:
@@ -258,10 +262,19 @@ class WhiteBalanceScale(WhiteBalance):
         return payload.position if payload.position in self.positions else None
 
 
-def _timed_blank_screen(enabled: bool, policy: BlankScreenPolicy) -> bytes:
-    return video_settings.blank_screen(
-        enabled, policy.detection, policy.low_brightness_seconds, policy.same_tone_seconds
-    )
+@dataclass(frozen=True)
+class _TimedBlankScreen:
+    """A class, not a partial, so that two identities with the same timers compare equal."""
+
+    timers: BlankScreenTimerChoices
+
+    def __call__(self, enabled: bool, policy: BlankScreenPolicy) -> bytes:
+        return video_settings.blank_screen(
+            enabled,
+            policy.detection,
+            self.timers.low_brightness_sent.of(policy.low_brightness_seconds),
+            self.timers.same_tone_sent.of(policy.same_tone_seconds),
+        )
 
 
 @dataclass(frozen=True)
@@ -286,7 +299,7 @@ def timed_blank_screen(
     policy = BlankScreenPolicy(detection.code, low_brightness, same_tone)
     if policy.detection not in {detection.code for detection in timers.detections}:
         raise ValueError("the default blank-screen detection is not offered")
-    return BlankScreenControl(policy, timers, encode=_timed_blank_screen, evidence=ACK, start=start)
+    return BlankScreenControl(policy, timers, encode=_TimedBlankScreen(timers), evidence=ACK, start=start)
 
 
 @dataclass(frozen=True)
@@ -299,6 +312,7 @@ class Video:
     blank_screen: BlankScreenControl | None = None
     black_border: BlackBorderControl | None = field(kw_only=True)
     sound_effects: bool = field(kw_only=True)
+    mode_settings: frozenset[VideoSetting] = field(kw_only=True)
     registers: frozenset[VideoSetting] = frozenset()
     whole_brightness: Slider | None = None  # the whole-strip level kept in a register
     controls: tuple[VideoControl, ...] = ()
@@ -326,6 +340,7 @@ class PictureSettings:
 class PictureVideo(FreshVideo):
     """A mode command that repeats one capture setting, saturation and sound."""
 
+    takes_zones: ClassVar[bool] = False
     capture: str  # the request field that names it
     reported: str  # the reply field that shows it
     start: object
@@ -345,8 +360,6 @@ class PictureVideo(FreshVideo):
         return PictureSettings(capture, cast(int, saturation), sound_effects, cast(int, softness))
 
     def read(self, source: int, fields: Mapping[str, object]) -> PictureSettings | None:
-        if source not in {MOVIE.source, GAME.source}:
-            return None
         return self._usable(*(fields.get(key) for key in (self.reported, "saturation", "sound_effects", "softness")))
 
     def first_capture(self) -> object:
@@ -431,6 +444,7 @@ def capture_region_video(
     start_sound: bool,
     remembers: bool,
     area_labels: tuple[str, str],
+    partial_edits: bool,
 ) -> VideoContract:
     """Movie or Game, with a separate full or part capture region."""
     return VideoContract(
@@ -442,4 +456,5 @@ def capture_region_video(
         ),
         area_labels=area_labels,
         brightness=None,
+        partial_edits=partial_edits,
     )

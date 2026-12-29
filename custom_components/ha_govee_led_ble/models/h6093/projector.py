@@ -7,7 +7,7 @@ from typing import Any
 
 from ...protocol.converters import PERCENT_MAX, brightness_percent
 from ...protocol.frame import child, parse, parse_exact, parse_partly, rgb_node, schema_root, serialize, serialize_frame
-from ...protocol.transport import Upload, fragment_byte_indexed
+from ...protocol.transport import Transfer, Upload, fragment_byte_indexed
 from ..actions import Action
 from ..appearance import Appearance, AppearanceControl, AppearanceEdit, LightSource, SettingEdit, SourceEdit
 from ..product import Setting
@@ -52,9 +52,23 @@ def _number(name: str, low: int) -> NumberSpec:
 
 
 CONTROLS = {
-    "flicker": _control(SwitchSpec("flicker", visible_default=True), stars=True),
+    "flicker": _control(
+        SwitchSpec(
+            "flicker",
+            visible_default=True,
+            reported_in="flicker",
+        ),
+        stars=True,
+    ),
     "flicker_speed": _control(_number("flicker_speed", 1), stars=True, flicker=True),
-    "movement": _control(SwitchSpec("movement", visible_default=True), stars=True),
+    "movement": _control(
+        SwitchSpec(
+            "movement",
+            visible_default=True,
+            reported_in="movement",
+        ),
+        stars=True,
+    ),
     "movement_speed": _control(_number("movement_speed", 1), stars=True, movement=True),
     "aurora_flow_speed": _control(_number("aurora_flow_speed", 0), aurora=True),
     "aurora_change_type": _control(
@@ -63,6 +77,7 @@ CONTROLS = {
             tuple((name, Wire.LightPattern[name].value) for name in ("gradient", "breathe", "rainbow", "twinkle")),
             visible_default=True,
             enabled_default=True,
+            reported_in="aurora_change_type",
         ),
         aurora=True,
     ),
@@ -70,7 +85,14 @@ CONTROLS = {
 }
 CHANNEL_CONTROL = {
     _SPLIT: _control(
-        SelectSpec(_SPLIT, (("unified", 0), ("split", 1)), visible_default=True, enabled_default=True), aurora=True
+        SelectSpec(
+            _SPLIT,
+            (("unified", 0), ("split", 1)),
+            visible_default=True,
+            enabled_default=True,
+            reported_in=_SPLIT,
+        ),
+        aurora=True,
     )
 }
 
@@ -243,7 +265,11 @@ def scene(param: bytes) -> Upload:
     if not param.startswith(Wire.Scene.marker) or not param[1:]:
         raise ValueError("missing projector scene body")
     parse_exact(Wire.Scene, param, root=Wire())
-    return Upload(Wire.UploadKind.scene, param[1:])
+    return Upload(
+        Wire.UploadKind.scene,
+        param[1:],
+        Transfer.BYTE_INDEX,
+    )
 
 
 DISCONNECT_SPEAKER = Action(
@@ -258,6 +284,7 @@ SWITCHES = {
         readable=True,
         trusts_ack=False,
         ack_each=False,
+        required=False,
     )
     for name, selector, visible in (
         ("projector_pairing", 2, False),
@@ -274,6 +301,7 @@ APPEARANCE = Appearance(
     observe=observed,
     edit=edit,
     activate=activate,
+    upload_reply="status",
     controls=CONTROLS,
 )
 # Stars, flicker and movement on; aurora green and blue, unsplit; then the colours the channels start with.

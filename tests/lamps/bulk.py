@@ -10,19 +10,32 @@ from custom_components.ha_govee_led_ble.models.product import (
     Specification,
     Unit,
 )
-from custom_components.ha_govee_led_ble.models.status import PartStatus, Read
+from custom_components.ha_govee_led_ble.models.status import READ_BY_NAME, PartStatus, Read
 from tests.lamps import parts
+from tests.lamps.settings import POWER_ON
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     status = PartStatus(
-        bulk=frozenset({Read.POWER_ON_BEHAVIOUR, Read.PARTS}),
+        query=READ_BY_NAME,
         individual=False,
         remembers_appearance=False,
         lowest_section_level=0,
+        confirm=Read.PARTS,
+        restore_order="as listed",
     )
     yield from parts.describe(unit, spec, via, read, status=status)
-    yield spec.settings(via.power_return("previous", "on", "off", readable=True))
+    yield spec.settings(
+        via.power_return(
+            POWER_ON,
+            recover=True,
+            required=False,
+            readable=True,
+            trusts_ack=False,
+            ack_each=False,
+        )
+    )
+    yield spec.reports(read.bulk(Read.POWER_ON_BEHAVIOUR, Read.PARTS, partial=False))
 
 
 BULK = replace(parts.PARTS, sku="HBULK", describe=describe)

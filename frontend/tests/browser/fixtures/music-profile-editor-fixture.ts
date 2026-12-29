@@ -23,25 +23,25 @@ const catalogue: DeviceCatalogue = {
     start_mode: "separation",
     settings: {
     separation: {
-      available: true, style: false, calm_default: false, colour: false,
+      available: true, style: false, calm_default: false, starts_fixed: false, colour: false,
       evidence: "fixture", palette_size: 0,
       parameters: {
         point: { kind: "number", label: "Point", default: 8, min: 6, max: 12, options: [], counted: true },
-        gradient: { kind: "switch", label: "Gradient", default: false, min: 0, max: 0, options: [] },
+        gradient: { kind: "switch", label: "Gradient", default: false, options: [] },
         background: { kind: "colour", label: "Background colour", default: [255, 0, 0], allow_none: true },
       },
     },
     fountain: {
-      available: true, style: false, calm_default: false, colour: false,
+      available: true, style: false, calm_default: false, starts_fixed: false, colour: false,
       evidence: "fixture", palette_size: 0,
       parameters: {
-        direction: { kind: "select", label: "Direction", default: "clockwise", min: 0, max: 0,
+        direction: { kind: "select", label: "Direction", default: "clockwise",
           options: ["clockwise", "counterclockwise", "two_way"], option_labels: ["Clockwise", "Counterclockwise", "Two-way"] },
         speed: { kind: "number", label: "Speed", default: 80, min: 16, max: 80, options: [], counted: false },
       },
     },
     piano_keys: {
-      available: true, style: false, calm_default: false, colour: false,
+      available: true, style: false, calm_default: false, starts_fixed: false, colour: false,
       evidence: "fixture", palette_size: 0,
       parameters: {
         key_count: { kind: "number", label: "Key count", default: 12, min: 8, max: 30, options: [], counted: true },
@@ -85,7 +85,7 @@ if (query.has("targets")) {
 }
 if (query.has("selector-parameter")) {
   catalogue.music!.settings.separation.parameters = {
-    response: { kind: "select", label: "Response", default: "soft", min: 0, max: 0, options: ["dynamic", "soft"], option_labels: ["Dynamic", "Soft"] },
+    response: { kind: "select", label: "Response", default: "soft", options: ["dynamic", "soft"], option_labels: ["Dynamic", "Soft"] },
   };
 }
 if (query.has("paired")) {
@@ -97,8 +97,8 @@ if (query.has("paired")) {
     base: { fountain, piano_keys: piano },
   };
   settings.separation.parameters = {
-    pole: { kind: "select", label: "Pole", default: "fountain", min: 0, max: 0, options: ["fountain", "ripple", "none"], option_labels: ["Fountain", "Ripple", "None"] },
-    base: { kind: "select", label: "Base", default: "fountain", min: 0, max: 0, options: ["fountain", "piano_keys"], option_labels: ["Fountain", "Piano keys"] },
+    pole: { kind: "select", label: "Pole", default: "fountain", options: ["fountain", "ripple", "none"], option_labels: ["Fountain", "Ripple", "None"] },
+    base: { kind: "select", label: "Base", default: "fountain", options: ["fountain", "piano_keys"], option_labels: ["Fountain", "Piano keys"] },
   };
   settings.separation.palette = { min: 1, max: 8, default: [[1, 2, 3]] };
   if (query.get("paired") !== "default") editor.content = { ...editor.content, palette: [[20, 30, 40]] };

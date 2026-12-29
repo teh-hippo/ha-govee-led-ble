@@ -21,18 +21,17 @@ from custom_components.ha_govee_led_ble.models.catalogue import SceneType
 from custom_components.ha_govee_led_ble.models.identity import connect_reads
 from custom_components.ha_govee_led_ble.models.lamp_presets import PresetEdit
 from custom_components.ha_govee_led_ble.models.music import Span
+from custom_components.ha_govee_led_ble.models.music_replies import described_music
 from custom_components.ha_govee_led_ble.models.product import Music as MusicDeclaration
-from custom_components.ha_govee_led_ble.models.product import Sections, Video
+from custom_components.ha_govee_led_ble.models.product import Observations, Sections, Video, as_picked
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.scenes import Scenes
+from custom_components.ha_govee_led_ble.models.scenes import EVERY_SCENE_OPERATION, Scenes
 from custom_components.ha_govee_led_ble.models.static_colour import send_section_rgb_and_kelvin, white_by_bar
-from custom_components.ha_govee_led_ble.models.status import NO_PART_STATUS
+from custom_components.ha_govee_led_ble.models.status import NO_PART_STATUS, READ_BY_NAME
 from custom_components.ha_govee_led_ble.models.vocab import (
-    Clock,
+    RED,
     ConnectRead,
     Music,
-    Pacing,
-    PolledRead,
     QuantitySelection,
     Read,
     Register,
@@ -48,6 +47,7 @@ from custom_components.ha_govee_led_ble.protocol.transport import (
     fragment_byte_indexed,
     uploads,
 )
+from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import composed_scene
 from custom_components.ha_govee_led_ble.runtime.commands import MAX_CONSECUTIVE_MISSES, RejectedError, UnansweredError
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.identity import IdentityUnresolvedError
@@ -78,8 +78,10 @@ from tests.fake_lamp import ADDRESS, WRITE_UUID, Domain, FakeClient, Lamp, Speak
 from tests.identified import resolve_for
 from tests.lamps import BORDER_VIDEO, DIRECT_VIDEO, HRGBIC, HVIDEO, PARTS
 from tests.lamps.colour import SECTIONED
-from tests.lamps.layered import BLANK_LAYER, twinkles
+from tests.lamps.connection import PACING
+from tests.lamps.layered import BLANK_LAYER, FILL_PATTERNS, MOVE_DISTANCE, twinkles
 from tests.lamps.music import strip_music
+from tests.lamps.settings import CURRENT_LIMIT, LIGHT_COUNT
 from tests.runtime.products import paced, pair
 
 
@@ -87,19 +89,25 @@ def _strip(unit, spec, via, read):
     yield from HRGBIC.describe(unit, spec, via, read)
     yield spec.scenes(
         unit.menu.scenes,
-        via.select_or_upload,
+        via.scenes_by_upload(
+            operations=EVERY_SCENE_OPERATION,
+            scene_formats=frozenset({0, 1}),
+            compose=composed_scene,
+            confirm_start=False,
+            upload_reply="status",
+        ),
         confirm=read.mode,
         speed_names=(("Slow", "Medium", "Fast"), ("Slowest", "Slow", "Fast", "Fastest")),
+        start=via.scene_selector,
+        edited_start=None,
     )
 
 
 MODEL = replace(HRGBIC, describe=_strip)
 PAIRED_MUSIC = pair(music_only=True)
 LAMP_SKU = MODEL.sku
-FAST = paced(
-    MODEL, Pacing(reply=0.05, read=0.1, state_poll=0, segment_poll=0, identity_interval=0.0)
-)  # every poll reads all
-SLOW = paced(MODEL, Pacing(reply=0.05, read=0.1, identity_interval=0.0))
+FAST = paced(MODEL, replace(PACING, reply=0.05, read=0.1, state_poll=0, segment_poll=0))  # every poll reads all
+SLOW = paced(MODEL, replace(PACING, reply=0.05, read=0.1))
 
 
 def _combined(unit, spec, via, read, *, mask=True, kelvin=False):
@@ -113,7 +121,9 @@ def _combined(unit, spec, via, read, *, mask=True, kelvin=False):
         white=white,
         confirm_rgb=read.ack,
         confirm_white=read.ack,
+        confirm_power=read.power,
     )
+    yield spec.brush(RED)
     yield spec.sections(
         10,
         rgb=colour,
@@ -121,6 +131,8 @@ def _combined(unit, spec, via, read, *, mask=True, kelvin=False):
         brightness=via.set_section_levels,
         confirm=Read.SEGMENTS,
         confirm_brightness=Read.SEGMENTS,
+        white_reach=as_picked,
+        brightness_reach=as_picked,
     )
     for name, index in (("panel", 0), ("ring", 4)):
         yield spec.part(
@@ -132,12 +144,16 @@ def _combined(unit, spec, via, read, *, mask=True, kelvin=False):
             rgb=via.fill_sections,
             white=white,
         )
-    yield NO_PART_STATUS
-    yield spec.actions(via.swap_bars)
-    yield spec.reports(read.mode, read.switch_mask, read.sections(3, colour_only=False, combined=False, colour=None))
+    yield replace(NO_PART_STATUS, query=READ_BY_NAME, confirm=Read.PARTS)
+    yield spec.actions(via.swap_bars(then=(Read.COLOUR_MODE, Read.SEGMENTS)))
+    yield spec.reports(read.mode, read.switch_mask, read.sections(3, colour_only=False, colour=None))
+    yield spec.reports(
+        read.on_connect(Read.POWER, Read.BRIGHTNESS, Read.COLOUR_MODE, Read.PARTS, Read.SEGMENTS),
+        read.polled(every_poll=(Read.POWER,), state=(Read.BRIGHTNESS, Read.COLOUR_MODE), segments=(Read.SEGMENTS,)),
+    )
 
 
-COMBINED_PARTS = paced(replace(PARTS, describe=_combined), Pacing(reply=0.02, read=0.02, identity_interval=0.0))
+COMBINED_PARTS = paced(replace(PARTS, describe=_combined), replace(PACING, reply=0.02, read=0.02))
 
 
 COMBINED_LAMP = pytest.mark.parametrize(
@@ -151,6 +167,7 @@ def _counted(unit, spec, via, read, *, fixed=False, capacity=20):
     if fixed:
         nominal = 50 if unit.firmware.at_least("1.00.00") else 30
         lights = read.installed_lights(nominal=nominal, maximum=nominal)
+        yield spec.reports(read.music(described_music))
         yield spec.music(
             strip_music,
             via.music,
@@ -160,6 +177,7 @@ def _counted(unit, spec, via, read, *, fixed=False, capacity=20):
             keeps_choices=False,
             keeps_colour=False,
             start_mode="energetic",
+            upload_reply="status",
         )
         yield spec.layer_limits(
             layers=5,
@@ -167,6 +185,8 @@ def _counted(unit, spec, via, read, *, fixed=False, capacity=20):
             fewest_colours=1,
             brightness_patterns=3,
             blank=BLANK_LAYER,
+            fill_patterns=FILL_PATTERNS,
+            editor_lights=15,
             brightness_orders=(
                 "Brightest to Darkest",
                 "Brightest, Darkest, Brightest",
@@ -174,14 +194,31 @@ def _counted(unit, spec, via, read, *, fixed=False, capacity=20):
                 "Darkest, Brightest, Darkest",
             ),
             movement_directions=("Forward", "Backward", "Forward and Back", "Back and Forward"),
+            brightness_types=("0", "1", "2", "3"),
+            distributions=(
+                ("Unified", False),
+                ("By IC", True),
+                ("By Segment", True),
+                ("By Segment with Gradient", True),
+            ),
+            move_distance=MOVE_DISTANCE,
         )
         yield spec.design(
             unit.menu.layers(twinkles),
-            via.upload_then_start_as_scene(default=402),
+            via.upload_then_start_as_scene(
+                default=402, upload_reply="status", write_start=via.diy_selector, numbered=False, confirm_start=False
+            ),
             confirm=read.mode,
         )
     else:
-        installation = via.light_count(1, capacity, nominal=capacity)
+        installation = via.locate_last_light(
+            1,
+            capacity,
+            nominal=capacity,
+            spec=LIGHT_COUNT,
+            confirm=Read.PHYSICAL_IC_COUNT,
+            reread=(Read.POWER, Read.COLOUR_MODE, Read.SEGMENTS),
+        )
         lights = installation.lights
         yield spec.settings(installation)
     yield spec.layout(lights=lights)
@@ -193,7 +230,9 @@ def _counted(unit, spec, via, read, *, fixed=False, capacity=20):
         white=white,
         confirm_rgb=read.ack,
         confirm_white=read.ack,
+        confirm_power=read.power,
     )
+    yield spec.brush(RED)
     yield spec.sections(
         14 if fixed else lights.groups(2, limit=10, round_up=True),
         rgb=SECTIONED,
@@ -201,8 +240,14 @@ def _counted(unit, spec, via, read, *, fixed=False, capacity=20):
         brightness=via.set_section_levels,
         confirm=Read.SEGMENTS,
         confirm_brightness=Read.SEGMENTS,
+        white_reach=as_picked,
+        brightness_reach=as_picked,
     )
-    yield spec.reports(read.mode, read.sections(3, colour_only=False, combined=False, colour=None))
+    yield spec.reports(read.mode, read.sections(3, colour_only=False, colour=None))
+    yield spec.reports(
+        read.on_connect(Read.POWER, Read.BRIGHTNESS, Read.COLOUR_MODE, Read.SEGMENTS),
+        read.polled(every_poll=(Read.POWER,), state=(Read.BRIGHTNESS, Read.COLOUR_MODE), segments=(Read.SEGMENTS,)),
+    )
 
 
 COUNTED = paced(
@@ -806,9 +851,13 @@ async def test_current_limit_confirmation_needs_fresh_readback(
 ) -> None:
     def describe(unit, spec, via, read):
         yield from PARTS.describe(unit, spec, via, read)
-        yield spec.settings(via.current_limit(recover=True))
+        yield spec.settings(
+            via.current_limit(
+                CURRENT_LIMIT, recover=True, required=False, readable=True, trusts_ack=False, ack_each=False
+            )
+        )
 
-    model = paced(replace(PARTS, describe=describe), Pacing(reply=0.02, read=0.02, identity_interval=0.0))
+    model = paced(replace(PARTS, describe=describe), replace(PACING, reply=0.02, read=0.02))
     device = heard(Device(hass, ADDRESS, model))
     lamp.current_limit = initial
     try:
@@ -1372,8 +1421,14 @@ async def test_a_held_poll_reads_power_until_power_changes_outside(hass, lamp) -
 
 
 def _power_heartbeat(unit, spec, via, read):
-    yield from MODEL.describe(unit, spec, via, read)
-    yield spec.reports(read.polled(PolledRead(Read.POWER, Clock.EVERY_POLL)), read.after_power_change(Read.COLOUR_MODE))
+    for item in MODEL.describe(unit, spec, via, read):
+        if isinstance(item, Observations):
+            yield spec.reports(*(source for source in item.sources if source.name != "polled"))
+        else:
+            yield item
+    yield spec.reports(
+        read.polled(every_poll=(Read.POWER,), state=(), segments=()), read.after_power_change(Read.COLOUR_MODE)
+    )
 
 
 async def test_a_power_heartbeat_reads_the_mode_alone_after_power_changes_outside(hass, lamp) -> None:
@@ -2234,6 +2289,7 @@ async def test_fixed_sections_observe_both_count_directions_against_factory_geom
                 keeps_choices=False,
                 keeps_colour=False,
                 start_mode="energetic",
+                upload_reply="status",
             )
             assert current.layered_presets[0].layers[1].selection == QuantitySelection(count // 5, continuous=True)
 

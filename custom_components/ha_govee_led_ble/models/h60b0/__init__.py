@@ -2,11 +2,17 @@
 
 from collections.abc import Iterator
 
-from ..identity import Advertised, Decision, connect_reads, listed_rules
-from ..product import Declaration, Menu, Operations, Reports, Specification, Unit
-from ..status import Clock, Connection, Pacing, Read
+from ..identity import Advertised, Decision, as_reported, connect_reads, listed_rules
+from ..music_replies import described_music
+from ..product import Declaration, Menu, Operations, Reports, Specification, Unit, as_picked
+from ..status import EVERY_SECTION, REREAD_EVERYTHING, Clock, Connection, Pacing, Read
 from ..vocab import (
+    ACK,
+    RED,
     RGB_WHITE,
+    PolledRead,
+    Register,
+    SelectSpec,
     Span,
     colour_from_section_pages,
     send_whole,
@@ -20,19 +26,43 @@ from .sources import OWN_PROTOCOL, PARTS, PARTS_WITH_EXCHANGE, shown_sections
 
 DIY_SLOTS = (1, 240)
 
+hardware = as_reported
 protocols = ("1/1", "1/2", "1/3")
 name_chosen = False
 identity_reads = connect_reads(versions=())
 connection = Connection(
     section_pages_report_static_appearance_in_any_mode=False,
     bulk_connect=(Read.POWER_ON_BEHAVIOUR, Read.SEGMENTS, "source_parts", "source_mode"),
-    part_poll=Clock.STATE,
-    pacing=Pacing(identity_interval=0.0),
-    bulk_partial=False,
+    pacing=Pacing(
+        identity_interval=0.0,
+        reply=6.0,
+        read=3.0,
+        idle_release=3.0,
+        hold_poll=2.0,
+        state_poll=15.0,
+        segment_poll=60.0,
+        handshake=6.0,
+    ),
+    power_refresh=REREAD_EVERYTHING,
+    sections_to_read=EVERY_SECTION,
+)
+
+
+POWER_ON_CONTROL = SelectSpec(
+    Register.POWER_ON_BEHAVIOUR,
+    (
+        ("previous", 0),
+        ("on", 1),
+        ("off", 2),
+    ),
+    visible_default=False,
+    enabled_default=True,
+    reported_in=Register.POWER_ON_BEHAVIOUR,
 )
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    yield spec.brush(RED)
     wait_on_1x_or_2_01 = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
     yield spec.reports(read.mode_by_plain_query)
     yield OWN_PROTOCOL
@@ -50,6 +80,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         white=white,
         confirm_rgb=Read.SEGMENTS,
         confirm_white=Read.SEGMENTS,
+        confirm_power=read.power,
     )
     yield spec.parts(top=(9,), side=tuple(range(1, 9))).controls(
         power=via.part_switch(top=1, side=2), rgb=via.fill_sections, white=white, brightness=via.set_section_levels
@@ -70,15 +101,29 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         brightness=via.set_section_levels,
         confirm=Read.SEGMENTS,
         confirm_brightness=Read.SEGMENTS,
+        white_reach=as_picked,
+        brightness_reach=as_picked,
     )
-    yield spec.settings(via.power_return("previous", "on", "off", readable=True))
+    yield spec.settings(
+        via.power_return(
+            POWER_ON_CONTROL,
+            recover=True,
+            required=False,
+            readable=True,
+            trusts_ack=False,
+            ack_each=False,
+        )
+    )
 
     yield spec.scenes(
         unit.menu.scenes,
         SCENES.with_before_write_interval(wait_on_1x_or_2_01),
         confirm=read.mode,
         speed_names=(("Slow", "Medium", "Fast"), ("Slowest", "Slow", "Fast", "Fastest")),
+        start=via.scene_selector,
+        edited_start=None,
     )
+    yield spec.reports(read.music(described_music))
     yield spec.music(
         MUSIC,
         sensitivity=Span(0, 99, 99),
@@ -87,19 +132,58 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         keeps_choices=False,
         keeps_colour=False,
         start_mode="stippling",
+        start=None,
+        upload_reply="status",
     )
-    yield spec.sync(via.music_group, max_members=5, same_brightness=True)
+    yield spec.sync(
+        via.music_group,
+        max_members=5,
+        same_brightness=True,
+        confirm=ACK,
+    )
     if unit.protocol == "1/3":
         yield spec.design(
-            Menu("section_fade", editor=SECTION_FADES), via.upload_then_start(slots=DIY_SLOTS), confirm=read.mode
+            Menu("section_fade", editor=SECTION_FADES),
+            via.upload_then_start(
+                slots=DIY_SLOTS,
+                upload_reply="status",
+                write_start=via.diy_selector,
+                numbered=False,
+                confirm_start=False,
+            ),
+            confirm=read.mode,
         )
     else:
         yield spec.design(
-            Menu("source_fade", editor=SOURCE_FADES), via.upload_then_start(slots=DIY_SLOTS), confirm=read.mode
+            Menu("source_fade", editor=SOURCE_FADES),
+            via.upload_then_start(
+                slots=DIY_SLOTS,
+                upload_reply="status",
+                write_start=via.diy_selector,
+                numbered=False,
+                confirm_start=False,
+            ),
+            confirm=read.mode,
         )
     yield PARTS_WITH_EXCHANGE if unit.protocol == "1/1" else PARTS
     yield PRESETS
-    yield spec.reports(read.sections(4, shown=shown_sections, colour_only=False, combined=False, colour=None))
+    yield spec.reports(
+        read.sections(
+            4,
+            shown=shown_sections,
+            colour_only=False,
+            colour=None,
+        )
+    )
+    yield spec.reports(
+        read.on_connect(),
+        read.polled(
+            every_poll=(Read.POWER,),
+            state=(Read.BRIGHTNESS, Read.COLOUR_MODE),
+            segments=(Read.SEGMENTS,),
+            then=(PolledRead(Read.PARTS, Clock.STATE),),
+        ),
+    )
 
 
 def identify(evidence: Advertised) -> Decision:

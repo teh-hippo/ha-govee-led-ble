@@ -16,7 +16,17 @@ from ..layered_presets import (
     brightness_block,
     preset_layer,
 )
-from ..music import BLUE, CYAN, GREEN, MUSIC_PALETTE, ORANGE, RED, VIOLET, YELLOW, Rgb
+from ..music import (
+    BLUE,
+    CYAN,
+    GREEN,
+    ORANGE,
+    RED,
+    VIOLET,
+    YELLOW,
+    Rgb,
+)
+from .music import MUSIC_PALETTE
 
 _STILL = LayeredMovementSpec(0, 0, False, False, 0)
 _BLACK = (0, 0, 0)
@@ -28,7 +38,10 @@ _BLOOM = LayeredMovementSpec(2, 1, True, False, 250)
 _BRILLIANT = (
     preset_layer(
         palette=(GREEN,),
-        selection=QuantitySelection(1),
+        selection=QuantitySelection(
+            1,
+            continuous=False,
+        ),
         brightness_blocks=brightness_block(0, 0, 0, 1, 50, 50),
         colour_speed=250,
         colour_retention=0,
@@ -38,6 +51,7 @@ _BRILLIANT = (
         brightness_gradient=False,
         selected_movement=_STILL,
         overall_movement=_STILL,
+        brightness_algorithm=0,
     ),
     preset_layer(
         palette=(ORANGE, BLUE),
@@ -51,6 +65,7 @@ _BRILLIANT = (
         brightness_gradient=False,
         selected_movement=_STILL,
         overall_movement=_STILL,
+        brightness_algorithm=0,
     ),
     preset_layer(
         palette=((242, 255, 0),),
@@ -64,6 +79,7 @@ _BRILLIANT = (
         brightness_gradient=False,
         selected_movement=_STILL,
         overall_movement=_STILL,
+        brightness_algorithm=0,
     ),
 )
 
@@ -80,6 +96,7 @@ _STARRY_SKY = (
         brightness_gradient=False,
         selected_movement=_STILL,
         overall_movement=_STILL,
+        brightness_algorithm=0,
     ),
     preset_layer(
         palette=(RED,),
@@ -93,6 +110,7 @@ _STARRY_SKY = (
         brightness_gradient=False,
         selected_movement=_STILL,
         overall_movement=_STILL,
+        brightness_algorithm=0,
     ),
 )
 
@@ -109,6 +127,7 @@ _METEOR = (
         selected_movement=_SWEEP,
         overall_movement=LayeredMovementSpec(0, 1, True, False, 254),
         priority=0,
+        brightness_algorithm=0,
     ),
 )
 
@@ -125,6 +144,7 @@ _METEOR_SHOWER = tuple(
         overall_movement=_FALL,
         priority=0,
         distribution=(False, 0),
+        brightness_algorithm=0,
     )
     for start, palette in (
         (0, (RED, BLUE, (255, 123, 255))),
@@ -146,6 +166,7 @@ _SPARKLE = (
         selected_movement=LayeredMovementSpec(0, 0, False, False, 255),
         overall_movement=LayeredMovementSpec(0, 1, True, False, 240),
         area=(0, 0),
+        brightness_algorithm=0,
     ),
     preset_layer(
         palette=(_BLACK,),
@@ -159,6 +180,7 @@ _SPARKLE = (
         brightness_gradient=False,
         selected_movement=_STILL,
         overall_movement=_STILL,
+        brightness_algorithm=0,
     ),
 )
 
@@ -175,6 +197,7 @@ _BLOOM_LAYERS = (
         area=(0, 0),
         brightness_gradient=False,
         selected_movement=_STILL,
+        brightness_algorithm=0,
     ),
     preset_layer(
         palette=(VIOLET, _BLACK, YELLOW, _BLACK, (255, 114, 255), CYAN),
@@ -188,6 +211,7 @@ _BLOOM_LAYERS = (
         area=(0, 0),
         brightness_gradient=False,
         selected_movement=_STILL,
+        brightness_algorithm=0,
     ),
     preset_layer(
         palette=(CYAN, ORANGE),
@@ -201,6 +225,7 @@ _BLOOM_LAYERS = (
         priority=0,
         brightness_gradient=False,
         overall_movement=_STILL,
+        brightness_algorithm=0,
     ),
     preset_layer(
         palette=(RED, BLUE),
@@ -214,13 +239,17 @@ _BLOOM_LAYERS = (
         priority=0,
         brightness_gradient=False,
         overall_movement=_STILL,
+        brightness_algorithm=0,
     ),
 )
 
 _STACK = (
     preset_layer(
         palette=(RED, GREEN, BLUE),
-        selection=QuantitySelection(1),
+        selection=QuantitySelection(
+            1,
+            continuous=False,
+        ),
         brightness_blocks=brightness_block(0, 0, 0, 0, 100, 100),
         colour_speed=200,
         colour_retention=50,
@@ -230,6 +259,7 @@ _STACK = (
         area=(0, 0),
         brightness_gradient=False,
         overall_movement=_STILL,
+        brightness_algorithm=0,
     ),
     preset_layer(
         palette=(BLUE, RED, GREEN),
@@ -243,6 +273,7 @@ _STACK = (
         area=(0, 0),
         brightness_gradient=False,
         overall_movement=_STILL,
+        brightness_algorithm=0,
     ),
 )
 

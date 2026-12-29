@@ -1,3 +1,5 @@
+import { layerLimits } from "../advanced-content";
+import type { LayerLimits } from "../../src/types";
 import { chooseSpatial } from "../../src/spatial-editor";
 import { expect, test, vi } from "vitest";
 import type { EffectStudioApi } from "../../src/api";
@@ -294,8 +296,8 @@ test("direct accumulation presets are listed, decoded and remain editable in bot
   catalogue.layered = null;
   catalogue.custom_kinds = ["accumulation"];
   catalogue.accumulations = [
-    { id: "template:native:0", label: "Accumulation 1", palette: [1, 8] as [number, number], speed: [1, 100] as [number, number], directions: [1, 2], content: { family: 948, return_flag: false } },
-    { id: "template:native:1", label: "Accumulation 2", palette: [1, 8], speed: [1, 100], directions: [1, 2], content: { family: 948, return_flag: true } },
+    { id: "template:native:0", label: "Accumulation 1", palette: [1, 8] as [number, number], speed: [1, 100] as [number, number], directions: [{ value: 1, label: "Direction 1" }, { value: 2, label: "Direction 2" }], content: { family: 948, return_flag: false } },
+    { id: "template:native:1", label: "Accumulation 2", palette: [1, 8], speed: [1, 100], directions: [{ value: 1, label: "Direction 1" }, { value: 2, label: "Direction 2" }], content: { family: 948, return_flag: true } },
   ];
   catalogue.accumulation_start = "template:native:0";
   const decoded = decodeModelEffectCatalogue(catalogue);
@@ -324,7 +326,7 @@ test("direct accumulation presets are listed, decoded and remain editable in bot
 
 test.each([["source_fade", "whole"], ["section_fade", "top"]])("%s opens a draft with a fixed target", async (kind, target) => {
   const lamp = device("fade", "TEST");
-  const preset = { id: "template:test:fade", label: `${target} fade`, target, palette: [2, 8], speed: [1, 100], flow_rate: [0, 100] };
+  const preset = { id: "template:test:fade", label: `${target} fade`, target, palette: [2, 8], speed: [1, 100], speed_start: 50, flow_rate: [0, 100] };
   lamp.catalogue = decodeModelEffectCatalogue({
     ...testCatalogue(), painted: null, palette: null, layered: null, layer_limits: null, custom_kinds: [kind], fades: [preset], fade_start: preset.id,
   });
@@ -791,7 +793,7 @@ test.each([false, true])("actual music controller uses Bloom style %s through op
   catalogue.music!.modes.unshift({id: "bloom", label: "Bloom"});
   catalogue.music!.start_mode = "bloom";
   catalogue.music!.settings.bloom = {
-    available: true, style, calm_default: true, colour: true, evidence: "synthetic", palette_size: 7, parameters: {},
+    available: true, style, calm_default: true, starts_fixed: false, colour: true, colour_default: [255, 0, 0], evidence: "synthetic", palette_size: 7, parameters: {},
   };
   const preview = new PanelPreviewController(model);
   vi.spyOn(preview, "scheduleEdited");
@@ -1025,6 +1027,16 @@ test("a catalogue that leaves out a lamp's starting value or menu is refused", (
   const source = testCatalogue();
   delete (source.palette!.effects[0] as { start_style?: number }).start_style;
   expect(() => decodeModelEffectCatalogue(source)).toThrow("start_style");
+  for (const key of ["brightness_types", "distributions"] as const) {
+    const limited = { ...testCatalogue(), layer_limits: layerLimits() };
+    delete (limited.layer_limits as Partial<LayerLimits>)[key];
+    expect(() => decodeModelEffectCatalogue(limited), key).toThrow(key);
+  }
+  expect(() => decodeModelEffectCatalogue({ ...testCatalogue(), brush_colour: undefined })).toThrow("brush_colour");
+  expect(() => decodeModelEffectCatalogue({ ...testCatalogue(), grouped_positions: 10 })).toThrow("bulbs");
+  const music = testCatalogue();
+  delete music.music!.settings.energetic.colour_default;
+  expect(() => decodeModelEffectCatalogue(music)).toThrow("colour_default");
 });
 
 test("new designs start on the lamp's effect, style and dual section rather than the first listed", () => {

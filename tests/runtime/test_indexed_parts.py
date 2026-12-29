@@ -7,8 +7,7 @@ import pytest
 from bleak.exc import BleakError
 
 from custom_components.ha_govee_led_ble.models.identity import connect_reads
-from custom_components.ha_govee_led_ble.models.product import Observations
-from custom_components.ha_govee_led_ble.models.status import NO_PART_STATUS, ConnectRead, Pacing, PartStatus, Read
+from custom_components.ha_govee_led_ble.models.status import NO_PART_STATUS, ConnectRead, PartStatus, Read
 from custom_components.ha_govee_led_ble.runtime.commands import MAX_CONSECUTIVE_MISSES, RejectedError, UnansweredError
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.intents import PartPower
@@ -16,12 +15,13 @@ from custom_components.ha_govee_led_ble.runtime.status import Ack, Reply, decode
 from tests.fake_lamp import ADDRESS, Domain, FakeClient, Speaks, frame, heard
 from tests.identified import resolve_for
 from tests.lamps import INDEXED_PARTS
+from tests.lamps.connection import PACING
 
 MODEL = replace(
     INDEXED_PARTS,
     connection=replace(
         INDEXED_PARTS.connection,
-        pacing=Pacing(reply=0.02, read=0.02, identity_interval=0.0),
+        pacing=replace(PACING, reply=0.02, read=0.02),
         optional_reads=(Read.POWER, Read.PARTS),
     ),
 )
@@ -61,7 +61,7 @@ def test_indexed_short_and_bad_checksum_frames_leave_no_state(prefix) -> None:
 
 
 def test_indexed_status_needs_explicit_dialect() -> None:
-    kept = tuple(d for d in RESOLVED.declarations if not isinstance(d, Observations | PartStatus))
+    kept = tuple(d for d in RESOLVED.declarations if not isinstance(d, PartStatus))
     model = replace(RESOLVED, declarations=(*kept, NO_PART_STATUS))
     event = decode(model, frame(0xAA, Domain.indexed_parts, 1, 0, 1))
     assert isinstance(event, Reply) and not event.fields

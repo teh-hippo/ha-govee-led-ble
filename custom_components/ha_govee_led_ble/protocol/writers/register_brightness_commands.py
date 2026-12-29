@@ -30,7 +30,7 @@ def brightness(register: int) -> bytes:
     return serialize_frame(root)
 
 
-def music_selector(mode_id: int, sensitivity: int, *, calm: bool = False, colour: Rgb | None = None) -> bytes:
+def music_selector(mode_id: int, sensitivity: int, *, calm: bool, colour: Rgb | None) -> bytes:
     root, body = _multi(Commands.MultiSub.music_0c, Commands.MusicSelector)
     body.mode_id = Commands.MusicMode(mode_id)
     body.sensitivity = sensitivity

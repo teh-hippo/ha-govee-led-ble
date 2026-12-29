@@ -7,9 +7,12 @@ from enum import IntEnum
 from ..protocol.writers.counted_palette_music import CountedPaletteMusic
 from .music import (
     NO_COLOUR,
+    UNSTATED,
     MusicMode,
     MusicParameterSpec,
     MusicPreset,
+    MusicStart,
+    MusicUpload,
     Rgb,
     Span,
     check_music_parameters,
@@ -39,6 +42,8 @@ def separation(
     speeds: SeparationGradient,
     colours: tuple[int, int],
     sensitivity_alone: bool,
+    upload: MusicUpload,
+    starts: MusicStart,
 ) -> MusicMode:
     return MusicMode(
         "separation",
@@ -47,7 +52,12 @@ def separation(
         palette_range=colours,
         parameters={
             "point": MusicParameterSpec.number(point, counted=True),
-            "gradient": MusicParameterSpec("switch", gradient, writes=speeds),
+            "gradient": MusicParameterSpec(
+                "switch",
+                gradient,
+                writes=speeds,
+                allow_none=False,
+            ),
         },
         colour_modes=(),
         default_colour_mode=None,
@@ -55,6 +65,8 @@ def separation(
         label=label,
         default_calm=False,
         sensitivity_alone=sensitivity_alone,
+        upload=upload,
+        starts=starts,
     )
 
 
@@ -78,6 +90,8 @@ def hopping(
     piece_count: tuple[int, int],
     colours: tuple[int, int],
     sensitivity_alone: bool,
+    upload: MusicUpload,
+    starts: MusicStart,
 ) -> MusicMode:
     """`piece_length` and `piece_count` are each a least and a most."""
     return MusicMode(
@@ -106,6 +120,8 @@ def hopping(
         label=label,
         default_calm=False,
         sensitivity_alone=sensitivity_alone,
+        upload=upload,
+        starts=starts,
     )
 
 
@@ -133,13 +149,19 @@ def piano_keys(
     count: PianoKeyCount,
     colours: tuple[int, int],
     sensitivity_alone: bool,
+    upload: MusicUpload,
+    starts: MusicStart,
 ) -> MusicMode:
     return MusicMode(
         "piano_keys",
         code,
         MusicPreset(palette, {"gradient": int(gradient), "speed": speed, **count(keys.start)}),
         parameters={
-            "gradient": MusicParameterSpec("switch", gradient),
+            "gradient": MusicParameterSpec(
+                "switch",
+                gradient,
+                allow_none=False,
+            ),
             "key_count": MusicParameterSpec.number(keys, count, counted=True),
         },
         palette_range=colours,
@@ -149,6 +171,8 @@ def piano_keys(
         label=label,
         default_calm=False,
         sensitivity_alone=sensitivity_alone,
+        upload=upload,
+        starts=starts,
     )
 
 
@@ -173,6 +197,8 @@ def fountain(
     speed: int,
     colours: tuple[int, int],
     sensitivity_alone: bool,
+    upload: MusicUpload,
+    starts: MusicStart,
 ) -> MusicMode:
     flow = FountainDirection(pieces)
     return MusicMode(
@@ -181,7 +207,12 @@ def fountain(
         MusicPreset(palette, {**flow(direction), "speed": speed}),
         parameters={
             "direction": MusicParameterSpec(
-                "select", direction, options=directions, writes=flow, labels=direction_labels
+                "select",
+                direction,
+                options=directions,
+                writes=flow,
+                labels=direction_labels,
+                allow_none=False,
             )
         },
         palette_range=colours,
@@ -191,6 +222,8 @@ def fountain(
         label=label,
         default_calm=False,
         sensitivity_alone=sensitivity_alone,
+        upload=upload,
+        starts=starts,
     )
 
 
@@ -209,6 +242,8 @@ def day_and_night(
     gradient: bool,
     colours: tuple[int, int],
     sensitivity_alone: bool,
+    upload: MusicUpload,
+    starts: MusicStart,
 ) -> MusicMode:
     """`count` limits a chosen number of pieces; without it the number stays as it starts."""
     counted = {} if count is None else {"segment_count": MusicParameterSpec.number(count, _segment_count, counted=True)}
@@ -219,7 +254,11 @@ def day_and_night(
         parameters={
             **counted,
             "speed": MusicParameterSpec.number(speed, counted=False),
-            "gradient": MusicParameterSpec("switch", gradient),
+            "gradient": MusicParameterSpec(
+                "switch",
+                gradient,
+                allow_none=False,
+            ),
         },
         palette_range=colours,
         colour_modes=(),
@@ -228,10 +267,19 @@ def day_and_night(
         label=label,
         default_calm=False,
         sensitivity_alone=sensitivity_alone,
+        upload=upload,
+        starts=starts,
     )
 
 
-def panel_effect(slug: str, label: str, *, palette: tuple[Rgb, ...], colours: tuple[int, int]) -> MusicMode:
+def panel_effect(
+    slug: str,
+    label: str,
+    *,
+    palette: tuple[Rgb, ...],
+    colours: tuple[int, int],
+    sensitivity_alone: bool,
+) -> MusicMode:
     code = CountedPaletteMusic.PanelMode[slug]
     return MusicMode(
         slug,
@@ -243,7 +291,9 @@ def panel_effect(slug: str, label: str, *, palette: tuple[Rgb, ...], colours: tu
         supports_calm=False,
         label=label,
         default_calm=False,
-        sensitivity_alone=False,
+        sensitivity_alone=sensitivity_alone,
+        upload=UNSTATED,
+        starts=UNSTATED,
     )
 
 
@@ -264,7 +314,11 @@ def _check_byte_settings(mode: MusicMode) -> None:
         if (
             name not in mode.preset.settings
             or spec.allow_none
-            or (spec.kind == "number" and not 0 <= spec.minimum <= spec.maximum <= _CHANNEL_MAX)
+            or (
+                spec.minimum is not None
+                and spec.maximum is not None
+                and not 0 <= spec.minimum <= spec.maximum <= _CHANNEL_MAX
+            )
             or (spec.kind == "select" and not spec.wire_values)
         ):
             raise ValueError(f"counted-palette music parameter {name} needs a writable preset field")
@@ -281,4 +335,4 @@ def counted_palette(
     """Effects whose upload counts its colours, and whose start command holds only a code and a sensitivity."""
     for mode in modes:
         _check_byte_settings(mode)
-    return tuple(replace(mode, upload=upload, starts=starts, sensitivity_alone=True) for mode in modes)
+    return tuple(replace(mode, upload=upload if mode.preset else None, starts=starts) for mode in modes)

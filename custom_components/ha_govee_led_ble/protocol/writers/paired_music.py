@@ -25,9 +25,7 @@ def fill(body: Any, mode_id: int, sensitivity: int, calm: bool, colour: Rgb | No
     body.padding = bytes(body.len_padding)
 
 
-def music(
-    mode_id: int, sensitivity: int, *, calm: bool = False, colour: Rgb | None = None, mask: int = BarMask.both
-) -> bytes:
+def music(mode_id: int, sensitivity: int, *, calm: bool, colour: Rgb | None, mask: int) -> bytes:
     root = Music()
     root.body = child(Music.MusicWrite, root)
     fill(root.body, mode_id, sensitivity, calm, colour, mask)

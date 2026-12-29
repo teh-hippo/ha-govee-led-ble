@@ -7,6 +7,7 @@ from typing import Any
 
 from ..protocol.writers import dreamview, dreamview_module, standard_queries
 from .status import Read, ReadName
+from .vocab import Evidence
 
 _MODULE_READINGS = {
     "switch": Read.DREAMVIEW,
@@ -94,6 +95,7 @@ class DreamView:
     commands: GroupCommands
     max_members: int
     same_brightness: bool  # one brightness for the whole group
+    confirm: Evidence  # any of its settings'
 
     @property
     def reads(self) -> tuple[Read, ...]:

@@ -18,18 +18,19 @@ from custom_components.ha_govee_led_ble.models.authoring import (
     PALETTE_MARQUEE,
     PALETTE_MUSIC,
     PALETTE_STREAM,
+    SAME_FAMILIES,
     PaintSpec,
     PaletteSpec,
     Slider,
 )
 from custom_components.ha_govee_led_ble.models.design_routes import Choices
 from custom_components.ha_govee_led_ble.models.editing import Editor
-from custom_components.ha_govee_led_ble.models.music import MUSIC_PALETTE
 from custom_components.ha_govee_led_ble.models.product import Music as MusicSpec
 from custom_components.ha_govee_led_ble.models.product import Resolved
 from custom_components.ha_govee_led_ble.models.product import Video as VideoSpec
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from tests.identified import resolve_for
+from tests.lamps.recipes import MUSIC_PALETTE
 
 PALETTE = PaletteSpec(
     families=(
@@ -37,6 +38,7 @@ PALETTE = PaletteSpec(
             "whole",
             "sections",
             "cycle",
+            speed_min=1,
             colours=(1, 8),
             combines=True,
             speed_default=50,
@@ -46,6 +48,7 @@ PALETTE = PaletteSpec(
         PALETTE_JUMPING.offer(
             "whole",
             "cycle",
+            speed_min=1,
             colours=(1, 8),
             combines=True,
             speed_default=50,
@@ -56,6 +59,7 @@ PALETTE = PaletteSpec(
             "whole",
             "sections",
             "cycle",
+            speed_min=1,
             colours=(1, 8),
             combines=True,
             speed_default=50,
@@ -66,6 +70,7 @@ PALETTE = PaletteSpec(
             "all",
             "gathered",
             "dispersive",
+            speed_min=1,
             colours=(1, 8),
             combines=True,
             speed_default=50,
@@ -76,6 +81,7 @@ PALETTE = PaletteSpec(
             "rhythm",
             "spectrum",
             "rolling",
+            speed_min=1,
             colours=(1, 8),
             combines=False,
             speed_default=50,
@@ -85,6 +91,7 @@ PALETTE = PaletteSpec(
         PALETTE_STREAM.offer(
             "clockwise",
             "counter_clockwise",
+            speed_min=1,
             colours=(1, 8),
             combines=True,
             speed_default=50,
@@ -94,6 +101,7 @@ PALETTE = PaletteSpec(
         PALETTE_FLOW.offer(
             "clockwise",
             "counter_clockwise",
+            speed_min=1,
             colours=(1, 8),
             combines=True,
             speed_default=50,
@@ -102,6 +110,7 @@ PALETTE = PaletteSpec(
         ),
         PALETTE_CHASE.offer(
             "default",
+            speed_min=1,
             colours=(1, 3),
             combines=False,
             speed_default=50,
@@ -109,11 +118,11 @@ PALETTE = PaletteSpec(
             style_label="Style",
         ),
     ),
-    basic_speed_min=1,
     combined_speed_min=0,
     combined_max=4,
     default_colours=MUSIC_PALETTE,
     start_effect=PALETTE_FADE.code,
+    combined_families=SAME_FAMILIES,
 )
 
 
@@ -143,6 +152,15 @@ def paint() -> PaintSpec:
         wire_indices=(),
         body=None,
         counts_wrap=False,
+    )
+
+
+def music_start(name: str) -> Callable[..., bytes]:
+    """The shipped music start command of that name, as some lamp states it."""
+    return next(
+        spec.start
+        for model in _shipped()
+        if (spec := model.music_spec) and spec.start is not None and spec.start.__name__ == name
     )
 
 

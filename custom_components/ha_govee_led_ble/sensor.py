@@ -11,7 +11,6 @@ from . import GoveeConfigEntry
 from .coordinator import GoveeCoordinator
 from .entity import GoveeEntity
 from .models.vocab import ControlName, SensorSpec
-from .runtime.status import CAMERA_UNKNOWN
 
 PARALLEL_UPDATES = 0
 
@@ -53,4 +52,4 @@ class GoveeDiagnosticSensor(GoveeEntity, SensorEntity):
         if self._spec.state:
             return self._spec.state(self._value(self._read), *map(self._value, self._spec.held))
         observed = self.coordinator.device.state.field(self._read).observed
-        return observed if isinstance(observed, str) else CAMERA_UNKNOWN
+        return observed if isinstance(observed, str) else self._spec.unread

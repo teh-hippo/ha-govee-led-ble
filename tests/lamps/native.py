@@ -11,13 +11,18 @@ from custom_components.ha_govee_led_ble.models.product import (
     Reports,
     Specification,
     Unit,
+    as_picked,
 )
-from custom_components.ha_govee_led_ble.models.scenes import SceneMenu
-from custom_components.ha_govee_led_ble.models.status import PartStatus, Read
+from custom_components.ha_govee_led_ble.models.scenes import EVERY_SCENE_OPERATION, SceneMenu
+from custom_components.ha_govee_led_ble.models.status import READ_BY_NAME, PartStatus, Read
+from custom_components.ha_govee_led_ble.models.vocab import RED
 from custom_components.ha_govee_led_ble.protocol.converters import RGB_WHITE
+from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import composed_scene
 from tests.identified import synthetic
 from tests.lamps import choices
 from tests.lamps.colour import SECTIONED, WHOLE
+from tests.lamps.connection import PLAIN
+from tests.lamps.settings import POWER_ON
 
 
 def _scene_menu() -> SceneMenu:
@@ -31,16 +36,19 @@ def _scene_menu() -> SceneMenu:
 
 _SCENES = _scene_menu()
 _NATIVE = choices.editor("native_diy")
-_BULK = PartStatus(
-    bulk=frozenset({Read.POWER_ON_BEHAVIOUR, Read.PARTS}),
+_PART_STATUS = PartStatus(
+    query=READ_BY_NAME,
     individual=False,
     remembers_appearance=False,
     lowest_section_level=0,
+    confirm=Read.PARTS,
+    restore_order="as listed",
 )
 _ACCUMULATION = choices.editor("accumulation")
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    yield spec.brush(RED)
     levels = unit.protocol in ("1/2", "1/3")
     split = levels or unit.protocol == "1/0"
     whole = unit.protocol == "1/1"
@@ -49,6 +57,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     part_rgb = via.fill_sections if split else None
     yield spec.layout(lights=133)
     yield spec.light(
+        confirm_power=read.power,
         power=via.power,
         brightness=via.percent(confirm=read.ack),
         rgb=WHOLE if whole else SECTIONED if split else None,
@@ -64,6 +73,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             brightness=via.set_section_levels if levels else None,
             confirm=Read.SEGMENTS,
             confirm_brightness=Read.SEGMENTS if levels else None,
+            white_reach=as_picked,
+            brightness_reach=as_picked,
         )
     yield spec.part(
         "panel",
@@ -77,36 +88,107 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.part(
         "ring", 1, sections=tuple(range(1, 13)) if split else (), power=via.part_switch, rgb=part_rgb, white=part_white
     )
-    yield spec.settings(via.power_return("previous", "on", "off", readable=True))
+    yield spec.settings(
+        via.power_return(
+            POWER_ON,
+            recover=True,
+            required=False,
+            readable=True,
+            trusts_ack=False,
+            ack_each=False,
+        )
+    )
     yield spec.scenes(
         _SCENES,
-        via.select_or_upload,
+        via.scenes_by_upload(
+            operations=EVERY_SCENE_OPERATION,
+            scene_formats=frozenset({0, 1}),
+            compose=composed_scene,
+            confirm_start=False,
+            upload_reply="status",
+        ),
         confirm=read.mode,
         speed_names=(("Slow", "Medium", "Fast"), ("Slowest", "Slow", "Fast", "Fastest")),
+        start=via.scene_selector,
+        edited_start=None,
     )
-    yield spec.design(unit.menu.native_diy(_NATIVE), via.upload_then_start("a3", fixed=254), confirm=read.mode)
-    yield spec.design(unit.menu.native_paint, via.upload_then_start("a4", fixed=254), confirm=read.mode)
-    yield _BULK
+    yield spec.design(
+        unit.menu.native_diy(_NATIVE),
+        via.upload_then_start(
+            fixed=254, upload_reply="status", write_start=via.diy_selector, numbered=False, confirm_start=False
+        ).sent_as("a3"),
+        confirm=read.mode,
+    )
+    yield spec.design(
+        unit.menu.native_paint,
+        via.upload_then_start(
+            fixed=254, upload_reply="status", write_start=via.diy_selector, numbered=False, confirm_start=False
+        ).sent_as("a4"),
+        confirm=read.mode,
+    )
+    yield _PART_STATUS
     yield spec.reports(read.mode)
     if split:
-        yield spec.reports(read.sections(4, combined=levels, colour_only=False, colour=None))
+        yield spec.reports(read.sections(4, colour_only=False, colour=None))
+    pages = (Read.SEGMENTS,) if levels else ()
+    connect = (Read.SEGMENTS,) if split and not levels else ()
+    yield spec.reports(
+        read.bulk(Read.POWER_ON_BEHAVIOUR, Read.PARTS, *pages, partial=False),
+        read.on_connect(Read.POWER, Read.COLOUR_MODE, *connect),
+        read.polled(every_poll=(Read.POWER,), state=(Read.COLOUR_MODE,), segments=connect),
+    )
 
 
 def _accumulation(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     yield spec.layout(lights=133)
-    yield spec.light(power=via.power, brightness=via.percent(confirm=read.ack), confirm_rgb=None, confirm_white=None)
-    yield spec.sections(13, confirm=Read.SEGMENTS, confirm_brightness=None)
-    yield spec.settings(via.power_return("previous", "on", "off", readable=True))
+    yield spec.light(
+        power=via.power,
+        confirm_power=read.power,
+        brightness=via.percent(confirm=read.ack),
+        confirm_rgb=None,
+        confirm_white=None,
+    )
+    yield spec.sections(
+        13, confirm=Read.SEGMENTS, confirm_brightness=None, white_reach=as_picked, brightness_reach=as_picked
+    )
+    yield spec.settings(
+        via.power_return(
+            POWER_ON,
+            recover=True,
+            required=False,
+            readable=True,
+            trusts_ack=False,
+            ack_each=False,
+        )
+    )
     yield spec.scenes(
         _SCENES,
-        via.select_or_upload,
+        via.scenes_by_upload(
+            operations=EVERY_SCENE_OPERATION,
+            scene_formats=frozenset({0, 1}),
+            compose=composed_scene,
+            confirm_start=False,
+            upload_reply="status",
+        ),
         confirm=read.mode,
         speed_names=(("Slow", "Medium", "Fast"), ("Slowest", "Slow", "Fast", "Fastest")),
+        start=via.scene_selector,
+        edited_start=None,
     )
-    yield spec.design(unit.menu.accumulation(_ACCUMULATION), via.upload_then_start("a3", fixed=254), confirm=read.mode)
-    yield _BULK
-    yield spec.reports(read.mode)
+    yield spec.design(
+        unit.menu.accumulation(_ACCUMULATION),
+        via.upload_then_start(
+            fixed=254, upload_reply="status", write_start=via.diy_selector, numbered=False, confirm_start=False
+        ).sent_as("a3"),
+        confirm=read.mode,
+    )
+    yield spec.reports(
+        read.mode,
+        read.bulk(Read.POWER_ON_BEHAVIOUR, partial=False),
+        read.on_connect(Read.POWER, Read.COLOUR_MODE),
+        read.polled(every_poll=(Read.POWER,), state=(Read.COLOUR_MODE,), segments=()),
+    )
 
 
-NATIVE = synthetic("HNATIVE", describe, protocols=("1/1", "1/2", "1/3", "1/0"))
+NATIVE = synthetic("HNATIVE", describe, PLAIN, protocols=("1/1", "1/2", "1/3", "1/0"))
 ACCUMULATION = replace(NATIVE, sku="HACCUMULATION", describe=_accumulation)

@@ -67,11 +67,12 @@ export interface DeviceCatalogue {
   projection_controls?: ProjectionControls;
   drawing?: DrawingCatalogue;
   gif?: GifCatalogue;
-  bulb_colours?: boolean;
+  bulbs?: BulbChoices;
+  brush_colour?: RGB;
   grouped_positions?: number;
   grouped_canvas?: boolean;  // the Canvas edits groups of bulbs, not the whole string
   /** Where a drawn bulb look starts: its one or three colours, top first, and what lies behind them. */
-  grouped_starts?: { colours: [RGB, RGB, RGB]; background: RGB };
+  grouped_starts?: { colours: [RGB, RGB, RGB]; background: RGB; still: { speed: number; action: number } };
   scene_groups?: SceneGroupsCatalogue;
   music: MusicCatalogue | null;
   video: VideoCatalogue | null;
@@ -117,6 +118,28 @@ export interface PaletteCatalogue {
   speed_max: number;
 }
 
+export interface FillParameter {
+  /** "quantity" spans both selection bytes. */
+  key: "quantity" | "param_1" | "param_2" | "distance";
+  label: string;
+  minimum: number;
+  /** At most the applied area's ICs over this, less `less`; null: the ICs do not limit it. */
+  share: number | null;
+  less: number;
+  at_most: number;
+  /** null: the most it may be. */
+  start: number | null;
+  /** The key whose value it may not pass, or may not fall below. */
+  not_above: string | null;
+  not_below: string | null;
+}
+
+export interface FillPattern {
+  type: number;
+  label: string;
+  parameters: FillParameter[];
+}
+
 export interface LayerLimits {
   layers: number;
   colours: number;
@@ -124,8 +147,13 @@ export interface LayerLimits {
   brightness_patterns: number;
   brightness_orders: string[];
   movement_directions: string[];
+  brightness_types: string[];
+  distributions: { label: string; directed: boolean }[];
   /** The layer a new layer starts as. */
   blank_layer: EffectLayer;
+  move_distance: FillParameter;
+  fill_patterns: FillPattern[];
+  editor_lights: number | null;
 }
 
 export interface LayeredCatalogue {
@@ -149,6 +177,14 @@ export interface VideoCatalogue {
 
 /** Colours down one bulb: top, middle and bottom. */
 export type BulbColours = [RGB, RGB, RGB];
+
+export type BulbLook = "off" | "one" | "three" | "moving" | "drawing";
+
+export interface BulbChoices {
+  brush: BulbColours;
+  zones: [string, string, string];
+  looks: Record<BulbLook, string>;
+}
 export interface StaticRgbContent {
   kind: "static_rgb";
   segments: (RGB | BulbColours | null)[];
@@ -183,7 +219,7 @@ export interface PaletteCombinedContent {
 /** The lowest and highest value a lamp takes. */
 export type Limits = [number, number];
 export interface AccumulationTemplate {
-  id: string; label: string; palette: Limits; speed: Limits; directions: number[];
+  id: string; label: string; palette: Limits; speed: Limits; directions: { value: number; label: string }[];
   content: Pick<AccumulationContent, "family" | "return_flag">;
 }
 export interface AccumulationContent {
@@ -231,7 +267,7 @@ export interface DualSectionContent {
 }
 export interface DualSectionPreset { id: string; label: string; speed: Limits; kelvin: Limits; palette: Limits; brightness: Limits; content: DualSectionContent }
 export type FadeTemplate = {
-  id: string; label: string; target: string; palette: Limits; speed: Limits; flow_rate: Limits;
+  id: string; label: string; target: string; palette: Limits; speed: Limits; speed_start: number; flow_rate: Limits;
   directions?: FadeDirection[]; direction_start?: FadeDirection; direction_labels?: Partial<Record<FadeDirection, string>>; background?: RGB; colourful?: boolean; companions?: string[];
 };
 export const fadeDirections = ["clockwise", "anticlockwise", "turn_back"] as const;
@@ -348,7 +384,7 @@ export interface NativePaintContent extends NativeContentFields {
   show_type: number;
 }
 export type NativeEffectContent = NativeDiyContent | NativePaintContent;
-export type NativeSceneContent = NativeEffectContent & { template: SceneRef };
+export type NativeSceneContent = NativeEffectContent & { template: SceneRef; colour_offset?: number };
 
 export type MusicParameterValue = number | boolean | string | RGB | null;
 export interface MusicProfileContent {
@@ -364,8 +400,8 @@ export interface MusicProfileContent {
 }
 export type MusicParameterSpec =
   | { kind: "number"; label: string; default: number; min: number; max: number; options: []; counted: boolean }
-  | { kind: "switch"; label: string; default: boolean; min: 0; max: 0; options: [] }
-  | { kind: "select"; label: string; default: string; min: 0; max: 0; options: string[]; option_labels: string[] }
+  | { kind: "switch"; label: string; default: boolean; options: [] }
+  | { kind: "select"; label: string; default: string; options: string[]; option_labels: string[] }
   | { kind: "colour"; label: string; default: RGB | null; allow_none?: boolean };
 export interface MusicPalette {
   min: number;
@@ -378,6 +414,7 @@ export interface MusicSettings {
   calm_default: boolean;
   colour: boolean;
   colour_default?: RGB;
+  starts_fixed: boolean;
   colour_fixed?: boolean;
   colour_targets?: EffectStudioModeOption[];
   evidence: string | null;
@@ -452,7 +489,7 @@ export interface VideoProfileContent {
   blank_screen_same_tone_duration_seconds?: number;
 }
 
-export interface BuiltinSceneContent { kind: "scene_builtin"; template: SceneRef; speed_index: number | null; direction?: number }
+export interface BuiltinSceneContent { kind: "scene_builtin"; template: SceneRef; speed_index: number | null; direction?: number; colour_offset?: number }
 export interface SceneStepContent {
   colour: RGB;
   value: number;
@@ -469,6 +506,7 @@ export interface PaletteSceneContent {
   steps: SceneStepContent[];
   palette: RGB[];
   speed_index: number | null;
+  colour_offset?: number;
   padding_len: number;
 }
 export interface LayeredSceneContent {
@@ -476,6 +514,7 @@ export interface LayeredSceneContent {
   template: SceneRef;
   layers: EffectLayer[];
   speed_index: number | null;
+  colour_offset?: number;
   padding_len: number;
 }
 export type SceneContent = BuiltinSceneContent | PaletteSceneContent | LayeredSceneContent | NativeSceneContent;
@@ -571,7 +610,9 @@ export interface SceneSummary {
   parameter_kind: SceneParameterKind;
   speed: ({ option_count: number; option_labels: string[] } | { minimum: number; maximum: number }) & { default_index: number } | null;
   directions: { value: number; label: string }[];
+  recolouring?: SceneColours | null;
 }
+export interface SceneColours { start: number; options: { offset: number; colours: RGB[] }[] }
 export interface SceneCatalogue {
   enabled: boolean;
   categories: SceneCategory[];
@@ -639,7 +680,6 @@ export interface CatalogueTemplateDefaultDetail {
   catalogue_content: EffectContent;
   has_default: boolean;
 }
-export type SelectionType = 0 | 1 | 2 | 3;
 
 export interface HomeAssistantEntityState { state: string; attributes?: Record<string, unknown> }
 export interface HomeAssistant {

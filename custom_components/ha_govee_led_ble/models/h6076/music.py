@@ -1,16 +1,26 @@
 """The lamp's music effects."""
 
+from ...protocol.writers import effect_bodies
 from .. import music_labels
+from ..music import BY_LAMP
 from ..vocab import (
-    MUSIC_PALETTE,
+    BLUE,
+    CYAN,
+    GREEN,
+    ORANGE,
     RED,
+    VIOLET,
+    YELLOW,
     FloorMusicCode,
     MusicMode,
     MusicParameterSpec,
     MusicPreset,
+    Rgb,
     SeparationGradient,
     replace,
 )
+
+MUSIC_PALETTE: tuple[Rgb, ...] = (RED, ORANGE, YELLOW, GREEN, BLUE, CYAN, VIOLET)
 
 MUSIC = (
     MusicMode(
@@ -22,6 +32,8 @@ MUSIC = (
         label=music_labels.ENERGIC,
         default_calm=False,
         sensitivity_alone=False,
+        default_colour=RED,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "rhythm",
@@ -32,6 +44,8 @@ MUSIC = (
         label=music_labels.RHYTHM,
         default_calm=False,
         sensitivity_alone=False,
+        default_colour=RED,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "bounce",
@@ -42,6 +56,8 @@ MUSIC = (
         label=music_labels.BOUNCE,
         default_calm=False,
         sensitivity_alone=False,
+        default_colour=RED,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "hopping",
@@ -52,6 +68,8 @@ MUSIC = (
         label=music_labels.HOPPING,
         default_calm=False,
         sensitivity_alone=False,
+        default_colour=RED,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "beat",
@@ -62,6 +80,8 @@ MUSIC = (
         label=music_labels.STRIKE,
         default_calm=False,
         sensitivity_alone=False,
+        default_colour=RED,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "spray",
@@ -72,6 +92,8 @@ MUSIC = (
         label=music_labels.VIBRATE,
         default_calm=False,
         sensitivity_alone=False,
+        default_colour=RED,
+        starts=BY_LAMP,
     ),
 )
 
@@ -88,6 +110,8 @@ def _uploaded(slug: str, label: str, *, fewest_colours: int = 1) -> MusicMode:
         label=label,
         default_calm=False,
         sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     )
 
 
@@ -101,8 +125,20 @@ def _separation(lights: int) -> MusicMode:
         FloorMusicCode.separation,
         MusicPreset(MUSIC_PALETTE, {"point": 2, **gradient(False)}),
         parameters={
-            "point": MusicParameterSpec("number", 2, 1, 3, counted=True),
-            "gradient": MusicParameterSpec("switch", False, writes=gradient),
+            "point": MusicParameterSpec(
+                "number",
+                2,
+                1,
+                3,
+                counted=True,
+                allow_none=False,
+            ),
+            "gradient": MusicParameterSpec(
+                "switch",
+                False,
+                writes=gradient,
+                allow_none=False,
+            ),
         },
         palette_range=(2, 8),
         colour_modes=(),
@@ -111,13 +147,15 @@ def _separation(lights: int) -> MusicMode:
         label=music_labels.SEPARATION,
         default_calm=False,
         sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     )
 
 
 def music_with_uploaded_palettes(lights: int) -> tuple[MusicMode, ...]:
     energetic, *inline = MUSIC
     return (
-        replace(energetic, default_colour=RED),
+        replace(energetic, default_colour_mode="specified"),
         *inline,
         _uploaded("skittles", music_labels.SKITTLES, fewest_colours=2),
         _uploaded("torch", music_labels.TORCH),

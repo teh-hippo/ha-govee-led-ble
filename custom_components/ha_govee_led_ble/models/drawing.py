@@ -34,6 +34,66 @@ class Canvas:
 
 
 @dataclass(frozen=True, slots=True)
+class Direction:
+    label: str
+    shape: str  # how the editor lays the colours out
+    groups: tuple[tuple[int, ...], ...] = ()  # the cells each colour takes, in cell order, for a shape of groups
+
+
+@dataclass(frozen=True, slots=True)
+class Area:
+    """Cells one gradient can cover."""
+
+    left: int
+    top: int
+    columns: int
+    rows: int
+    smallest: tuple[int, int] | None  # columns and rows; None where a gradient fills the area
+    directions: tuple[Direction, ...]  # the first is the starting one
+
+
+@dataclass(frozen=True, slots=True)
+class Gradient:
+    colours: tuple[Rgb, ...]  # the colours a new gradient starts with
+    fewest: int
+    most: int
+    areas: tuple[Area, ...]
+
+    def studio(self, positions: tuple[int, ...]) -> dict[str, Any]:
+        return {
+            "colours": [list(colour) for colour in self.colours],
+            "fewest": self.fewest,
+            "most": self.most,
+            "areas": [
+                {
+                    "left": area.left,
+                    "top": area.top,
+                    "columns": area.columns,
+                    "rows": area.rows,
+                    "smallest": list(area.smallest) if area.smallest else None,
+                    "directions": [
+                        {
+                            "label": direction.label,
+                            "shape": direction.shape,
+                            "groups": [[positions[cell] for cell in group] for group in direction.groups],
+                        }
+                        for direction in area.directions
+                    ],
+                }
+                for area in self.areas
+            ],
+        }
+
+
+@dataclass(frozen=True, slots=True)
+class Targets:
+    """The parts of the canvas a layer can be given."""
+
+    cells: Mapping[str, tuple[int, int]]  # the cells painting changes on each part, first and end
+    kept_on_move: bool  # a layer moved to another part keeps its action and paint
+
+
+@dataclass(frozen=True, slots=True)
 class TextRules:
     """The text layers a lamp draws."""
 
@@ -107,16 +167,16 @@ class Drawing:
     actions: Mapping[str, tuple[int, ...]]  # by target, in menu order
     speed: int
     start_action: int = field(kw_only=True)  # what a new layer does
-    retarget_actions: Mapping[str, int] = field(kw_only=True)  # by target, for a moved layer that cannot keep its own
     slowest: int  # the least speed the editor offers
     modes: tuple[str, ...]
     start_mode: str = field(kw_only=True)  # what a new drawing is
     colour: Rgb  # of the first painted cell, over the background
     background: Rgb
     brightness: Slider
+    gradient: Gradient = field(kw_only=True)
     durations: tuple[int, ...] = ()  # the only durations the lamp offers, where it lists them
     action_names: Mapping[int, str] = field(kw_only=True)  # what the lamp calls each action it offers
-    targets: Mapping[str, tuple[int, int]] = field(default_factory=dict)  # the cells of each part, first and end
+    targets: Targets | None = None
     # The speed a still layer takes when it starts moving; None where the lamp has no still layers.
     moving_speed: int | None = field(kw_only=True)
     layer_brightness: int | None = None  # where each layer has its own brightness, from 0, what it starts at
@@ -127,17 +187,13 @@ class Drawing:
     subtype: int = field(kw_only=True)
     text: TextRules | None = None
     pictures: bool = field(kw_only=True)  # a still picture can fill a painted layer
+    apply_to_all: bool = field(kw_only=True)  # one layer's speed, action and duration can be copied to all
 
     def __post_init__(self) -> None:
         offered = {action for actions in self.actions.values() for action in actions}
         offered.update(self.text.actions if self.text else ())
         if self.start_action not in self.actions["all"]:
             raise ValueError("a new drawing layer starts with an action it is not offered")
-        if self.retarget_actions.keys() != self.actions.keys() or any(
-            action not in self.actions[target] or action in self.single_actions
-            for target, action in self.retarget_actions.items()
-        ):
-            raise ValueError("each drawing target states an action a layer moved to it can take")
         if unnamed := offered - self.action_names.keys():
             raise ValueError(f"drawing actions {sorted(unnamed)} have no name")
         if ("mixed" in self.modes) != bool(self.mixed_roles):
@@ -173,18 +229,22 @@ class Drawing:
                 "moving_speed": self.moving_speed,
                 "layer_brightness": self.layer_brightness is not None,
                 "cells": canvas.cells,
+                "gradient": self.gradient.studio(canvas.positions),
                 "rows": list(canvas.rows) or None,
                 "modes": list(self.modes),
                 "roles": dict(self.mixed),
                 "mixed_roles": list(self.mixed_roles),
                 "actions": {target: list(actions) for target, actions in self.actions.items()},
-                "retarget_actions": dict(self.retarget_actions),
                 "action_names": {str(action): name for action, name in self.action_names.items()},
-                "targets": {target: list(covers) for target, covers in self.targets.items()},
+                "targets": {target: list(cells) for target, cells in self.targets.cells.items()}
+                if self.targets
+                else {},
+                "kept_on_move": self.targets is not None and self.targets.kept_on_move,
                 "single_actions": sorted(self.single_actions),
                 "ordered": [list(pair) for pair in self.ordered],
                 "text": self.text.studio() if self.text else None,
                 "pictures": self.pictures,
+                "apply_to_all": self.apply_to_all,
                 "content": {
                     "kind": "drawing",
                     "mode": self.start_mode,
@@ -209,7 +269,14 @@ class Drawing:
         if not isinstance(target, str) or target not in self.actions:
             raise EffectError("invalid drawing target")
         text = self.text.read(raw["text"]) if self.text and written else None
-        actions = self.text.actions if self.text and written else self.actions[target]
+        kept = self.targets is not None and self.targets.kept_on_move
+        if self.text and written:
+            actions = self.text.actions
+        elif kept:
+            actions = tuple({action for offered in self.actions.values() for action in offered})
+        else:
+            actions = self.actions[target]
+        covers = self.targets.cells.get(target) if self.targets and not kept else None
         action = integer(raw, "action", 0, max(actions))
         if action not in actions:
             raise EffectError("invalid drawing action")
@@ -227,7 +294,7 @@ class Drawing:
             integer(raw, "speed", self.canvas.speed_min, 100),
             duration,
             integer(raw, "priority", 1, self.canvas.layers if (mode, role) in self.ordered else 1),
-            () if written else _pixels(raw["pixels"], self.canvas, self.targets.get(target)),
+            () if written else _pixels(raw["pixels"], self.canvas, covers),
             integer(raw, "brightness", 0, 100) if self.layer_brightness is not None else None,
             text,
         )

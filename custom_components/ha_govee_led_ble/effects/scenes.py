@@ -19,6 +19,7 @@ from ..protocol.writers.effect_bodies import (
     layered_effect_body,
     read_selection,
 )
+from ..protocol.writers.recolour import turned as turned_colour
 from . import native
 from .content import NATIVE_KINDS, SCENE_BUILTIN_KIND, SCENE_LAYERED_KIND, SCENE_PALETTE_KIND
 from .layers import scene_layer_content
@@ -33,8 +34,17 @@ _PALETTE_HEADER_SIZE = 2
 
 
 def catalogue_content(
-    model: Resolved, scene: Scene, body: bytes | None = None, speed: int | None = None
+    model: Resolved, scene: Scene, body: bytes | None = None, speed: int | None = None, colour: int | None = None
 ) -> dict[str, Any]:
+    """The scene as content.  A colour shift is named only where one other than the lamp's start is chosen."""
+    content = _catalogue_content(model, scene, body, speed)
+    offered = None if model.scenes is None else model.scenes.recolouring
+    if offered is None or colour is None or colour == offered.start or colour not in offered.offsets:
+        return content
+    return content | {"colour_offset": colour} if model.scene_recolour(scene) else content
+
+
+def _catalogue_content(model: Resolved, scene: Scene, body: bytes | None, speed: int | None) -> dict[str, Any]:
     param = scene.param if body is None else body
     speed_index = scene.speed_default if speed is None else speed
     template = {"scene_id": scene.template[0], "effect_id": scene.template[1]} if scene.template is not None else None
@@ -67,6 +77,22 @@ def catalogue_content(
     except EOFError, EffectError, KaitaiStructError, TypeError, ValueError, ValidationFailedError:
         pass
     return {"kind": SCENE_BUILTIN_KIND, "template": template, "speed_index": speed_index}
+
+
+def colour_choices(model: Resolved, scene: Scene) -> dict[str, Any] | None:
+    """The colour shifts offered on one scene, each with a preview of its first colours."""
+    recolour = model.scene_recolour(scene)
+    if recolour is None:
+        return None
+    assert model.scenes is not None and model.scenes.recolouring is not None
+    offered, colours = model.scenes.recolouring, recolour.colours(scene.param)
+    return {
+        "start": offered.start,
+        "options": [
+            {"offset": offset, "colours": [list(turned_colour(colour, offset)) for colour in colours]}
+            for offset in offered.offsets
+        ],
+    }
 
 
 def scene_directions(model: Resolved, scene: Scene) -> SceneDirections | None:
@@ -103,7 +129,7 @@ def encode(model: Resolved, content: Mapping[str, Any], scene: Scene) -> bytes:
         if not isinstance(layers, Sequence) or not layers:
             raise EffectError("scene layers must be a non-empty sequence")
         padding = integer(content, "padding_len", 0, _BYTE_MAX)
-        return layered_effect_body(tuple(layer_from_content(value) for value in layers), None) + bytes(padding)
+        return layered_effect_body(tuple(layer_from_content(value) for value in layers)) + bytes(padding)
     raise EffectError("scene content does not match the catalogue body")
 
 

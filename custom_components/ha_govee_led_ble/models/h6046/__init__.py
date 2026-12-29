@@ -2,30 +2,52 @@
 
 from collections.abc import Iterator
 
-from ..identity import Advertised, Decision, connect_reads, listed_rules
-from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..status import Clock, Connection, Pacing, PartStatus, PolledRead, Read
-from ..vocab import RED, RGB_WHITE, BarColours, Span
+from ...protocol.writers.effect_bodies import composed_scene
+from ...protocol.writers.recolour import LAYERED_SCENE
+from ..catalogue import SceneType
+from ..identity import Advertised, Decision, as_reported, connect_reads, listed_rules
+from ..product import Declaration, Operations, Reports, Specification, Unit, as_picked
+from ..scenes import EVERY_SCENE_OPERATION, SceneColours
+from ..status import EVERY_SECTION, REREAD_EVERYTHING, Clock, Connection, Pacing, PartStatus, Read
+from ..vocab import RED, RGB_WHITE, BarColours, PolledRead, Span
 from .bar_power import BAR_POWER
-from .blank_layer import BLANK_LAYER
+from .blank_layer import BLANK_LAYER, FILL_PATTERNS, MOVE_DISTANCE
 from .colour import colour_of
 from .effects import PALETTE
-from .music import MUSIC
+from .music import MUSIC, both_bars_selector
 
 DIY_SLOTS = (1, 240)
 
+hardware = as_reported
 protocols = ("1/1", "2/1", "2/2")
 name_chosen = False
 identity_reads = connect_reads(versions=("firmware", "hardware"))
 connection = Connection(
     section_pages_report_static_appearance_in_any_mode=True,
-    part_poll=Clock.EVERY_POLL,
-    pacing=Pacing(identity_interval=0.0),
-    bulk_partial=False,
+    pacing=Pacing(
+        identity_interval=0.0,
+        reply=6.0,
+        read=3.0,
+        idle_release=3.0,
+        hold_poll=2.0,
+        state_poll=15.0,
+        segment_poll=60.0,
+        handshake=6.0,
+    ),
+    power_refresh=REREAD_EVERYTHING,
+    sections_to_read=EVERY_SECTION,
+)
+
+
+SCENE_COLOURS = SceneColours(
+    offsets=range(0, 331, 30),
+    start=0,
+    by_type={SceneType.LAYERED: LAYERED_SCENE},
 )
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    yield spec.brush(RED)
     wait_on_1x_or_2_01 = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
     bars = spec.parts(left_bar=(1, 2, 3, 4, 5), right_bar=(6, 7, 8, 9, 10))
     white = via.kelvin(2000, 9000, direct_rgb=RGB_WHITE, palette_aliases=False)
@@ -38,6 +60,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         fewest_colours=1,
         brightness_patterns=3,
         blank=BLANK_LAYER,
+        fill_patterns=FILL_PATTERNS,
+        move_distance=MOVE_DISTANCE,
+        editor_lights=10,
         brightness_orders=(
             "Brightest to Darkest",
             "Brightest, Darkest, Brightest",
@@ -45,8 +70,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             "Darkest, Brightest, Darkest",
         ),
         movement_directions=("Forward", "Backward", "Forward and Back", "Back and Forward"),
+        brightness_types=("0", "1", "2", "3"),
+        distributions=(("Unified", False), ("By IC", True), ("By Segment", True), ("By Segment with Gradient", True)),
     )
-    yield spec.layer_fit(most_random=25, lights_per_segment=2, spare_lights=2)
     yield spec.light(
         power=via.power,
         brightness=via.percent(confirm=read.brightness),
@@ -54,6 +80,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         white=white,
         confirm_rgb=read.ack,
         confirm_white=read.ack,
+        confirm_power=read.power,
     )
     yield bars.controls(
         power=via.bar_switch(left_bar=0, right_bar=4),
@@ -68,45 +95,87 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         white=white.together(bars),
         confirm=Read.SEGMENTS,
         confirm_brightness=Read.SEGMENTS,
+        white_reach=as_picked,
+        brightness_reach=as_picked,
     )
-    yield spec.actions(via.swap_bars)
+    yield spec.actions(via.swap_bars(then=(Read.COLOUR_MODE, Read.SEGMENTS)))
     yield BAR_POWER
-    yield PartStatus(individual=False, remembers_appearance=False, lowest_section_level=0)
+    yield PartStatus(
+        individual=False,
+        remembers_appearance=False,
+        lowest_section_level=0,
+        query=None,
+        confirm=Read.PARTS,
+        restore_order="as listed",
+    )
 
     yield spec.scenes(
         unit.menu.scenes,
-        via.select_or_upload.with_before_write_interval(wait_on_1x_or_2_01),
+        via.scenes_by_upload(
+            operations=EVERY_SCENE_OPERATION,
+            scene_formats=frozenset({0, 1}),
+            compose=composed_scene,
+            confirm_start=False,
+            upload_reply="status",
+        )
+        .with_recolouring(SCENE_COLOURS)
+        .with_before_write_interval(wait_on_1x_or_2_01),
         confirm=read.mode,
         speed_names=(("Slow", "Medium", "Fast"),),
+        start=via.scene_selector,
+        edited_start=None,
     )
     yield spec.music(
         MUSIC,
-        via.paired_music,
+        both_bars_selector,
         sensitivity=Span(0, 99, 99),
         keeps_colour=True,
         confirm=read.mode,
         kept_sensitivity=None,
         keeps_choices=False,
         start_mode="energetic",
+        upload_reply="status",
     )
     yield spec.design(
-        unit.menu.palettes(PALETTE, combined=True), via.upload_then_start(slots=DIY_SLOTS), confirm=read.mode
+        unit.menu.palettes(PALETTE, combined=True),
+        via.upload_then_start(
+            slots=DIY_SLOTS,
+            upload_reply="status",
+            write_start=via.diy_selector,
+            numbered=False,
+            confirm_start=False,
+        ),
+        confirm=read.mode,
     )
     yield spec.design(
         unit.menu.layers,
-        via.upload_then_start_as_scene(default=402).with_before_write_interval(wait_on_1x_or_2_01),
+        via.upload_then_start_as_scene(
+            default=402,
+            upload_reply="prefix_status",
+            write_start=via.scene_selector,
+            numbered=False,
+            confirm_start=False,
+        ).with_before_write_interval(wait_on_1x_or_2_01, authored=wait_on_1x_or_2_01),
         confirm=read.mode,
     )
 
     yield spec.reports(
         read.switch_mask,
-        read.sections(4, colour_only=False, combined=False, colour=None),
+        read.sections(
+            4,
+            colour_only=False,
+            colour=None,
+        ),
         read.mode,
         read.music(BarColours(black_left=RED)),
+    )
+    yield spec.reports(
+        read.on_connect(Read.POWER, Read.BRIGHTNESS, Read.COLOUR_MODE, Read.PARTS, Read.SEGMENTS),
         read.polled(
-            PolledRead(Read.BRIGHTNESS, Clock.STATE),
-            PolledRead(Read.COLOUR_MODE, Clock.STATE),
-            PolledRead(Read.SEGMENTS, Clock.SEGMENTS),
+            every_poll=(),
+            state=(Read.BRIGHTNESS, Read.COLOUR_MODE),
+            segments=(Read.SEGMENTS,),
+            then=(PolledRead(Read.PARTS, Clock.EVERY_POLL),),
         ),
     )
 

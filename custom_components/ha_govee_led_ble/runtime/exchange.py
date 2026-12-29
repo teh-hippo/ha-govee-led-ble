@@ -301,7 +301,7 @@ class Exchange:
         ack_each: bool = False,
         on_ack: Callable[[], None] | None = None,
         keys: tuple[ReplyKey | None, ...] | None = None,
-        upload_reply: LayeredReply = "status",
+        upload_reply: LayeredReply | None,
         before_write_interval: float | None = None,
         activation: bool = False,
         required: frozenset[FieldKey] = frozenset(),

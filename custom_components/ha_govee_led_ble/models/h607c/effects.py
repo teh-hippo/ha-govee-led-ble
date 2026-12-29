@@ -8,7 +8,14 @@ from ...protocol.converters import Rgb
 from ...protocol.frame import child, rgb_node, schema_root, serialize
 from ...protocol.writers.effect_bodies import Subtype
 from ..editing import EffectError, integer, rgb
-from ..vocab import MUSIC_PALETTE, NO_COLOUR, PaletteDesign, PaletteFamily, PaletteSpec, PaletteSubstyle
+from ..vocab import (
+    NO_COLOUR,
+    PaletteDesign,
+    PaletteFamily,
+    PaletteSpec,
+    PaletteSubstyle,
+)
+from .music import MUSIC_PALETTE
 
 _WIRE = schema_root("h607c")
 _SECTIONS = 2
@@ -45,6 +52,7 @@ _LAVA = PaletteFamily(
     rate="speed",
     start_style=0,
     style_label="Style",
+    speed_min=1,
 )
 
 _WALL = PaletteFamily(
@@ -59,6 +67,7 @@ _WALL = PaletteFamily(
     rate="speed",
     start_style=0,
     style_label="Style",
+    speed_min=1,
 )
 
 _GLOW = PaletteFamily(
@@ -76,6 +85,7 @@ _GLOW = PaletteFamily(
     rate="speed",
     start_style=0,
     style_label="Style",
+    speed_min=1,
 )
 
 _CHASE = PaletteFamily(
@@ -90,6 +100,7 @@ _CHASE = PaletteFamily(
     rate="speed",
     start_style=0,
     style_label="Style",
+    speed_min=1,
 )
 
 
@@ -141,6 +152,7 @@ _WHOLE = (
         rate="speed",
         start_style=89,
         style_label="Style",
+        speed_min=1,
     ),
     PaletteFamily(
         107,
@@ -154,6 +166,7 @@ _WHOLE = (
         rate="speed",
         start_style=89,
         style_label="Style",
+        speed_min=1,
     ),
     PaletteFamily(
         108,
@@ -167,6 +180,7 @@ _WHOLE = (
         rate="speed",
         start_style=13,
         style_label="Style",
+        speed_min=1,
     ),
     _LAVA,
     _WALL,
@@ -182,6 +196,7 @@ _WHOLE = (
         rate="speed",
         start_style=89,
         style_label="Style",
+        speed_min=1,
     ),
     _GLOW,
     PaletteFamily(
@@ -195,11 +210,13 @@ _WHOLE = (
         secondary_default="palette",
         secondary_label="Secondary colours",
         fixed_speed=50,
+        sent_speed=50,
         palette_max=8,
         speed_default=50,
         rate="speed",
         start_style=0,
         style_label="Style",
+        speed_min=1,
     ),
     _CHASE,
 )
@@ -216,6 +233,7 @@ _COMBINED = (
         rate="speed",
         start_style=89,
         style_label="Style",
+        speed_min=1,
     ),
     PaletteFamily(
         107,
@@ -229,6 +247,7 @@ _COMBINED = (
         rate="speed",
         start_style=0,
         style_label="Style",
+        speed_min=1,
     ),
     PaletteFamily(
         108,
@@ -242,6 +261,7 @@ _COMBINED = (
         rate="speed",
         start_style=13,
         style_label="Style",
+        speed_min=1,
     ),
     _LAVA,
     _WALL,
@@ -259,6 +279,7 @@ _COMBINED = (
         rate="speed",
         start_style=0,
         style_label="Style",
+        speed_min=1,
     ),
 )
 
@@ -274,8 +295,8 @@ def _section(
     if code == _NONE:
         return None
     speed = integer(data if "speed" in data else defaults, "speed", 1, 100)
-    if family.fixed_speed is not None and speed != family.fixed_speed:
-        raise EffectError(f"{family.label} requires speed {family.fixed_speed}")
+    if family.sent_speed is not None:
+        speed = family.sent_speed
     colours = data.get("palette", defaults.get("palette"))
     if not isinstance(colours, list) or not family.palette_min <= len(colours) <= family.palette_max:
         raise EffectError("invalid section palette size")
@@ -338,7 +359,6 @@ PALETTE = PaletteSpec(
     encode=_encode,
     own_subtype=Subtype.section_palette,
     templates=_templates(),
-    basic_speed_min=1,
     default_colours=MUSIC_PALETTE,
     start_effect=106,
     combined_start=106,

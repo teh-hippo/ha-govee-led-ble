@@ -5,13 +5,13 @@ from dataclasses import replace
 import pytest
 
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.vocab import Pacing
 from custom_components.ha_govee_led_ble.runtime import intents
 from custom_components.ha_govee_led_ble.runtime.commands import RejectedError
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.status import decode
 from tests.fake_lamp import ADDRESS, Domain, Speaks, frame, heard
 from tests.identified import resolve_for
+from tests.lamps.connection import PACING
 
 PRODUCT = MODELS["H66A0"]
 
@@ -28,7 +28,7 @@ async def test_existing_group_reads_and_writes(hass, lamp, monkeypatch):
             ADDRESS,
             replace(
                 PRODUCT,
-                connection=replace(PRODUCT.connection, pacing=Pacing(reply=0.03, read=0.03, identity_interval=0.0)),
+                connection=replace(PRODUCT.connection, pacing=replace(PACING, reply=0.03, read=0.03)),
             ),
         )
     )
@@ -68,7 +68,7 @@ async def test_only_the_matching_setting_ack_confirms(hass, lamp, monkeypatch, m
             ADDRESS,
             replace(
                 PRODUCT,
-                connection=replace(PRODUCT.connection, pacing=Pacing(reply=0.03, read=0.03, identity_interval=0.0)),
+                connection=replace(PRODUCT.connection, pacing=replace(PACING, reply=0.03, read=0.03)),
             ),
         )
     )
@@ -106,7 +106,7 @@ async def test_late_same_selector_ack_cannot_confirm_retry(hass, lamp, monkeypat
             ADDRESS,
             replace(
                 PRODUCT,
-                connection=replace(PRODUCT.connection, pacing=Pacing(reply=0.03, read=0.03, identity_interval=0.0)),
+                connection=replace(PRODUCT.connection, pacing=replace(PACING, reply=0.03, read=0.03)),
             ),
         )
     )

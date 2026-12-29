@@ -12,7 +12,7 @@ from ..actions import Action
 from ..own_protocol import OwnProtocol
 from ..status import Read
 from ..video import BlankScreenControl, VideoContract, VideoControl, VideoNumber, VideoSwitch
-from ..vocab import BlankScreenPolicy, VideoSettings
+from ..vocab import BlankScreenPolicy, SentDelay, VideoSettings
 
 if TYPE_CHECKING:
     from ..product import Resolved
@@ -26,6 +26,7 @@ _BOX_TAIL = 13  # zero bytes after the box light's settings
 _SETTING_SIZE = 15  # a display setting's value and its padding
 _ONE_DELAY = 1  # the only detection the box has
 _DELAYS = (15, 30, *range(60, 301, 60))
+_SENT_DELAY = SentDelay(15, 300, 30)
 
 
 def _observe(reply: Any) -> Mapping[str, object]:
@@ -96,7 +97,11 @@ def _blank_screen(enabled: bool, policy: BlankScreenPolicy) -> bytes:
     if policy.detection != _ONE_DELAY or policy.same_tone_seconds:
         raise ValueError("HDMI blank screen takes a single delay")
     return _setting(
-        "hdmi_blank_screen", "HdmiBlankScreen", 3, is_on=int(enabled), seconds=policy.low_brightness_seconds
+        "hdmi_blank_screen",
+        "HdmiBlankScreen",
+        3,
+        is_on=int(enabled),
+        seconds=_SENT_DELAY.of(policy.low_brightness_seconds),
     )
 
 
@@ -153,6 +158,7 @@ _VIDEO = VideoContract(
     confirms=("whole_screen", "softness", "sound_effects", "saturation"),
     area_labels=("Full screen", "Part screen"),
     brightness=None,
+    partial_edits=False,
 )
 _HDR_VIDEO = replace(
     _VIDEO,

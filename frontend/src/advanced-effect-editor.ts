@@ -2,6 +2,8 @@ import { LitElement, html, nothing } from "lit";
 import { property, state } from "lit/decorators.js";
 
 import {
+  chooseFillPattern,
+  fillBounds,
   layerBrightnessType,
   withLayerBrightnessType,
   priorityOptions,
@@ -218,6 +220,7 @@ export class GoveeAdvancedEffectEditor extends LitElement {
           ${this.renderBrightness(layer)}
           ${renderDistribution(
             layer,
+            this.limits?.distributions ?? [],
             this.disabled,
             (update) =>
               this.applyContentChange(
@@ -285,10 +288,16 @@ export class GoveeAdvancedEffectEditor extends LitElement {
         ></govee-applied-area-control>
         ${renderFillPatternControls(
           layer,
+          this.limits?.fill_patterns ?? [],
+          this.limits?.editor_lights ?? null,
           this.disabled,
           (update) =>
             this.applyContentChange(
               this.controller.updateNested("selection", update),
+            ),
+          (pattern) =>
+            this.applyContentChange(
+              this.controller.replaceActiveLayer(chooseFillPattern(layer, pattern, this.limits?.editor_lights ?? null)),
             ),
         )}
       </section>
@@ -339,6 +348,7 @@ export class GoveeAdvancedEffectEditor extends LitElement {
     const pattern = layer.brightness_patterns[activeIndex];
     const orders = this.limits?.brightness_orders ?? [];
     const knownOrder = Object.hasOwn(orders, pattern.order);
+    const types = this.limits?.brightness_types ?? [];
     const brightnessType = layerBrightnessType(layer);
     return html`
       <section class="card">
@@ -350,10 +360,10 @@ export class GoveeAdvancedEffectEditor extends LitElement {
               @change=${(event: Event) => this.updateLayer(
                 withLayerBrightnessType(Number((event.target as HTMLSelectElement).value)),
               )}>
-              ${brightnessType > 3
+              ${brightnessType >= types.length
                 ? html`<option selected disabled>Unknown (${brightnessType})</option>` : nothing}
-              ${[0, 1, 2, 3].map((value) => html`
-                <option value=${value} .selected=${brightnessType === value}>${value}</option>
+              ${types.map((label, value) => html`
+                <option value=${value} .selected=${brightnessType === value}>${label}</option>
               `)}
             </select>
           </label>
@@ -538,6 +548,7 @@ export class GoveeAdvancedEffectEditor extends LitElement {
                   this.disabled,
                   {
                     help: "icsPerStep",
+                    maximum: this.limits ? fillBounds(this.limits.move_distance, layer, this.limits.editor_lights).maximum : 255,
                   },
                 )}
                 <label class="field">

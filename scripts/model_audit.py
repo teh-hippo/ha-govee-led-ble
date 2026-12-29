@@ -10,7 +10,9 @@ from pathlib import Path
 
 from custom_components.ha_govee_led_ble.models.product import Resolved, SectionReport
 from custom_components.ha_govee_led_ble.models.registry import MODELS
+from custom_components.ha_govee_led_ble.models.status import Read
 from custom_components.ha_govee_led_ble.models.vocab import EffectKind
+from custom_components.ha_govee_led_ble.protocol.converters import BrightnessRegister
 
 type Key = tuple[str, str, str]
 
@@ -21,8 +23,8 @@ def operations(model: Resolved) -> Iterator[str]:
     for capability in model.capabilities:
         yield f"light:{capability}"
     if brightness := model.light.brightness:
-        register = brightness.register
-        scale = f"{register.low}-{register.high}" if register else "percent"
+        held = brightness.scale
+        scale = f"{held.low}-{held.high}" if isinstance(held, BrightnessRegister) else "percent"
         yield f"brightness:{scale}"
     for part in model.parts:
         for member in fields(part.controls):
@@ -48,7 +50,7 @@ def operations(model: Resolved) -> Iterator[str]:
     for report in model.reports:
         yield f"report:{report.name}"
         if isinstance(report, SectionReport):
-            source = "combined" if report.combined else "standalone"
+            source = "combined" if Read.SEGMENTS in model.status.bulk else "standalone"
             layout = "colour" if report.colour_only else "level_colour"
             yield f"report:{report.name}:{source}:{layout}:{report.size}"
     for read in model.reads:

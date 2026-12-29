@@ -2,10 +2,18 @@
 
 from ...protocol.converters import Rgb
 from ...protocol.frame import child, rgb_node, schema_root, serialize_frame
+from ...protocol.writers import effect_bodies
 from ...protocol.writers.masked_music import Music as MaskedMusic
 from .. import music_labels
+from ..music import BY_LAMP
 from ..vocab import (
-    MUSIC_PALETTE,
+    BLUE,
+    CYAN,
+    GREEN,
+    ORANGE,
+    RED,
+    VIOLET,
+    YELLOW,
     MusicCode,
     MusicMode,
     MusicPreset,
@@ -19,6 +27,8 @@ from ..vocab import (
     separation,
 )
 
+MUSIC_PALETTE: tuple[Rgb, ...] = (RED, ORANGE, YELLOW, GREEN, BLUE, CYAN, VIOLET)
+
 FOUNTAIN_DIRECTIONS = ("clockwise", "counterclockwise", "two_way")
 
 STANDARD_MUSIC = (
@@ -31,6 +41,7 @@ STANDARD_MUSIC = (
         label=music_labels.ENERGIC,
         default_calm=False,
         sensitivity_alone=False,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "rhythm",
@@ -41,6 +52,8 @@ STANDARD_MUSIC = (
         label=music_labels.RHYTHM,
         default_calm=False,
         sensitivity_alone=False,
+        default_colour=RED,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "spectrum",
@@ -51,6 +64,8 @@ STANDARD_MUSIC = (
         label=music_labels.SPECTRUM,
         default_calm=False,
         sensitivity_alone=False,
+        default_colour=RED,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "rolling",
@@ -61,6 +76,8 @@ STANDARD_MUSIC = (
         label=music_labels.ROLLING,
         default_calm=False,
         sensitivity_alone=False,
+        default_colour=RED,
+        starts=BY_LAMP,
     ),
 )
 MASKED_MUSIC = (
@@ -73,6 +90,7 @@ MASKED_MUSIC = (
         label=music_labels.ENERGIC,
         default_calm=False,
         sensitivity_alone=False,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "rhythm",
@@ -83,6 +101,8 @@ MASKED_MUSIC = (
         label=music_labels.RHYTHM,
         default_calm=False,
         sensitivity_alone=False,
+        default_colour=RED,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "spectrum",
@@ -93,6 +113,8 @@ MASKED_MUSIC = (
         label=music_labels.SPECTRUM,
         default_calm=False,
         sensitivity_alone=False,
+        default_colour=RED,
+        starts=BY_LAMP,
     ),
     MusicMode(
         "rolling",
@@ -103,6 +125,8 @@ MASKED_MUSIC = (
         label=music_labels.ROLLING,
         default_calm=False,
         sensitivity_alone=False,
+        default_colour=RED,
+        starts=BY_LAMP,
     ),
 )
 
@@ -112,7 +136,7 @@ _SELECTOR = 0x11
 _BODY_BYTES = 16
 
 
-def short_energetic_selector(mode_id: int, sensitivity: int, *, calm: bool = False, colour: Rgb | None = None) -> bytes:
+def short_energetic_selector(mode_id: int, sensitivity: int, *, calm: bool, colour: Rgb | None) -> bytes:
     root = _WIRE.Write()
     root.header = schema_root("framing").Prefix.command
     command = root.body = child(_WIRE.CommandWrite, root)
@@ -150,6 +174,8 @@ def _separation(lights: int) -> MusicMode:
         palette=MUSIC_PALETTE,
         colours=(1, 8),
         sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     )
 
 
@@ -165,6 +191,8 @@ def _hopping(lights: int) -> MusicMode:
         palette=MUSIC_PALETTE,
         colours=(1, 8),
         sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     )
 
 
@@ -183,11 +211,13 @@ def _fountain(lights: int) -> MusicMode:
         pieces={"clockwise": straight, "counterclockwise": straight, "two_way": two_way},
         directions=FOUNTAIN_DIRECTIONS,
         direction="two_way",
-        direction_labels={"two_way": "Two-way"},
+        direction_labels={"clockwise": "Clockwise", "counterclockwise": "Counterclockwise", "two_way": "Two-way"},
         speed=speed,
         palette=MUSIC_PALETTE,
         colours=(1, 8),
         sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     )
 
 
@@ -204,6 +234,8 @@ def _piano_keys(lights: int) -> MusicMode:
         palette=MUSIC_PALETTE,
         colours=(1, 8),
         sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     )
 
 
@@ -219,6 +251,8 @@ def _day_and_night(lights: int) -> MusicMode:
         palette=MUSIC_PALETTE,
         colours=(1, 8),
         sensitivity_alone=True,
+        upload=effect_bodies.music_body,
+        starts=BY_LAMP,
     )
 
 
@@ -241,6 +275,8 @@ def uploaded_effects(lights: int) -> tuple[MusicMode, ...]:
             palette_range=(1, 8),
             default_calm=False,
             sensitivity_alone=True,
+            upload=effect_bodies.music_body,
+            starts=BY_LAMP,
         ),
         MusicMode(
             "shiny",
@@ -257,5 +293,7 @@ def uploaded_effects(lights: int) -> tuple[MusicMode, ...]:
             palette_range=(1, 8),
             default_calm=False,
             sensitivity_alone=True,
+            upload=effect_bodies.music_body,
+            starts=BY_LAMP,
         ),
     )

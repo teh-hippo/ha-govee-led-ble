@@ -35,7 +35,11 @@ def read(data: Any) -> Reading:
         kelvin = int(source.kelvin)
         known = not kelvin or kelvin_report_rgb(kelvin) is not None
         colours["colour", n] = (kelvin or rgb(source.rgb)) if known else None
-    return Reading(fields=colours)
+    return Reading(
+        fields=colours,
+        confirms_mode=True,
+        shown_only=False,
+    )
 
 
 def agrees(requested: object, observed: object, table: KelvinRange | None) -> bool:

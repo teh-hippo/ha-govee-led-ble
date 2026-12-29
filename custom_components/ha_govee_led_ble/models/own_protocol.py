@@ -27,7 +27,7 @@ class OwnSetting:
 
     write: Callable[[Resolved, Mapping[str, Any]], list[bytes]]
     shows: Callable[[Resolved, Mapping[str, Any]], Mapping[Any, object]]  # what replies then report
-    confirm: ReadName | None = None  # None: the lamp accepting it
+    confirm: ReadName = field(kw_only=True)  # the read that shows it, or "ack": the lamp accepting it
     recall: Recall | None = None
     spec: ControlSpec | None = None  # its control, where the setting shares a control's name
 

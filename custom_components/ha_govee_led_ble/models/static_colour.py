@@ -15,8 +15,8 @@ class Reading:
 
     kelvin: int | None = None
     fields: Mapping[Any, object] = field(default_factory=dict)
-    confirms_mode: bool = True  # False: the lamp answers this way outside steady colour too
-    shown_only: bool = False  # the colour can be displayed but settles nothing
+    confirms_mode: bool = field(kw_only=True)  # False: the lamp answers this way outside steady colour too
+    shown_only: bool = field(kw_only=True)  # the colour can be displayed but settles nothing
 
 
 type Write = Callable[[Rgb, int, Rgb, int], bytes]
@@ -42,13 +42,21 @@ def _kelvin(body: Any) -> int | None:
 
 def colour_from_section_pages(data: Any) -> Reading:
     """The colours are on the section pages; the mode reply names only the temperature."""
-    return Reading(_kelvin(data.mode_body))
+    return Reading(
+        _kelvin(data.mode_body),
+        confirms_mode=True,
+        shown_only=False,
+    )
 
 
 def colour_from_section_pages_not_mode_0b(data: Any) -> Reading:
     """The same, but a mode reply of 0x0B does not confirm steady colour; the lamp also sends it in other modes."""
     body = getattr(data.mode_body, "colour_layout", data.mode_body)
-    return Reading(_kelvin(body), confirms_mode=_tag(data) != ColourMode.static_0b.value)
+    return Reading(
+        _kelvin(body),
+        confirms_mode=_tag(data) != ColourMode.static_0b.value,
+        shown_only=False,
+    )
 
 
 def colour_from_mode_reply(data: Any) -> Reading:
@@ -92,7 +100,12 @@ class FlaggedOrLowest:
         body = data.mode_body.flagged
         companion = self.whites.kelvin_of(rgb(body.companion))
         colour = (self.whites.low if companion is None else companion) if body.is_kelvin else rgb(body.rgb)
-        return Reading(None, {("colour", 1): colour}, shown_only=getattr(data, "colour_only", False))
+        return Reading(
+            None,
+            {("colour", 1): colour},
+            shown_only=getattr(data, "colour_only", False),
+            confirms_mode=True,
+        )
 
 
 def flagged_or_lowest(whites: KelvinRange) -> Read:
@@ -111,7 +124,12 @@ def _whole(data: Any, body: Any, flagged_whites: KelvinRange | None) -> Reading:
     kelvin = _kelvin(body)
     colour = _whole_colour(body, kelvin or 0, flagged_whites)
     supplied = colour is not None or data.mode == ColourMode.big_endian_static
-    return Reading(kelvin, {("colour", 1): colour} if supplied else {})
+    return Reading(
+        kelvin,
+        {("colour", 1): colour} if supplied else {},
+        confirms_mode=True,
+        shown_only=False,
+    )
 
 
 def _whole_colour(body: Any, kelvin: int, flagged_whites: KelvinRange | None) -> object:
@@ -137,7 +155,11 @@ class WhiteBars:
             fields["bar_kelvin", n] = value
             if value > 0:
                 fields.update((("colour", section), value) for section in sections)
-        return Reading(fields=fields)
+        return Reading(
+            fields=fields,
+            confirms_mode=True,
+            shown_only=False,
+        )
 
 
 # Agreeing
@@ -165,6 +187,15 @@ send_whole_preview_in_direct = whole_colour.companion_static_colour
 send_whole_temperature_flag = whole_colour_temperature_flag.static_colour
 
 
+@dataclass(frozen=True, kw_only=True, eq=False)
+class BulbChoices:
+    """What Studio offers for bulbs painted one by one."""
+
+    brush: tuple[Rgb, Rgb, Rgb]  # a three-colour brush's start, top first
+    zones: tuple[str, str, str]  # the parts of a bulb, top first
+    looks: Mapping[str, str]  # the name of each look: off, one, three, moving and drawing
+
+
 @dataclass(frozen=True, slots=True)
 class StaticColour:
     """A lamp's steady colour."""
@@ -174,6 +205,12 @@ class StaticColour:
     agrees: Agrees
     swatches: KelvinRange | None = None  # the whites a picked colour is stored as, where it matches one
     write_bulbs: Callable[..., bytes] | None = None  # sets the three bulbs of a section apart
+    bulbs: BulbChoices | None = None
+
+    def __post_init__(self) -> None:
+        if (self.write_bulbs is None) is not (self.bulbs is None):
+            raise ValueError("a lamp that paints bulbs apart states what Studio offers for them")
+
     white_bars: tuple[tuple[int, ...], ...] = ()  # the sections of each bar that reports its own temperature
 
     def white_of(self, colour: Rgb, _sections: int) -> int | None:

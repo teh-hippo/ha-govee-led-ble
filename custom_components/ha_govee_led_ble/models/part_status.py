@@ -1,13 +1,14 @@
 """Switch layouts and settling rules shared by lamps with separately switched parts."""
 
 from collections.abc import Mapping
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Literal
 
 from ..protocol.writers import standard_queries
 from .status import PartStatus
 
 if TYPE_CHECKING:
     from .product import Resolved
+    from .vocab import Evidence
 
 
 def packed_switches(model: Resolved, status: Any) -> Mapping[Any, object]:
@@ -26,7 +27,13 @@ def _indexed_query() -> bytes:
     return standard_queries.query("indexed_parts")
 
 
-def individual_switches(*, remembers_appearance: bool, lowest_section_level: int) -> PartStatus:
+def individual_switches(
+    *,
+    remembers_appearance: bool,
+    lowest_section_level: int,
+    confirm: Evidence,
+    restore_order: tuple[int, ...] | Literal["as listed"],
+) -> PartStatus:
     """Each part has its own switch, read from the indexed reply."""
     return PartStatus(
         query=_indexed_query,
@@ -34,4 +41,6 @@ def individual_switches(*, remembers_appearance: bool, lowest_section_level: int
         individual=True,
         remembers_appearance=remembers_appearance,
         lowest_section_level=lowest_section_level,
+        confirm=confirm,
+        restore_order=restore_order,
     )

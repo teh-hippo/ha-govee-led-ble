@@ -5,6 +5,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import replace
 from typing import Any, cast
 
+from ...models.effects import WAIT_AS_SCENES
 from ...models.product import Resolved
 from ...models.vocab import (
     ACK,
@@ -127,13 +128,13 @@ def before_write_interval(m: Resolved, intent: Intent) -> float | None:
             return None
         scene = m.scenes.by_name.get(intent.key)
         family = None if scene is None or scene.native_family is None else m.native_families.get(scene.native_family)
-        if family is not None and family.before_write_interval is not None:
+        if family is not None and family.before_write_interval != WAIT_AS_SCENES:
             return family.before_write_interval
         return m.scenes.before_write_interval
     route = _route(m, intent)
     if route is None:
         return None
-    if isinstance(intent, LayeredEffect) and not intent.scene and route.authored_before_write_interval is not None:
+    if isinstance(intent, LayeredEffect) and not intent.scene:
         return route.authored_before_write_interval
     return route.before_write_interval
 
@@ -241,7 +242,7 @@ def _parts(m: Resolved, baseline: Mapping[Any, object]) -> list[PartPower]:
         for part in m.parts
         if ("part", part.enable) in baseline
     ]
-    if restore_order := m.status.part_status.restore_order:
+    if (restore_order := m.status.part_status.restore_order) != "as listed":
         order = {part.key: restore_order.index(part.enable) for part in m.parts}
         switches.sort(key=lambda switch: (switch.on, order[switch.key]))
     return switches
@@ -250,7 +251,7 @@ def _parts(m: Resolved, baseline: Mapping[Any, object]) -> list[PartPower]:
 def also_changed(m: Resolved, intent: Intent) -> list[ReadName]:
     """What a write may change besides what it names, read back after it: a lit section may switch the lamp on, and a
     DreamView member write moves what the members report."""
-    found = []
+    found: list[ReadName] = []
     dark = isinstance(intent, SegmentColour) and all(rgb == (0, 0, 0) for _segments, rgb in intent.groups)
     if isinstance(intent, SegmentColour | SegmentColourTemp | SegmentBrightness) and not dark:
         found.append(Read.POWER)
@@ -259,11 +260,11 @@ def also_changed(m: Resolved, intent: Intent) -> list[ReadName]:
     if isinstance(intent, DreamviewMemberConnection):
         found.append(Read.DREAMVIEW_MEMBERS)
     if isinstance(intent, SetSceneGroupLayout):
-        found.append(Read.COLOUR_MODE)
+        assert m.scene_grouping is not None
+        found.extend(m.scene_grouping.layout_reread)
     if isinstance(intent, SetLightCount):
-        found.extend((Read.POWER, Read.COLOUR_MODE))
-        if Read.SEGMENTS not in m.status.bulk or Read.COLOUR_MODE not in m.reads:
-            found.append(Read.SEGMENTS)
+        assert m.installation is not None
+        found.extend(m.installation.reread)
     return [read for read in found if read in m.reads]
 
 
@@ -272,14 +273,17 @@ def evidence(m: Resolved, intent: Intent) -> Evidence | None:
     if isinstance(intent, RunAction):
         return ACK
     if isinstance(intent, SceneGroups):
-        return Read.COLOUR_MODE
+        assert m.scene_grouping is not None
+        return m.scene_grouping.confirm
     if isinstance(intent, SetSceneGroupLayout):
-        return Read.SCENE_GROUPS
+        assert m.scene_grouping is not None
+        return m.scene_grouping.layout_confirm
     if isinstance(intent, SetRegister):
         if m.trusts_ack(intent.register):
             return ACK
-        if intent.register == Register.CONFIGURED_STRINGS and Read.PHYSICAL_IC_COUNT in m.reads:
-            return ACK
+        if intent.register == Register.CONFIGURED_STRINGS:
+            assert m.installation is not None
+            return m.installation.confirm
         return m.register_read(intent.register)
     if isinstance(intent, EdgeBrightness):
         return m.edge_evidence
@@ -294,15 +298,15 @@ def evidence(m: Resolved, intent: Intent) -> Evidence | None:
     if isinstance(intent, WhiteBalance) and m.video is not None and m.video.white_balance is not None:
         return m.video.white_balance.evidence
     if isinstance(intent, SetLightCount):
-        return Read.PHYSICAL_IC_COUNT
+        assert m.installation is not None
+        return m.installation.confirm
     if isinstance(intent, SetOwn):
-        return own_setting(m, intent).confirm or ACK
-    if isinstance(intent, PartPower) and m.status.part_status.individual:
-        return ACK
-    if isinstance(intent, PartPower) and Read.PARTS in m.reads:
-        return Read.PARTS  # the lamp's fresh part flags, not a bare acknowledgement
-    if isinstance(intent, (PartPower, *DREAMVIEW_INTENTS)):
-        return ACK
+        return own_setting(m, intent).confirm
+    if isinstance(intent, PartPower):
+        return m.status.part_status.confirm
+    if isinstance(intent, DREAMVIEW_INTENTS):
+        assert m.dreamview is not None
+        return m.dreamview.confirm
     if isinstance(intent, PutBack):  # the mode reply shows the effect left
         return Read.COLOUR_MODE if Read.COLOUR_MODE in m.reads else None
     cap = capability(intent) or effect_kind(intent)
@@ -357,8 +361,16 @@ def complete[I: Intent](
             settings = tuple(complete(setting, reported, model=model) for setting in intent.settings)
             repeated = intent.reported | {name for name, value in kept.items() if value is not None}
             return replace(intent, **kept, settings=settings, carried=carried, reported=repeated)  # type: ignore[arg-type]
-        case Scene(_key, speed, None) if isinstance(default := saved(intent), Scene):
-            return replace(intent, speed=default.speed if speed is None else speed, body=default.body)
+        case SceneGroups(keys):
+            versions = (saved(Scene(key)) for key in keys)
+            return replace(intent, saved=tuple(found if isinstance(found, Scene) else None for found in versions))
+        case Scene(_key, speed, None, colour) if isinstance(default := saved(intent), Scene):
+            return replace(
+                intent,
+                speed=default.speed if speed is None else speed,
+                body=default.body,
+                colour=default.colour if colour is None else colour,
+            )
         case MusicIntent() if isinstance(default := saved(intent), MusicIntent):
             if intent.colour_target is not None and intent.colour is None:
                 raise ValueError("a music colour target needs a fixed colour")

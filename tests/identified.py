@@ -8,11 +8,12 @@ from custom_components.ha_govee_led_ble.models.identity import (
     Advertised,
     NameChosen,
     ProtocolRules,
+    as_reported,
     connect_reads,
     listed_rules,
 )
 from custom_components.ha_govee_led_ble.models.product import Declaration, Identified, Product, Resolved
-from custom_components.ha_govee_led_ble.models.status import Connection, ConnectRead, Pacing
+from custom_components.ha_govee_led_ble.models.status import Connection, ConnectRead
 from custom_components.ha_govee_led_ble.protocol.advertisement import ProtocolId
 
 
@@ -62,7 +63,7 @@ def resolve_for(
 def synthetic(
     sku: str,
     describe: Callable[..., Iterable[Declaration]],
-    connection: Connection | None = None,
+    connection: Connection,
     *,
     protocols: tuple[str, ...] = ("1/1",),
     reads: tuple[ConnectRead, ...] = connect_reads(versions=("firmware", "hardware")),
@@ -74,13 +75,9 @@ def synthetic(
         name_chosen=False,
         identify=partial(listed_rules, protocols=protocols),
         describe=describe,
-        connection=connection
-        or Connection(
-            section_pages_report_static_appearance_in_any_mode=False,
-            pacing=Pacing(identity_interval=0.0),
-            bulk_partial=False,
-        ),
+        connection=connection,
         identity_reads=reads,
+        hardware=as_reported,
     )
 
 

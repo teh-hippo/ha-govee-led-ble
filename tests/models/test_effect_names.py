@@ -5,6 +5,7 @@
 import pytest
 
 from custom_components.ha_govee_led_ble.models import registry
+from custom_components.ha_govee_led_ble.models.authoring import SAME_FAMILIES
 from custom_components.ha_govee_led_ble.models.product import Resolved
 
 MUSIC = (
@@ -137,7 +138,10 @@ def _parts(variant: Resolved):
 
 
 def _families(variant: Resolved):
-    return (variant.palette.families, variant.palette.combined_families) if variant.palette else ()
+    if (palette := variant.palette) is None:
+        return ()
+    combined = palette.combined_families
+    return (palette.families,) if combined == SAME_FAMILIES else (palette.families, combined)
 
 
 _SHOWN = {

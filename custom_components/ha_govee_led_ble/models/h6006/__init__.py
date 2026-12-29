@@ -2,9 +2,10 @@
 
 from collections.abc import Iterator
 
-from ..identity import Advertised, Decision, connect_reads, listed_rules
+from ..identity import Advertised, Decision, as_reported, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..status import Connection, Pacing
+from ..scenes import RGB_SCENE_OPERATIONS
+from ..status import EVERY_SECTION, REREAD_EVERYTHING, Connection, Pacing, Read
 from ..vocab import (
     RGB_WHITE,
     colour_from_mode_reply_not_mode_0b,
@@ -15,11 +16,24 @@ from .effects import PALETTE
 
 DIY_SLOTS = (1, 240)
 
+hardware = as_reported
 protocols = ("1/1", "2/1")
 name_chosen = False
 identity_reads = connect_reads(versions=("firmware", "hardware"))
 connection = Connection(
-    section_pages_report_static_appearance_in_any_mode=False, pacing=Pacing(identity_interval=0.0), bulk_partial=False
+    section_pages_report_static_appearance_in_any_mode=False,
+    pacing=Pacing(
+        identity_interval=0.0,
+        reply=6.0,
+        read=3.0,
+        idle_release=3.0,
+        hold_poll=2.0,
+        state_poll=15.0,
+        segment_poll=60.0,
+        handshake=6.0,
+    ),
+    power_refresh=REREAD_EVERYTHING,
+    sections_to_read=EVERY_SECTION,
 )
 
 
@@ -36,19 +50,40 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         white=white,
         confirm_rgb=read.ack,
         confirm_white=read.ack,
+        confirm_power=read.power,
     )
 
     yield spec.scenes(
         unit.menu.scenes,
-        via.select_or_upload_palette.with_before_write_interval(wait),
+        via.scenes_by_upload(
+            operations=RGB_SCENE_OPERATIONS,
+            scene_formats=frozenset(),
+            compose=None,
+            confirm_start=False,
+            upload_reply="status",
+        ).with_before_write_interval(wait),
         confirm=read.mode,
         speed_names=(),
+        start=via.scene_selector,
+        edited_start=None,
     )
     yield spec.design(
-        unit.menu.palettes(PALETTE, combined=True), via.upload_then_start(slots=DIY_SLOTS), confirm=read.mode
+        unit.menu.palettes(PALETTE, combined=True),
+        via.upload_then_start(
+            slots=DIY_SLOTS,
+            upload_reply="status",
+            write_start=via.diy_selector,
+            numbered=False,
+            confirm_start=False,
+        ),
+        confirm=read.mode,
     )
 
-    yield spec.reports(read.power, read.brightness, read.static_mode, read.scene, read.external_music)
+    yield spec.reports(read.mode, read.power, read.brightness, read.static_mode, read.scene, read.external_music)
+    yield spec.reports(
+        read.on_connect(Read.POWER, Read.BRIGHTNESS, Read.COLOUR_MODE),
+        read.polled(every_poll=(Read.POWER,), state=(Read.BRIGHTNESS, Read.COLOUR_MODE), segments=()),
+    )
 
 
 def identify(evidence: Advertised) -> Decision:

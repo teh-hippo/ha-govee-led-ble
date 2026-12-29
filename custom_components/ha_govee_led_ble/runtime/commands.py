@@ -14,8 +14,8 @@ from ..models.actions import Action
 from ..models.appearance import AppearanceEdit, SettingEdit, SourceEdit
 from ..models.lamp_presets import LampPreset, PresetEdit
 from ..models.product import Product, Resolved
-from ..models.status import SCHEMA_READS
-from ..models.video import FreshVideo
+from ..models.status import EVERY_SECTION, REREAD_EVERYTHING, SCHEMA_READS
+from ..models.video import Video
 from ..models.vocab import (
     ACK,
     Clock,
@@ -65,18 +65,17 @@ def _video_shown(fields: Mapping[FieldKey, object]) -> bool:
     return isinstance(mode, tuple) and mode[0] == "video"
 
 
-def _shown_video(fresh: FreshVideo, fields: Mapping[FieldKey, object]) -> object | None:
+def _shown_video(video: Video, fields: Mapping[FieldKey, object]) -> object | None:
     mode = fields["mode"]
-    assert isinstance(mode, tuple)
+    assert isinstance(mode, tuple) and video.fresh
+    if mode[1] not in {each.source for each in video.modes}:
+        return None
     named = {str(key).removeprefix("video_"): value for key, value in fields.items()}
-    return fresh.read(mode[1], named)
+    return video.fresh.read(mode[1], named)
 
 
 class _PollYieldError(Exception):
     """A queued request takes the next turn on the held link."""
-
-
-_ACTION_TIMEOUT = 30.0  # for one whose end the lamp reports
 
 
 @dataclass
@@ -124,7 +123,7 @@ class Commands:
                     self._recalled[setting.recall.field] = value
             video = self.identity.current.video
             if video and video.fresh and _video_shown(event.fields):
-                self._last_video = (self.identity.video_observation_key(), _shown_video(video.fresh, event.fields))
+                self._last_video = (self.identity.video_observation_key(), _shown_video(video, event.fields))
         return self._exchange.observe(event)
 
     def reset(self) -> None:
@@ -137,7 +136,7 @@ class Commands:
     @property
     def read_sections(self) -> int | None:
         """How many sections to read, where the light count reply says so."""
-        if (sections := self.model.connection.sections_to_read) is None:
+        if (sections := self.model.connection.sections_to_read) == EVERY_SECTION:
             return None
         if self._output_reply:
             return self._output_reply.read_sections or sections.otherwise
@@ -313,7 +312,8 @@ class Commands:
         m = self.identity.current
         fresh = intents.fresh_video(m)
         if _video_shown(fields):
-            return _shown_video(fresh, fields)
+            assert m.video is not None
+            return _shown_video(m.video, fields)
         match fields.get("mode"):
             case ("static" | Start.SCENE | Start.DIY | "music", _):
                 key, last = self._last_video or (None, None)
@@ -391,7 +391,7 @@ class Commands:
                     if submission is not None:
                         submission.attempted = True
                     with self._exchange.choosing(choice):
-                        events = await self._exchange.send(frames, m.pacing.reply)
+                        events = await self._exchange.send(frames, m.pacing.reply, upload_reply=None)
                     if any(isinstance(event, Ack) and not event.ok for event in events):
                         self.state.withdraw(generations)
                         raise RejectedError(f"{m.sku} refused video")
@@ -473,17 +473,17 @@ class Commands:
             if isinstance(step, SourceEdit | SettingEdit):
                 if m.appearance is None:
                     raise ValueError("independent edits require a stored appearance")
-                built.append(operations.Operation(step))
+                built.append(operations.Operation(step, upload_reply=None, confirm_start=False))
             elif isinstance(step, intents.SetRegister) and (setting := m.setting(step.register)) and setting.prepare:
                 intents.check_register(m, step)
-                built.append(operations.Operation(step))
+                built.append(operations.Operation(step, upload_reply=None, confirm_start=False))
             elif isinstance(step, intents.PartPower) and m.commands.writers.part_mask is not None:
                 part_mask_bits(m.parts)
                 if Read.PARTS not in m.reads or Read.PARTS in m.status.bulk:
                     raise ValueError("combined part writes need a standalone part read")
                 bit = 1 << intents.lamp_part(m, step.key).enable
                 intents.frames(m, intents.PartPower(step.key, step.on, bit if step.on else 0))
-                built.append(operations.Operation(step))
+                built.append(operations.Operation(step, upload_reply=None, confirm_start=False))
             else:
                 built.append(operations.Operation.from_frames(m, step, intents.frames(m, step, defer_edges=True)))
         return built
@@ -494,7 +494,9 @@ class Commands:
         presets = model.device_presets
         assert presets is not None
         while query := presets.request(replies):
-            (event,) = await self._exchange.send(guard(model.schema, [query]), model.pacing.read)
+            (event,) = await self._exchange.send(
+                guard(model.schema, [query], model.transfers), model.pacing.read, upload_reply=None
+            )
             if not isinstance(event, Reply) or Read.LAMP_PRESETS.value not in event.fields:
                 raise UnansweredError("No complete lamp preset inventory")
             replies = (*replies, event.fields[Read.LAMP_PRESETS.value])
@@ -521,12 +523,19 @@ class Commands:
                 model = self.identity.current
                 choice = self.identity.choice_generation
                 expected, frames = edit.prepare(
-                    presets, records, model.commands.whites, model.segments, partial(intents.preset_scene, model)
+                    presets,
+                    records,
+                    model.commands.whites,
+                    model.segments,
+                    lambda key: intents.preset_scene(model, key, self.saved(intents.Scene(key))),
                 )
                 if frames:
                     with self._exchange.choosing(choice):
                         events = await self._exchange.send(
-                            guard(model.schema, frames), model.pacing.reply, ack_each=True
+                            guard(model.schema, frames, model.transfers),
+                            model.pacing.reply,
+                            ack_each=True,
+                            upload_reply="status",
                         )
                     if not isinstance(events[-1], Ack) or not events[-1].ok:
                         raise UnansweredError("Lamp preset change not acknowledged")
@@ -597,7 +606,7 @@ class Commands:
         self._full_refresh_requested = False
         m = self.identity.current
         refresh = m.status.power_refresh
-        if power_only and refresh is not None:
+        if power_only and refresh != REREAD_EVERYTHING:
             pages = operations.segment_pages(m, range(1, m.segments + 1))
             queries = [
                 Query(read, group, standalone=True)
@@ -654,7 +663,7 @@ class Commands:
         if not (frames := m.product.connection.after_connect) or self._after_connect_link == self.link.generation:
             return
         self._after_connect_link = self.link.generation
-        await self._exchange.send(list(frames), m.pacing.reply)
+        await self._exchange.send(list(frames), m.pacing.reply, upload_reply=None)
 
     async def _command_identity(self, new: bool, intent: Intent) -> None:
         if new:
@@ -739,7 +748,9 @@ class Commands:
     def power_changed_outside(self) -> None:
         """Schedule the model's external power recovery at the next poll."""
         refresh = self.identity.current.status.power_refresh
-        self._power_refresh_requested = refresh is None or bool(refresh(self.state.field("power").observed is True))
+        self._power_refresh_requested = refresh == REREAD_EVERYTHING or bool(
+            refresh(self.state.field("power").observed is True)
+        )
 
     def _due(self) -> list[Query]:
         """What the model polls whose clock has come round: power on every poll by default; brightness and mode, then
@@ -929,7 +940,7 @@ class Commands:
         queries = [query for read in action.then if read in m.reads for query in self._queries(m, read)]
         done = False
         try:
-            if action.finished is None:
+            if action.completion is None:
                 await self._acknowledged(m, action.words, op)
             else:
                 await self._finished(m, action, op)
@@ -946,7 +957,7 @@ class Commands:
         if op.confirm_start:
             await self._send_step(m, op, ack_each=True)
             return
-        (ack,) = await self._exchange.send(list(op.frames), m.pacing.reply, keys=op.keys)
+        (ack,) = await self._exchange.send(list(op.frames), m.pacing.reply, keys=op.keys, upload_reply=op.upload_reply)
         if not isinstance(ack, Ack):
             raise UnansweredError("the change may have happened but was not acknowledged")
         if not ack.ok:
@@ -1042,7 +1053,7 @@ class Commands:
         ):
             self.state.confirm(generations)
             return True
-        (ack,) = await self._exchange.send(frames, model.pacing.reply)
+        (ack,) = await self._exchange.send(frames, model.pacing.reply, upload_reply=None)
         if not isinstance(ack, Ack):
             raise UnansweredError("the lamp did not acknowledge the installation change")
         if not ack.ok:
@@ -1061,11 +1072,12 @@ class Commands:
         self.link.trace.stage("action_completion")
         async with self._exchange.waiting(key, model.pacing.reply) as completed:
             try:
-                (ack,) = await self._exchange.send(list(op.frames), model.pacing.reply)
+                (ack,) = await self._exchange.send(list(op.frames), model.pacing.reply, upload_reply=op.upload_reply)
                 if isinstance(ack, Ack) and not ack.ok:
                     completed.set_result(None)  # a refused action owes no completion
                     raise RejectedError(f"the lamp refused to {action.words}")
-                async with asyncio.timeout(_ACTION_TIMEOUT):
+                assert action.completion is not None
+                async with asyncio.timeout(action.completion.within):
                     if await completed is not None:
                         return
                 raise TimeoutError("subscription ended before the action finished")
@@ -1136,7 +1148,7 @@ class Commands:
                 raise RejectedError(str(err)) from err
             if prepared is None:
                 raise UnansweredError(f"the lamp did not report what {setting.name.replace('_', ' ')} depends on")
-            return guard(m.schema, prepared.frames), {**values, **prepared.shows}
+            return guard(m.schema, prepared.frames, m.transfers), {**values, **prepared.shows}
         if isinstance(intent, intents.EdgeBrightness) and not frames:
             (query,) = intents.frames(m, Query(Read.RELATIVE_BRIGHTNESS))
             reply, retained = await self._read_retained_edges(m, query)
@@ -1205,6 +1217,7 @@ class Commands:
                 keys=op.keys[-1:],
                 ack_each=True,
                 activation=True,
+                upload_reply=None,
                 before_write_interval=interval,
                 before_write=before_activation,
             )
@@ -1301,7 +1314,12 @@ class Commands:
             previous_total = self.identity.physical_ic_count
             while True:
                 (event,) = await self._exchange.send(
-                    [frame], self.model.pacing.read, keys=keys, required=required, before_write=before_write
+                    [frame],
+                    self.model.pacing.read,
+                    keys=keys,
+                    required=required,
+                    before_write=before_write,
+                    upload_reply=None,
                 )
                 if event is not None or ask_once:
                     break
@@ -1319,7 +1337,7 @@ class Commands:
     async def _read_retained_edges(
         self, m: Resolved, query: bytes, *, before_write: Callable[[], None] | None = None
     ) -> tuple[Reply, bytes]:
-        (reply,) = await self._exchange.send([query], m.pacing.read, before_write=before_write)
+        (reply,) = await self._exchange.send([query], m.pacing.read, upload_reply=None, before_write=before_write)
         if isinstance(reply, Reply) and isinstance(pair := reply.fields.get("retained_edge_pair"), bytes):
             return reply, pair
         raise UnansweredError("relative brightness needs a fresh complete edge reply")
@@ -1328,4 +1346,4 @@ class Commands:
         if (cancel := intents.cancel_light_count(m)) is None:
             return
         with suppress(BleakError, TimeoutError, RejectedError, UnansweredError):
-            await self._exchange.send([cancel], m.pacing.reply)
+            await self._exchange.send([cancel], m.pacing.reply, upload_reply=None)

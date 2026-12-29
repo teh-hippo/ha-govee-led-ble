@@ -8,13 +8,14 @@ from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.templates import video_template
 from custom_components.ha_govee_led_ble.models.editing import EffectError
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.vocab import BlankScreenPolicy, Pacing
+from custom_components.ha_govee_led_ble.models.vocab import BlankScreenPolicy
 from custom_components.ha_govee_led_ble.runtime import intents, status
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.intents.controls import brightness_segments
 from custom_components.ha_govee_led_ble.studio.projection import catalogue
 from tests.fake_lamp import ADDRESS, Domain, frame, heard
 from tests.identified import resolve_for
+from tests.lamps.connection import PACING
 
 LAMP_SKU = "H8604"
 
@@ -87,7 +88,7 @@ def test_hdmi_studio_fields_compile_and_guard_box_and_calibration(hdr) -> None:
 async def device(hass, lamp):
     model = replace(
         MODELS[LAMP_SKU],
-        connection=replace(MODELS[LAMP_SKU].connection, pacing=Pacing(reply=0.05, read=0.05, identity_interval=0.0)),
+        connection=replace(MODELS[LAMP_SKU].connection, pacing=replace(PACING, reply=0.05, read=0.05)),
     )
     device = heard(Device(hass, ADDRESS, model))
     lamp.ignore_writes = True

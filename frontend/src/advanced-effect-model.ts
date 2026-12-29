@@ -1,14 +1,15 @@
 import type {
   AdvancedContent,
   EffectLayer,
+  FillParameter,
+  FillPattern,
   LayeredSceneContent,
-  SelectionType,
 } from "./types";
 import { clampInteger, clonePalette } from "./ui-utils";
 
-export const KNOWN_SELECTION_TYPES: readonly SelectionType[] = [1, 2, 0, 3];
 const APPLIED_AREA_SEGMENTS = Symbol("applied-area-segments");
 const LAYER_LABEL = Symbol("layer-label");
+const PATTERNS_LEFT = Symbol("fill-patterns-left");
 
 interface EffectLayerWithAppliedAreaSegments extends EffectLayer {
   [APPLIED_AREA_SEGMENTS]?: {
@@ -17,6 +18,7 @@ interface EffectLayerWithAppliedAreaSegments extends EffectLayer {
     end: number;
   };
   [LAYER_LABEL]?: number;
+  [PATTERNS_LEFT]?: Record<number, EffectLayer["selection"]>;
 }
 
 export function cloneAdvancedContent(
@@ -67,6 +69,10 @@ export function cloneLayer(layer: EffectLayer): EffectLayer {
   const layerLabel = (layer as EffectLayerWithAppliedAreaSegments)[LAYER_LABEL];
   if (layerLabel !== undefined) {
     setLayerLabel(clone, layerLabel);
+  }
+  const left = (layer as EffectLayerWithAppliedAreaSegments)[PATTERNS_LEFT];
+  if (left) {
+    Object.defineProperty(clone, PATTERNS_LEFT, { value: left, configurable: true });
   }
   return clone;
 }
@@ -135,8 +141,71 @@ function validLayerLabels(
   );
 }
 
-export function isKnownSelectionType(value: number): value is SelectionType {
-  return KNOWN_SELECTION_TYPES.includes(value as SelectionType);
+type Selection = EffectLayer["selection"];
+type SelectionKey = Exclude<FillParameter["key"], "distance">;
+
+function selectionValue(selection: Selection, key: SelectionKey): number {
+  return key === "quantity" ? selectionQuantity(selection) : selection[key];
+}
+
+function withSelectionValue(selection: Selection, key: SelectionKey, value: number): Selection {
+  return { ...selection, ...(key === "quantity" ? withSelectionQuantity(value) : { [key]: value }) };
+}
+
+/** The most a count may be in a layer's applied area, which a lamp's editor counts in whole tenths. */
+function fillMaximum(parameter: FillParameter, layer: EffectLayer, lights: number | null): number {
+  if (parameter.share === null || lights === null) return parameter.at_most;
+  const width = layer.area.width_tenths || 10;
+  const area = width === 10 ? lights : Math.floor(lights / 10) * width;
+  return Math.min(parameter.at_most, Math.max(0, Math.floor(area / parameter.share) - parameter.less));
+}
+
+export function fillBounds(
+  parameter: FillParameter,
+  layer: EffectLayer,
+  lights: number | null,
+): { minimum: number; maximum: number } {
+  const other = (key: string) => selectionValue(layer.selection, key as SelectionKey);
+  const most = fillMaximum(parameter, layer, lights);
+  const maximum = parameter.not_above ? Math.min(most, other(parameter.not_above)) : most;
+  const minimum = parameter.not_below ? Math.max(parameter.minimum, other(parameter.not_below)) : parameter.minimum;
+  return { minimum: Math.min(minimum, maximum), maximum };
+}
+
+/** As the reference does on an area change, the distance within the area is lowered to what the area holds. */
+export function clampDistance(layer: EffectLayer, distance: FillParameter, lights: number | null): EffectLayer["selected_movement"] {
+  const { maximum } = fillBounds(distance, layer, lights);
+  return { ...layer.selected_movement, distance: Math.min(layer.selected_movement.distance, maximum) };
+}
+
+/** Lowers counts its area cannot hold.  A count is never raised. */
+export function clampFillPattern(
+  layer: EffectLayer,
+  patterns: readonly FillPattern[],
+  lights: number | null,
+): Selection {
+  const parameters = patterns.find((pattern) => pattern.type === layer.selection.type)?.parameters ?? [];
+  const held = parameters.reduce((selection, parameter) => withSelectionValue(
+    selection,
+    parameter.key as SelectionKey,
+    Math.min(selectionValue(selection, parameter.key as SelectionKey), fillMaximum(parameter, layer, lights)),
+  ), layer.selection);
+  return parameters.reduce((selection, { key, not_above }) => not_above
+    ? withSelectionValue(selection, key as SelectionKey, Math.min(selectionValue(selection, key as SelectionKey), selectionValue(selection, not_above as SelectionKey)))
+    : selection, held);
+}
+
+/** Each pattern keeps the values a layer last gave it; a new one takes the lamp's starts. */
+export function chooseFillPattern(layer: EffectLayer, pattern: FillPattern, lights: number | null): EffectLayer {
+  const clone: EffectLayerWithAppliedAreaSegments = cloneLayer(layer);
+  const left = { ...clone[PATTERNS_LEFT], [layer.selection.type]: { ...layer.selection } };
+  clone.selection = left[pattern.type] ?? pattern.parameters.reduce<Selection>(
+    (selection, parameter) => withSelectionValue(selection, parameter.key as SelectionKey, parameter.start ?? fillMaximum(parameter, layer, lights)),
+    { type: pattern.type, param_1: 0, param_2: 0 },
+  );
+  clone.selection = clampFillPattern(clone, [pattern], lights);
+  Object.defineProperty(clone, PATTERNS_LEFT, { value: left, configurable: true });
+  return clone;
 }
 
 export function selectionQuantity(selection: EffectLayer["selection"]): number {

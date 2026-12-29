@@ -102,6 +102,7 @@ SPEAKER = (
         readable=True,
         trusts_ack=False,
         ack_each=False,
+        required=False,
     ),
     Setting(
         "white_noise_enabled",
@@ -111,6 +112,7 @@ SPEAKER = (
         readable=True,
         trusts_ack=False,
         ack_each=False,
+        required=False,
     ),
     Setting(
         "speaker_volume",
@@ -122,6 +124,7 @@ SPEAKER = (
         readable=True,
         trusts_ack=False,
         ack_each=False,
+        required=False,
     ),
 )
 

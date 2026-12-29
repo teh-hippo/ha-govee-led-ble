@@ -6,7 +6,7 @@ from typing import TYPE_CHECKING, Any
 from ...protocol.converters import Rgb
 from ...protocol.frame import child, rgb_node, schema_root, serialize_frame
 from ..own_protocol import OwnProtocol
-from ..static_colour import rgb
+from ..static_colour import BulbChoices, rgb
 
 if TYPE_CHECKING:
     from ..product import Resolved
@@ -40,4 +40,9 @@ def _read_bulbs(m: Resolved, page: Any) -> Mapping[Any, object]:
     return fields
 
 
+BULBS = BulbChoices(
+    brush=((255, 69, 58), (255, 159, 10), (255, 214, 10)),
+    zones=("Top", "Middle", "Bottom"),
+    looks={"off": "Off", "one": "One colour", "three": "Three colours", "moving": "Effect", "drawing": "Draw"},
+)
 BULB_COLOURS = OwnProtocol(replies={"segments": _read_bulbs})

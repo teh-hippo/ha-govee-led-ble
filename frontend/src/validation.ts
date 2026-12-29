@@ -3,6 +3,7 @@ import { decodeProjection, decodeProjectionControls } from "./projection-editor"
 import { decodeDrawing, decodeDrawingCatalogue } from "./drawing-model";
 import { decodeGifCatalogue, decodeGifContent } from "./gif-model";
 import type {
+  FillParameter,
   AccumulationTemplate,
   CatalogueTemplateDefaultDetail,
   DeviceCapabilities,
@@ -21,12 +22,12 @@ import type {
   Limits,
   PreviewStatus,
   SceneCatalogue,
+  SceneColours,
   SceneDetail,
   SceneGroupsCatalogue,
   SceneSummary,
   VideoProfileContent,
-  VideoSettingDescriptor,
-} from "./types";
+  VideoSettingDescriptor, BulbColours, BulbLook } from "./types";
 import { PREVIEW_PHASES, fadeDirections } from "./types";
 import { cloneRgb } from "./ui-utils";
 
@@ -89,7 +90,13 @@ export function decodeModelEffectCatalogue(value: unknown, name = "model catalog
     }),
     ...(catalogue.drawing === undefined ? {} : { drawing: decodeDrawingCatalogue(catalogue.drawing) }),
     ...(catalogue.gif === undefined ? {} : { gif: decodeGifCatalogue(catalogue.gif) }),
-    ...(catalogue.bulb_colours === true ? { bulb_colours: true } : {}),
+    ...(catalogue.bulbs === undefined && catalogue.grouped_positions === undefined ? {} : {
+      bulbs: decodeBulbs(catalogue.bulbs, `${name}.bulbs`),
+    }),
+    ...(catalogue.brush_colour === undefined && catalogue.painted === null
+      && !array(catalogue.custom_kinds, `${name}.custom_kinds`).includes("static_rgb") ? {} : {
+      brush_colour: rgb(catalogue.brush_colour, `${name}.brush_colour`),
+    }),
     ...(catalogue.grouped_positions === undefined ? {} : {
       grouped_positions: number(catalogue.grouped_positions, `${name}.grouped_positions`),
     }),
@@ -131,7 +138,10 @@ function decodeAccumulations(value: unknown): AccumulationTemplate[] {
     return {
       id: string(item.id, "template ID"), label: string(item.label, "template label"),
       palette: limits(item.palette, "colours"), speed: limits(item.speed, "speed"),
-      directions: array(item.directions, "directions").map(direction => number(direction, "direction")),
+      directions: array(item.directions, "directions").map(each => {
+        const direction = record(each, "direction");
+        return { value: number(direction.value, "direction"), label: string(direction.label, "direction label") };
+      }),
       content: {
         family: number(record(item.content, "template content").family, "template family"),
         return_flag: boolean(record(item.content, "template content").return_flag, "template return flag"),
@@ -177,7 +187,7 @@ function decodeFades(value: unknown, name: string) {
     return {
       id: string(item.id, "template ID"), label: string(item.label, "template label"),
       target: string(item.target, "fade target"), palette: limits(item.palette, "fade colours"),
-      speed: limits(item.speed, "fade speed"), flow_rate: limits(item.flow_rate, "fade flow rate"),
+      speed: limits(item.speed, "fade speed"), speed_start: number(item.speed_start, "starting fade speed"), flow_rate: limits(item.flow_rate, "fade flow rate"),
       ...(item.directions === undefined ? {} : decodeFadeDirections(item)),
       ...(item.background === undefined ? {} : { background: rgb(item.background, "fade background") }),
       ...(item.colourful === undefined ? {} : { colourful: boolean(item.colourful, "fade colourful") }),
@@ -252,6 +262,21 @@ function decodePaletteCatalogue(value: unknown, name: string): NonNullable<Devic
   };
 }
 
+function decodeFillParameter(value: unknown, at: string): FillParameter {
+  const parameter = record(value, at);
+  return {
+    key: choice(parameter.key, ["quantity", "param_1", "param_2", "distance"], `${at}.key`),
+    label: string(parameter.label, `${at}.label`),
+    minimum: number(parameter.minimum, `${at}.minimum`),
+    share: parameter.share === null ? null : number(parameter.share, `${at}.share`),
+    less: number(parameter.less, `${at}.less`),
+    at_most: number(parameter.at_most, `${at}.at_most`),
+    start: parameter.start === null ? null : number(parameter.start, `${at}.start`),
+    not_above: parameter.not_above === null ? null : string(parameter.not_above, `${at}.not_above`),
+    not_below: parameter.not_below === null ? null : string(parameter.not_below, `${at}.not_below`),
+  };
+}
+
 function decodeLayerLimits(value: unknown, name: string): NonNullable<DeviceCatalogue["layer_limits"]> {
   const limits = record(value, name);
   const blankLayer = decodeEffectLayer(limits.blank_layer, `${name}.blank_layer`);
@@ -260,12 +285,28 @@ function decodeLayerLimits(value: unknown, name: string): NonNullable<DeviceCata
   }
   return {
     blank_layer: blankLayer,
+    editor_lights: limits.editor_lights === null ? null : number(limits.editor_lights, `${name}.editor_lights`),
+    move_distance: decodeFillParameter(limits.move_distance, `${name}.move_distance`),
+    fill_patterns: array(limits.fill_patterns, `${name}.fill_patterns`).map((each, index) => {
+      const at = `${name}.fill_patterns[${index}]`;
+      const pattern = record(each, at);
+      return {
+        type: number(pattern.type, `${at}.type`),
+        label: string(pattern.label, `${at}.label`),
+        parameters: array(pattern.parameters, `${at}.parameters`).map((item) => decodeFillParameter(item, `${at}.parameters`)),
+      };
+    }),
     layers: number(limits.layers, `${name}.layers`),
     colours: number(limits.colours, `${name}.colours`),
     fewest_colours: number(limits.fewest_colours, `${name}.fewest_colours`),
     brightness_patterns: number(limits.brightness_patterns, `${name}.brightness_patterns`),
     brightness_orders: strings(limits.brightness_orders, `${name}.brightness_orders`),
     movement_directions: strings(limits.movement_directions, `${name}.movement_directions`),
+    brightness_types: strings(limits.brightness_types, `${name}.brightness_types`),
+    distributions: array(limits.distributions, `${name}.distributions`).map((each, index) => {
+      const method = record(each, `${name}.distributions[${index}]`);
+      return { label: string(method.label, `${name}.distributions[${index}].label`), directed: boolean(method.directed, `${name}.distributions[${index}].directed`) };
+    }),
   };
 }
 
@@ -373,7 +414,7 @@ function decodeMusicPalette(value: unknown, name: string): void {
 
 function decodeMusicSettings(value: unknown, name: string): void {
   const settings = record(value, name);
-  for (const key of ["available", "style", "calm_default", "colour"]) boolean(settings[key], `${name}.${key}`);
+  for (const key of ["available", "style", "calm_default", "colour", "starts_fixed"]) boolean(settings[key], `${name}.${key}`);
   nullableString(settings.evidence, `${name}.evidence`);
   number(settings.palette_size, `${name}.palette_size`);
   if (settings.part_palettes !== undefined) {
@@ -383,7 +424,7 @@ function decodeMusicSettings(value: unknown, name: string): void {
       }
     }
   }
-  if (settings.colour_default !== undefined) rgb(settings.colour_default, `${name}.colour_default`);
+  if (settings.colour || settings.colour_default !== undefined) rgb(settings.colour_default, `${name}.colour_default`);
   if (settings.colour_fixed !== undefined) boolean(settings.colour_fixed, `${name}.colour_fixed`);
   if (settings.colour_targets !== undefined) decodeModeOptions(settings.colour_targets, `${name}.colour_targets`);
   if (settings.palette !== undefined) decodeMusicPalette(settings.palette, `${name}.palette`);
@@ -399,11 +440,11 @@ function decodeMusicSettings(value: unknown, name: string): void {
     }
     if (kind === "number") {
       number(parameter.default, `${name}.parameters.${key}.default`);
+      number(parameter.min, `${name}.parameters.${key}.min`);
+      number(parameter.max, `${name}.parameters.${key}.max`);
       boolean(parameter.counted, `${name}.parameters.${key}.counted`);
     } else if (kind === "switch") boolean(parameter.default, `${name}.parameters.${key}.default`);
     else string(parameter.default, `${name}.parameters.${key}.default`);
-    number(parameter.min, `${name}.parameters.${key}.min`);
-    number(parameter.max, `${name}.parameters.${key}.max`);
     strings(parameter.options, `${name}.parameters.${key}.options`);
     if (kind === "select") strings(parameter.option_labels, `${name}.parameters.${key}.option_labels`);
   }
@@ -418,11 +459,31 @@ function decodeVideoCatalogue(value: unknown, name: string): NonNullable<DeviceC
   };
 }
 
+function decodeBulbs(value: unknown, name: string): NonNullable<DeviceCatalogue["bulbs"]> {
+  const bulbs = record(value, name);
+  const three = (list: unknown, field: string) => {
+    const items = array(list, `${name}.${field}`);
+    if (items.length !== 3) throw new Error(`Malformed Effect Studio server payload: ${name}.${field} needs three entries.`);
+    return items;
+  };
+  const looks = record(bulbs.looks, `${name}.looks`);
+  return {
+    brush: three(bulbs.brush, "brush").map(colour => rgb(colour, `${name}.brush`)) as BulbColours,
+    zones: three(bulbs.zones, "zones").map(zone => string(zone, `${name}.zones`)) as [string, string, string],
+    looks: Object.fromEntries((["off", "one", "three", "moving", "drawing"] as const)
+      .map(look => [look, string(looks[look], `${name}.looks.${look}`)])) as Record<BulbLook, string>,
+  };
+}
+
 function decodeGroupedStarts(value: unknown, name: string): NonNullable<DeviceCatalogue["grouped_starts"]> {
   const starts = record(value, name);
   const colours = array(starts.colours, `${name}.colours`).map((colour, index) => rgb(colour, `${name}.colours[${index}]`));
   if (colours.length !== 3) throw new Error(`Malformed Effect Studio server payload: ${name}.colours must contain three colours.`);
-  return { colours: colours as import("./types").BulbColours, background: rgb(starts.background, `${name}.background`) };
+  const still = record(starts.still, `${name}.still`);
+  return {
+    colours: colours as import("./types").BulbColours, background: rgb(starts.background, `${name}.background`),
+    still: { speed: number(still.speed, `${name}.still.speed`), action: number(still.action, `${name}.still.action`) },
+  };
 }
 
 function decodeModeOptions(value: unknown, name: string): EffectStudioModeOption[] {
@@ -785,6 +846,22 @@ function decodeSceneSummary(value: unknown): SceneSummary {
     directions: array(scene.directions, "scene directions").map(item => {
       const direction = record(item, "scene direction");
       return { value: number(direction.value, "scene direction code"), label: string(direction.label, "scene direction label") };
+    }),
+    ...(scene.recolouring === undefined || scene.recolouring === null ? {} : { recolouring: decodeSceneColours(scene.recolouring) }),
+  };
+}
+
+function decodeSceneColours(value: unknown): SceneColours {
+  const colours = record(value, "scene colours");
+  return {
+    start: number(colours.start, "scene colour start"),
+    options: array(colours.options, "scene colour options").map(item => {
+      const option = record(item, "scene colour option");
+      const preview = array(option.colours, "scene colour preview");
+      return {
+        offset: number(option.offset, "scene colour offset"),
+        colours: preview.map(colour => rgb(colour, "scene preview colour")),
+      };
     }),
   };
 }

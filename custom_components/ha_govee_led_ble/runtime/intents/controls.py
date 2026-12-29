@@ -85,9 +85,9 @@ def _device_frames(m: Resolved, intent: Intent) -> list[bytes]:
                 raise ValueError(f"{m.sku} with this identity cannot {name.replace('_', ' ')}")
             return action.frames(options)
         case Query(Read.COLOUR_MODE, standalone=True):
-            return [m.status.queries.colour_mode()]
+            return [_query_one(m, Read.COLOUR_MODE)]
         case Query(Read.SEGMENTS, group, standalone=True):
-            return [m.status.queries.segments(group)]
+            return [_query_segments(m, group)]
         case Query(read, group):
             return [_query(m, read, group)]
         case SetRegister():
@@ -137,6 +137,24 @@ def combined_query(m: Resolved, read: ReadName) -> bool:
     )
 
 
+def _query_segments(m: Resolved, group: int) -> bytes:
+    if (stated := m.status.queries.segments) is None:
+        raise ValueError(f"{m.sku} reads segments without saying how")
+    return stated(group)
+
+
+def _query_one(m: Resolved, read: ReadName) -> bytes:
+    """A read with more than one form, as the lamp's reports and settings name it."""
+    queries = m.status.queries
+    if read == Read.COLOUR_MODE:
+        stated = queries.colour_mode
+    else:
+        stated = queries.gradual if read == Read.GRADUAL else queries.power_on_behaviour
+    if stated is None:
+        raise ValueError(f"{m.sku} reads {read} without saying how")
+    return stated()
+
+
 def _query(m: Resolved, read: ReadName, group: int) -> bytes:
     if read not in m.reads:
         raise ValueError(f"{m.sku} cannot read {read}")
@@ -150,21 +168,16 @@ def _query(m: Resolved, read: ReadName, group: int) -> bytes:
         return bulk_status.query(m.bulk_domains)
     if read in m.status.bulk:
         return bulk_status.query((read,))
-    queries = m.status.queries
     if read == Read.POWER:
         return standard_queries.power()
     if read == Read.APPEARANCE and m.appearance:
         return m.appearance.query()
-    if read == Read.PARTS and (part_query := m.status.part_status.query):
+    if read == Read.PARTS and callable(part_query := m.status.part_status.query):
         return part_query()
-    if read == Read.COLOUR_MODE:
-        return queries.colour_mode()
     if read == Read.SEGMENTS:
-        return queries.segments(group)
-    if read == Read.GRADUAL:
-        return queries.gradual()
-    if read == Read.POWER_ON_BEHAVIOUR:
-        return queries.power_on_behaviour()
+        return _query_segments(m, group)
+    if read in (Read.COLOUR_MODE, Read.GRADUAL, Read.POWER_ON_BEHAVIOUR):
+        return _query_one(m, read)
     if read in DISPLAY_SETTING_READS:
         balance = m.video.white_balance if m.video is not None and read == Read.WHITE_BALANCE else None
         return standard_queries.query(DISPLAY_SETTING, setting=balance.setting if balance else read)
@@ -234,6 +247,7 @@ def _part_power(m: Resolved, key: str, on: bool, mask: int | None) -> bytes:
     part = lamp_part(m, key)
     writer = m.commands.writers.part_mask
     if writer is None:
+        assert m.commands.writers.part_enable is not None
         return m.commands.writers.part_enable(part.enable, on)
     bits = part_mask_bits(m.parts)
     if mask is None or mask & ~bits or bool(mask & (1 << part.enable)) != on:

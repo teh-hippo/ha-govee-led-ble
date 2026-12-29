@@ -10,6 +10,7 @@ import {
   hasCurrentSceneContent,
   initialSceneBrowserState,
   isSceneContent,
+  sceneContentAtColour,
   sceneContentAtSpeed,
   sceneIsDirty,
   sceneKey,
@@ -339,7 +340,8 @@ export class SceneBrowserWorkflow {
     }
     this.requests.invalidate();
     this.activeSelectionIdentity = `custom:${item.id}`;
-    this.commitCustomSelection(item, scene, item.content);
+    const selected = this.stateValue.selectedScene;
+    this.commitCustomSelection(item, selected && sceneKey(selected) === sceneKey(scene) ? selected : scene, item.content);
     this.patch({ notice: undefined });
   }
 
@@ -384,6 +386,15 @@ export class SceneBrowserWorkflow {
     }
     this.contentRevision += 1;
     this.patch({ content: { ...content, direction } });
+  }
+
+  public setColourOffset(offset: number): void {
+    const { content, selectedScene, saving } = this.stateValue;
+    if (saving || !this.stateUpdatesAvailable || !content || !selectedScene?.recolouring) {
+      return;
+    }
+    this.contentRevision += 1;
+    this.patch({ content: sceneContentAtColour(content, offset, selectedScene.recolouring.start) });
   }
 
   public async loadCatalogue(): Promise<void> {
@@ -493,7 +504,7 @@ export class SceneBrowserWorkflow {
       if (!this.requestIsCurrent(request) || sceneKey(detail.scene) !== sceneKey(scene)) {
         return false;
       }
-      this.commitCustomSelection(item, scene, content);
+      this.commitCustomSelection(item, detail.scene, content);
       return true;
     } catch (error) {
       if (this.requestIsCurrent(request)) {
@@ -1004,7 +1015,7 @@ export class SceneBrowserWorkflow {
         }
         return;
       }
-      this.commitCustomSelection(item, scene, content);
+      this.commitCustomSelection(item, detail.scene, content);
       this.patch({ notice: undefined });
     } catch (error) {
       if (this.requestIsCurrent(request)) {

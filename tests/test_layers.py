@@ -154,10 +154,17 @@ def test_imports_into_integration_root_are_upward() -> None:
 def test_models_import_only_data_and_protocol_dependencies() -> None:
     vocabulary = {
         ("collections", "abc"),
+        ("dataclasses",),
+        ("models", "authoring"),
+        ("models", "catalogue"),
         ("models", "identity"),
+        ("models", "music_replies"),
         ("models", "product"),
+        ("models", "scenes"),
         ("models", "status"),
         ("models", "vocab"),
+        ("protocol", "writers", "effect_bodies"),
+        ("protocol", "writers", "recolour"),
     }
     model_files = [path for path in SOURCES if path.relative_to(PACKAGE).parts[0] == "models"]
     invalid: list[tuple[str, object]] = []

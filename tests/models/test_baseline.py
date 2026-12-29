@@ -39,14 +39,13 @@ from custom_components.ha_govee_led_ble.models.product import Product, Resolved
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.video import WhiteBalanceScale
 from custom_components.ha_govee_led_ble.models.vocab import (
-    MUSIC_PALETTE,
     ProtocolId,
     Read,
     Register,
     VideoSetting,
     part_mask_bits,
 )
-from custom_components.ha_govee_led_ble.protocol.writers import video_settings
+from custom_components.ha_govee_led_ble.protocol.writers import standard_commands, video_settings
 from custom_components.ha_govee_led_ble.runtime.encryption import EncryptionLatch, EncryptionSession
 from custom_components.ha_govee_led_ble.runtime.identity import Identity
 from custom_components.ha_govee_led_ble.runtime.intents import (
@@ -85,6 +84,7 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
 from tests.fake_lamp import frame
 from tests.identified import names, protocol_ids, resolve_for
 from tests.lamps import DIRECT_VIDEO, HRGBIC
+from tests.lamps.recipes import MUSIC_PALETTE
 from tests.templates import templates as lamp_templates
 from tools.rebuild_baseline.expectations import (
     KNOWN_FAILURES,
@@ -103,6 +103,8 @@ READY_VERSION = "99.99.99"
 LOWEST_VERSION = "0.0.0"
 QUALIFYING_BOARD = ("2.04.00", "2.01.00")  # firmware and hardware that open a board-gated rule
 VERSIONS_ONLY_GATE_THE_ADVERTISED_CONTROLLER = frozenset({"H6179"})  # its recorded identities carry no versions
+# Master switched the lamp on before music; the reference sends the music command alone, and the rebuild follows it.
+MASTER_MUSIC_POWER_ON = standard_commands.power(True).hex()
 # video.* builders were called without the lamp's video brightness, so their frames carry 0.
 BUILDER_BRIGHTNESS = 0
 VIDEO_SETTINGS = {
@@ -699,6 +701,8 @@ def _mismatches(model: Resolved, sku: str, label: str) -> dict[str, str]:
             continue
         expected = [] if "settings" in record else record.get("wire", record["frames"])
         expected = REFERENCE_FRAMES.get((sku, name), expected)
+        if "music." in name and expected[:1] == [MASTER_MUSIC_POWER_ON]:
+            expected = expected[1:]
         if sent != expected:
             found[name] = f"sent {sent}; master sent {expected}"
     for name, record in _absent(sku, label).items():

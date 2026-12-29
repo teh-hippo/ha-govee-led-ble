@@ -14,9 +14,11 @@ from custom_components.ha_govee_led_ble.models.identity import (
     RejectReason,
 )
 from custom_components.ha_govee_led_ble.models.product import Declaration, Operations, Reports, Specification, Unit
+from custom_components.ha_govee_led_ble.models.status import Read
 from custom_components.ha_govee_led_ble.protocol.advertisement import ProtocolId
 from custom_components.ha_govee_led_ble.runtime.identity import Identity, IdentityChangedError, IdentityUnresolvedError
 from tests.identified import synthetic
+from tests.lamps.connection import PLAIN
 
 LISTED = ProtocolId(10, 1)
 UNLISTED = ProtocolId(11, 1)
@@ -30,12 +32,20 @@ def _advertising(*ids: ProtocolId) -> dict[int, bytes]:
 
 def _describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     yield spec.light(
-        power=via.power, brightness=via.percent(confirm=read.brightness), confirm_rgb=None, confirm_white=None
+        power=via.power,
+        brightness=via.percent(confirm=read.brightness),
+        confirm_rgb=None,
+        confirm_white=None,
+        confirm_power=read.power,
     )
     yield spec.layout(lights=12 if unit.protocol == "10/1" else 4)
+    yield spec.reports(
+        read.on_connect(Read.POWER, Read.BRIGHTNESS),
+        read.polled(every_poll=(Read.POWER,), state=(Read.BRIGHTNESS,), segments=()),
+    )
 
 
-PRODUCT = synthetic("H0000", _describe, protocols=("1/1", "10/1"))
+PRODUCT = synthetic("H0000", _describe, protocols=("1/1", "10/1"), connection=PLAIN)
 
 
 def _identity() -> Identity:
@@ -101,7 +111,7 @@ def test_choice_change_refuses_further_writes_until_rebuilt() -> None:
 def test_resolve_admits_only_the_products_own_decision() -> None:
     identified = PRODUCT.identified(Advertised(NAME, LISTED, settled=True))
     assert PRODUCT.resolve(identified).lights == 12
-    other = synthetic("H0000", _describe, protocols=("1/1", "10/1"))
+    other = synthetic("H0000", _describe, protocols=("1/1", "10/1"), connection=PLAIN)
     with pytest.raises(IdentityUnresolvedError, match="did not make"):
         other.resolve(identified)
     with pytest.raises(IdentityUnresolvedError):

@@ -103,7 +103,7 @@ def test_a_drawn_scene_lists_the_directions_it_offers() -> None:
 def _layered_param(count: int = 1) -> str:
     layer = Layer(
         0,
-        QuantitySelection(0),
+        QuantitySelection(0, continuous=False),
         0,
         ((0, 10, 0, 5, 0, 0),),
         0,
@@ -114,7 +114,7 @@ def _layered_param(count: int = 1) -> str:
         0,
         b"",
     )
-    return base64.b64encode(layered_effect_body([layer] * count, None)).decode()
+    return base64.b64encode(layered_effect_body([layer] * count)).decode()
 
 
 def _effect(param_id: int, **fields: Any) -> dict[str, Any]:

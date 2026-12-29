@@ -3,13 +3,13 @@
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field, replace
 from enum import IntEnum
-from typing import TYPE_CHECKING, Any, Literal, NamedTuple
+from typing import TYPE_CHECKING, Any, Final, Literal, NamedTuple
 
-from ..protocol.writers import effect_bodies
 from ..protocol.writers.register_brightness_commands import Commands
 from ..protocol.writers.standard_commands import Selectors
 
 if TYPE_CHECKING:
+    from .layered_presets import LayeredReply
     from .product import Resolved
 
 MusicCode = Selectors.MusicMode
@@ -36,7 +36,6 @@ RED, ORANGE, YELLOW, GREEN, BLUE, CYAN, VIOLET = (
     (0x00, 0xFF, 0xFF),
     (0x8B, 0x00, 0xFF),
 )
-MUSIC_PALETTE: tuple[Rgb, ...] = (RED, ORANGE, YELLOW, GREEN, BLUE, CYAN, VIOLET)
 NO_MUSIC = 0  # the code for a part that stays dark
 NO_COLOUR: Rgb = (0x01, 0x01, 0x01)  # how a music preset says a setting carries no colour
 _CHANNEL_MAX = 0xFF
@@ -48,30 +47,48 @@ _RGB_CHANNELS = 3
 class MusicParameterSpec:
     kind: Literal["number", "switch", "select", "colour"]
     default: int | bool | str | Rgb | None
-    minimum: int = 0
-    maximum: int = 0
+    minimum: int | None = None  # a number's bounds; no other kind has any
+    maximum: int | None = None
     options: tuple[str, ...] = ()
-    allow_none: bool = False
+    allow_none: bool = field(kw_only=True)
     wire_values: tuple[int, ...] = ()
     writes: Callable[[Any], Mapping[str, int | str | Rgb]] | None = None  # None: the preset setting of the same name
     counted: bool | None = field(default=None, kw_only=True)  # a number: a count, not a percentage
-    labels: Mapping[str, str] = field(default_factory=dict)  # options whose names are not just their words
+    labels: Mapping[str, str] = field(default_factory=dict)  # the name of each option; a part's effects name themselves
 
     @classmethod
     def number(
         cls, span: Span, writes: Callable[[Any], Mapping[str, int | str | Rgb]] | None = None, *, counted: bool
     ) -> MusicParameterSpec:
-        return cls("number", span.start, span.low, span.high, writes=writes, counted=counted)
+        return cls(
+            "number",
+            span.start,
+            span.low,
+            span.high,
+            writes=writes,
+            counted=counted,
+            allow_none=False,
+        )
 
     @classmethod
-    def choice(cls, default: IntEnum, *options: IntEnum) -> MusicParameterSpec:
+    def choice(cls, default: IntEnum, *options: IntEnum, labels: Mapping[str, str]) -> MusicParameterSpec:
         if default not in options:
             raise ValueError(f"the choice starts on {default.name}, which is not offered")
-        return cls("select", default.name, options=tuple(item.name for item in options), wire_values=options)
+        names = tuple(item.name for item in options)
+        return cls(
+            "select",
+            default.name,
+            options=names,
+            wire_values=options,
+            labels=labels,
+            allow_none=False,
+        )
 
     def __post_init__(self) -> None:
         if (self.kind == "number") is (self.counted is None):
             raise ValueError("a number parameter, and no other, states whether it is a count")
+        if (self.kind == "number") is (self.minimum is None) or (self.minimum is None) is not (self.maximum is None):
+            raise ValueError("a number parameter, and no other, states its bounds")
         if self.wire_values and (
             self.kind != "select"
             or len(self.wire_values) != len(self.options)
@@ -97,20 +114,27 @@ class MusicPreset:
     settings: Mapping[str, int | str | Rgb]
 
 
+BY_LAMP: Final = "by the lamp"  # started by the command the lamp's music states
+UNSTATED: Final = "unstated"  # for the wrapper around an effect to state
+type MusicUpload = Callable[[int, Sequence[Rgb], Mapping[str, int | str | Rgb]], list[bytes]] | Literal["unstated"]
+type MusicStart = Callable[[int, int, Mapping[str, int | str | Rgb]], bytes] | Literal["by the lamp", "unstated"]
+
+
 @dataclass(frozen=True)
 class MusicMode:
     slug: str
     code: int
     preset: MusicPreset | None = None
-    default_colour: Rgb | None = None  # None: automatic, unless a fixed colour is asked for
+    default_colour: Rgb | None = None  # what a fixed colour starts as; None without one
     default_calm: bool = field(kw_only=True)
     calm_settings: Mapping[bool, Mapping[str, int]] = field(default_factory=dict)  # what each style uploads
     sensitivity_alone: bool = field(kw_only=True)  # the reference changes it without a new upload
     parameters: Mapping[str, MusicParameterSpec] = field(default_factory=dict)
     palette_range: tuple[int, int] | None = None  # how many colours the preset may hold; None without one
     colour_targets: Mapping[str, int] = field(default_factory=dict)
-    upload: Callable[[int, Sequence[Rgb], Mapping[str, int | str | Rgb]], list[bytes]] = effect_bodies.music_body
-    starts: Callable[[int, int, Mapping[str, int | str | Rgb]], bytes] | None = None  # None: the lamp's start command
+    colour_target_labels: Mapping[str, str] = field(default_factory=dict)  # the name of each target
+    upload: MusicUpload | None = None  # sends the preset; None without one
+    starts: MusicStart = field(kw_only=True)
     parts: Mapping[str, tuple[MusicMode, ...]] = field(default_factory=dict)  # what each part can play in this mode
     label: str = field(kw_only=True)  # the name shown for it
     colour_modes: tuple[Literal["auto", "specified"], ...] = field(kw_only=True)  # () with a preset
@@ -122,6 +146,13 @@ class MusicMode:
             raise ValueError("a music mode states a palette range when it has a preset, and only then")
         if self.palette_range and not 1 <= self.palette_range[0] <= self.palette_range[1] <= _COUNT_MAX:
             raise ValueError("invalid music palette range")
+        if ("specified" in self.colour_modes) is (self.default_colour is None):
+            raise ValueError("a music mode states a default colour when it takes a fixed colour, and only then")
+        for name, spec in self.parameters.items():
+            if spec.kind == "select" and name not in self.parts and not set(spec.options) <= spec.labels.keys():
+                raise ValueError(f"music parameter {name} states a name for each option")
+        if self.colour_targets.keys() != self.colour_target_labels.keys():
+            raise ValueError("a music mode names each of its colour targets")
         if self.colour_targets and (
             self.preset is not None
             or "specified" not in self.colour_modes
@@ -132,12 +163,19 @@ class MusicMode:
             or len(set(self.colour_targets.values())) != len(self.colour_targets)
         ):
             raise ValueError("music colour targets need distinct positive masks and a fixed-colour selector")
+        if (self.preset is None) is not (self.upload is None):
+            raise ValueError("a music mode states how its preset is uploaded when it has one, and only then")
         if self.preset is not None and self.palette_range is not None:
             minimum, maximum = self.palette_range
             if not minimum <= len(self.preset.palette) <= maximum:
                 raise ValueError("music preset palette is outside its mode's range")
             if self.colour_modes or self.default_colour_mode is not None:
                 raise ValueError("a music preset carries its colours, so the mode offers no colour choice")
+
+    @property
+    def starting_colour(self) -> Rgb | None:
+        """The colour sent when none is asked for; None leaves it automatic."""
+        return self.default_colour if self.default_colour_mode == "specified" else None
 
 
 def calm_by_default(modes: Sequence[MusicMode]) -> tuple[MusicMode, ...]:
@@ -154,6 +192,8 @@ def music_for_parts(
     palette: tuple[Rgb, ...],
     colours: tuple[int, int],
     sensitivity_alone: bool,
+    upload: MusicUpload,
+    starts: MusicStart,
     **defaults: str,
 ) -> MusicMode:
     """A mode that plays one effect on each named part."""
@@ -168,11 +208,14 @@ def music_for_parts(
                 defaults[part],
                 options=tuple(mode.slug for mode in modes),
                 wire_values=tuple(mode.code for mode in modes),
+                allow_none=False,
             )
             for part, modes in parts.items()
         },
         parts=parts,
         palette_range=colours,
+        upload=upload,
+        starts=starts,
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
@@ -193,6 +236,7 @@ class Music:
     kept_sensitivity: int | None  # the lamp never takes a new one: repeat what it reported, or send this
     keeps_choices: bool  # an effect starts with the style, and colour, the lamp last reported
     keeps_colour: bool  # an effect starts in the fixed colour the lamp last reported, not in automatic colour
+    upload_reply: LayeredReply | None
     start_mode: str
 
     def __post_init__(self) -> None:
@@ -232,13 +276,16 @@ def bind_music(model: Resolved, *, lights: int | None = None) -> Music | None:
     if not isinstance(modes, tuple):
         lights = lights or model.lights
         modes = modes(lights) if lights else ()
-    if spec.start is None and any(mode.starts is None for mode in modes):
-        raise ValueError("music needs a start command")
+    if any(UNSTATED in (mode.starts, mode.upload) for mode in modes):
+        raise ValueError("every music effect states its upload and its start")
+    if modes and (spec.start is None) is any(mode.starts == BY_LAMP for mode in modes):
+        raise ValueError("music states a start command when one of its effects uses it, and only then")
     return Music(
         modes,
         kept_sensitivity=spec.kept_sensitivity,
         keeps_choices=spec.keeps_choices,
         keeps_colour=spec.keeps_colour,
+        upload_reply=spec.upload_reply,
         sensitivity_min=spec.sensitivity.low,
         sensitivity_max=spec.sensitivity.high,
         sensitivity_start=spec.sensitivity.start,
@@ -269,6 +316,7 @@ def check_music_parameters(
             if not isinstance(value, bool):
                 raise ValueError(f"music parameter {name} must be true or false")
         elif spec.kind == "number":
+            assert spec.minimum is not None and spec.maximum is not None
             if (
                 not isinstance(value, int)
                 or isinstance(value, bool)

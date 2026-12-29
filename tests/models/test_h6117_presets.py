@@ -1,7 +1,6 @@
 """Normal templates have their own scene, identity grant and upload acknowledgement."""
 
 import json
-from dataclasses import replace
 from hashlib import sha256
 from pathlib import Path
 
@@ -12,6 +11,7 @@ from custom_components.ha_govee_led_ble.effects.layers import preset_layer_conte
 from custom_components.ha_govee_led_ble.effects.templates import layered_template
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import EffectKind, QuantitySelection, Register
+from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import read_selection
 from custom_components.ha_govee_led_ble.runtime.commands import RejectedError
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.intents import LayeredEffect, SetRegister, frames
@@ -200,16 +200,17 @@ async def test_strip_gradual_requires_fresh_ble_readback(hass, lamp) -> None:
         await device.link.release()
 
 
-def test_a_template_is_sent_as_stated_but_a_built_effect_is_fitted() -> None:
+def test_a_template_and_a_built_effect_are_sent_as_stated() -> None:
     model = resolve_for(MODELS["H61E5"], firmware="1.06.10", hardware="1.00.05", protocol="1/1", lights=36)
     content = layered_template(model, 20)
     content["template"]["settings"]["Speed"] = 99
     edited = compile_content(model, content).intent
-    assert isinstance(edited, LayeredEffect) and edited.template
+    assert isinstance(edited, LayeredEffect)
     layers = [preset_layer_content(layer) for layer in model.layered_presets[0].layers]
     layers[0]["selection"]["param_1"] = 200
     raw = compile_content(model, {"kind": "layered", "preset_id": 20, "layers": layers}).intent
     built = compile_content(model, {"kind": "layered", "layers": layers}, diy_code=37).intent
-    assert isinstance(raw, LayeredEffect) and not raw.template
+    assert isinstance(raw, LayeredEffect) and raw.layers[0].selection == read_selection(
+        bytes(layers[0]["selection"][key] for key in ("type", "param_1", "param_2"))
+    )
     assert frames(model, raw)[:-1] == frames(model, built)[:-1]
-    assert frames(model, raw)[0] != frames(model, replace(raw, template=True))[0]

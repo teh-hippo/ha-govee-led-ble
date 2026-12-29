@@ -1,7 +1,9 @@
 """Native effects on the matrix."""
 
 from ...protocol.frame import parse_exact, schema_root, serialize
+from ..effects import WAIT_AS_SCENES
 from ..vocab import NATIVE_BODY_SUBTYPE, EffectKind, NativeEffects, NativeFamily, SceneDirections, Transfer
+from .recolour import GROUPED_PICTURES, MATRIX_ANIMATION
 
 
 def _number_layers(body: bytes) -> bytes:
@@ -66,6 +68,8 @@ _FAMILIES = {
         set_speeds=_sprite_speed,
         directions=_SPRITE_DIRECTIONS,
         marked=False,
+        before_write_interval=WAIT_AS_SCENES,
+        recolour=MATRIX_ANIMATION,
     ),
     770: NativeFamily(
         EffectKind.NATIVE_PAINT,
@@ -75,6 +79,7 @@ _FAMILIES = {
         rewrite_scene=_number_layers,
         before_write_interval=LARGE_PACKET_GAP,
         marked=False,
+        recolour=GROUPED_PICTURES,
     ),
 }
 

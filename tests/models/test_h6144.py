@@ -38,7 +38,7 @@ def test_mode_replies_across_controllers(pair, firmware, hardware, colour, music
         command = frame(0x33, 5, colour, 1, 17, 34, 51, bytes(5), 1, 0)
         page = frame(0xAA, 0xA5, 1, bytes((31, 1, 2, 3)) * 3)
     assert frames(model, SegmentColour((((1,), (17, 34, 51)),))) == [command]
-    assert frames(model, MusicIntent("rhythm", sensitivity=37))[1:] == [frame(0x33, 5, music, rhythm, 37, *style)]
+    assert frames(model, MusicIntent("rhythm", sensitivity=37)) == [frame(0x33, 5, music, rhythm, 37, *style)]
     state = DeviceState(lambda: model, section_pages_report_static_appearance_in_any_mode=False)
 
     def observe(packet: bytes) -> None:
@@ -60,7 +60,7 @@ def test_mode_replies_across_controllers(pair, firmware, hardware, colour, music
 
 
 def test_short_energetic_music_omits_the_fixed_colour_flag() -> None:
-    energetic = short_energetic_selector(16, 49)
+    energetic = short_energetic_selector(16, 49, calm=False, colour=None)
     assert energetic[:-1] == bytes.fromhex("3305111031").ljust(19, b"\0")
     rhythm = short_energetic_selector(17, 49, calm=True, colour=(18, 52, 86))
     assert rhythm[:-1] == bytes.fromhex("33051111310101123456").ljust(19, b"\0")

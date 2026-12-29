@@ -3,17 +3,32 @@
 import pytest
 
 from custom_components.ha_govee_led_ble.models.catalogue import Scene, SceneType
-from custom_components.ha_govee_led_ble.models.product import Reports
-from custom_components.ha_govee_led_ble.models.scenes import SceneMenu, SceneRoutes, bind_scenes
+from custom_components.ha_govee_led_ble.models.product import Operations, Reports
+from custom_components.ha_govee_led_ble.models.scenes import (
+    ALL_LAYERED_OPERATIONS,
+    ANY_FORMAT,
+    FORMAT_ZERO_LAYERED_OPERATIONS,
+    SceneMenu,
+    SceneRoutes,
+    bind_scenes,
+)
 
 
 @pytest.mark.parametrize("versioned", [False, True])
 def test_layered_groups_require_an_allowed_operation_and_a_selector_or_body(versioned: bool) -> None:
     scenes = bind_scenes(
         SceneMenu("test").only(1),
-        SceneRoutes.layered_scenes(any_scene_format=versioned),
+        SceneRoutes.scenes_by_upload(
+            operations=ALL_LAYERED_OPERATIONS if versioned else FORMAT_ZERO_LAYERED_OPERATIONS,
+            scene_formats=ANY_FORMAT,
+            compose=None,
+            confirm_start=False,
+            upload_reply="status",
+        ),
         confirm=Reports.mode,
         speed_names=(),
+        start=Operations.scene_selector,
+        edited_start=None,
     )
     assert scenes.accepts_group(Scene("Local", 1, SceneType.LAYERED, b""))
     assert not scenes.accepts_group(Scene("Missing upload", 2, SceneType.LAYERED, b""))

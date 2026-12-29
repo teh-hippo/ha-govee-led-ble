@@ -96,6 +96,21 @@ class BrightnessRegister:
 
 
 @dataclass(frozen=True)
+class PercentScale:
+    """A brightness register that holds the percentage itself."""
+
+    def to_wire(self, percent: int) -> int:
+        return brightness_percent(percent)
+
+    def from_wire(self, raw: int) -> int:
+        return brightness_percent(raw)
+
+
+PERCENT_SCALE = PercentScale()
+type BrightnessScale = PercentScale | BrightnessRegister
+
+
+@dataclass(frozen=True)
 class KelvinRange:
     """Clamp to the model's range, round to the Kelvin grid (ties up) and look up the companion."""
 

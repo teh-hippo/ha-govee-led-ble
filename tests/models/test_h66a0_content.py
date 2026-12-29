@@ -8,11 +8,12 @@ import pytest
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.templates import layered_template
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.vocab import EffectKind, Pacing
+from custom_components.ha_govee_led_ble.models.vocab import EffectKind
 from custom_components.ha_govee_led_ble.runtime.commands import UnansweredError
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from tests.fake_lamp import ADDRESS, Speaks, frame, heard
 from tests.identified import resolve_for
+from tests.lamps.connection import PACING
 
 PRODUCT = MODELS["H66A0"]
 
@@ -50,7 +51,7 @@ async def test_late_upload_ack_cannot_start_another_grouped_template(hass, lamp,
             ADDRESS,
             replace(
                 PRODUCT,
-                connection=replace(PRODUCT.connection, pacing=Pacing(reply=0.1, read=0.03, identity_interval=0.0)),
+                connection=replace(PRODUCT.connection, pacing=replace(PACING, reply=0.1, read=0.03)),
             ),
         )
     )

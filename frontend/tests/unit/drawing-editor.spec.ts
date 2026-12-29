@@ -82,7 +82,15 @@ it("blocks narrowing a target until all painted cells fit, including black cells
   expect(retarget(layer, "base", catalogue)).toBeUndefined();
   expect(layer.pixels.filter(Boolean)).toEqual([[255, 0, 0], [0, 0, 0]]);
   layer.pixels[0] = null;
-  expect(retarget(layer, "base", catalogue)).toEqual({ ...layer, target: "base", action: 11 });
+  expect(retarget(layer, "base", catalogue)).toBeUndefined();
+  layer.action = 0;
+  expect(retarget(layer, "base", catalogue)).toEqual({ ...layer, target: "base" });
+});
+
+it("keeps a moved layer's action and paint where the light moves layers whole", () => {
+  const catalogue = { ...targeted(drawing(21)), kept_on_move: true };
+  const layer = { ...drawing(21).layers[0], action: 2 };
+  expect(retarget(layer, "base", catalogue)).toEqual({ ...layer, target: "base" });
 });
 
 it("offers priority and rotation only where the light declares them", () => {

@@ -16,8 +16,9 @@ from custom_components.ha_govee_led_ble.models.product import (
     Reports,
     Specification,
     Unit,
+    as_picked,
 )
-from custom_components.ha_govee_led_ble.models.status import PartStatus, Read
+from custom_components.ha_govee_led_ble.models.status import Read
 from custom_components.ha_govee_led_ble.models.vocab import Register
 from custom_components.ha_govee_led_ble.protocol.transport import BulkAssembly
 from custom_components.ha_govee_led_ble.runtime.device import Device
@@ -27,6 +28,7 @@ from tests.fake_lamp import ADDRESS, Domain, Speaks, bulk_frames, frame, heard
 from tests.identified import resolve_for
 from tests.lamps import BULK
 from tests.lamps.colour import SECTIONED, WHOLE
+from tests.lamps.settings import GRADUAL
 
 
 def _gradual(
@@ -37,23 +39,28 @@ def _gradual(
         power=via.power,
         brightness=via.percent(confirm=read.brightness if strict else read.mode),
         rgb=colour,
+        confirm_power=read.power,
         confirm_rgb=read.ack,
         confirm_white=None,
     )
     yield spec.sections(
-        sections, rgb=colour, brightness=via.set_section_levels, confirm=Read.SEGMENTS, confirm_brightness=Read.SEGMENTS
+        sections,
+        rgb=colour,
+        brightness=via.set_section_levels,
+        confirm=Read.SEGMENTS,
+        confirm_brightness=Read.SEGMENTS,
+        white_reach=as_picked,
+        brightness_reach=as_picked,
     )
-    yield spec.settings(via.gradual(recover=True))
-    yield spec.reports(read.mode, read.sections(3, combined=True, colour_only=False, colour=None))
-
-
-def _empty(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
-    yield spec.light(power=via.power, confirm_rgb=None, confirm_white=None)
-    yield PartStatus(
-        bulk=frozenset({Read.POWER_ON_BEHAVIOUR, Read.PARTS}),
-        individual=False,
-        remembers_appearance=False,
-        lowest_section_level=0,
+    yield spec.settings(
+        via.gradual(GRADUAL, recover=True, required=True, readable=True, trusts_ack=False, ack_each=False)
+    )
+    yield spec.reports(read.mode, read.sections(3, colour_only=False, colour=None))
+    yield spec.reports(read.bulk(Read.SEGMENTS, Read.GRADUAL, partial=not strict))
+    state = (Read.BRIGHTNESS, Read.COLOUR_MODE) if strict else (Read.COLOUR_MODE,)
+    yield spec.reports(
+        read.on_connect(*((Read.POWER, *state) if strict else state)),
+        read.polled(every_poll=(Read.POWER,), state=state, segments=()),
     )
 
 
@@ -76,9 +83,6 @@ def test_bulk_queries_include_only_the_settings_the_identity_has() -> None:
     assert frames(resolve_for(BULK), Query(Read.PARTS))[0].hex() == "ac0301300000000000000000000000000000009e"
     assert (
         frames(resolve_for(BULK), Query(Read.POWER_ON_BEHAVIOUR))[0].hex() == "ac030141000000000000000000000000000000ef"
-    )
-    assert frames(resolve_for(replace(BULK, describe=_empty)), Query(Read.BULK_STATUS))[0].hex() == (
-        "ac030000000000000000000000000000000000af"
     )
     assert (
         frames(resolve_for(GRADUAL_BULK), Query(Read.COLOUR_MODE))[0].hex()

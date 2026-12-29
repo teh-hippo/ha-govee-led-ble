@@ -7,7 +7,7 @@ from unittest.mock import Mock
 import pytest
 
 from custom_components.ha_govee_led_ble.models.dreamview import SEPARATE_GROUP, VIDEO_GROUP, DreamView
-from custom_components.ha_govee_led_ble.models.vocab import Read
+from custom_components.ha_govee_led_ble.models.vocab import ACK, Read
 from custom_components.ha_govee_led_ble.runtime import intents
 from custom_components.ha_govee_led_ble.runtime.status import Ack, Reply, decode, reply_keys
 from tests.fake_lamp import FakeClient, Lamp, frame, lamp_for
@@ -21,7 +21,7 @@ def _model(group):
     return replace(base, declarations=declarations if group is None else (*declarations, group))
 
 
-MODULE = DreamView(VIDEO_GROUP, max_members=10, same_brightness=True)
+MODULE = DreamView(VIDEO_GROUP, max_members=10, same_brightness=True, confirm=ACK)
 MODEL = _model(MODULE)
 
 
@@ -63,9 +63,18 @@ def test_module_setting(read, intent, selector, write, query, result, value):
     ("group", "intent"),
     [
         (None, intents.DreamviewSwitch(True)),
-        (DreamView(SEPARATE_GROUP, max_members=4, same_brightness=False), intents.DreamviewMemberConnection(4, True)),
-        (DreamView(SEPARATE_GROUP, max_members=4, same_brightness=False), intents.DreamviewMemberBrightness(5, 50)),
-        (DreamView(SEPARATE_GROUP, max_members=4, same_brightness=False), intents.DreamviewSameBrightness(True)),
+        (
+            DreamView(SEPARATE_GROUP, max_members=4, same_brightness=False, confirm=ACK),
+            intents.DreamviewMemberConnection(4, True),
+        ),
+        (
+            DreamView(SEPARATE_GROUP, max_members=4, same_brightness=False, confirm=ACK),
+            intents.DreamviewMemberBrightness(5, 50),
+        ),
+        (
+            DreamView(SEPARATE_GROUP, max_members=4, same_brightness=False, confirm=ACK),
+            intents.DreamviewSameBrightness(True),
+        ),
         (MODULE, intents.DreamviewSound(True, 101)),
     ],
 )
@@ -94,7 +103,7 @@ async def test_module_switch_write_changes_switch_only():
 
 
 def test_one_brightness_for_the_group_is_on_only_when_reported_as_one():
-    direct = _model(DreamView(SEPARATE_GROUP, max_members=7, same_brightness=True))
+    direct = _model(DreamView(SEPARATE_GROUP, max_members=7, same_brightness=True, confirm=ACK))
     writes = intents.frames(direct, intents.DreamviewSameBrightness(True))
     assert reply_keys(direct, writes) == [("ack", 0x33, 0x60)]
     assert decode(direct, frame(0x33, 0x60, 4, 0)) == Ack(("ack", 0x33, 0x60), True)

@@ -6,8 +6,8 @@ from typing import Any
 
 from ...protocol.writers.effect_bodies import Subtype
 from ..editing import Editor, EffectError, NativeDesign, integer, rgb
-from ..vocab import MUSIC_PALETTE
 from . import bodies as native
+from .effects import MUSIC_PALETTE
 
 FAMILY = 797
 _OFFSETS = {1: (0, -50), 2: (0, 50), 3: (50, 0), 4: (-50, 0)}

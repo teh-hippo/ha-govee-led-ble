@@ -6,16 +6,15 @@ from enum import IntEnum
 from functools import cached_property, partial
 from itertools import product
 from types import MappingProxyType
-from typing import Any, Literal, Self
+from typing import Any, Literal
 
-from ..protocol.converters import BrightnessRegister, KelvinRange, brightness_percent
+from ..protocol.converters import PERCENT_SCALE, BrightnessRegister, BrightnessScale, KelvinRange, Rgb
 from ..protocol.transport import Transfer
 from ..protocol.writers import (
     camera_controls,
     cut_length,
     light_count,
     masked_music,
-    paired_music,
     parts,
     plain_music,
     power_on,
@@ -24,22 +23,21 @@ from ..protocol.writers import (
     standard_queries,
     whole_music,
 )
-from ..protocol.writers.effect_bodies import LayerFit
+from ..protocol.writers.recolour import Recolour
 from . import section_colour
 from .actions import Action
 from .appearance import Appearance
 from .authoring import Slider
 from .capabilities import Capability
+from .catalogue import Scene, SceneType
 from .design_routes import Choices, Editors, bind_designs
 from .dreamview import MOVIE_FIRST_GROUP, MUSIC_GROUP, SEPARATE_GROUP, VIDEO_GROUP, DreamView
 from .editing import Editor
 from .effects import (
-    COUNTED_DIY_ROUTE,
-    DIY_ROUTE,
-    SCENE_START_ROUTE,
     EffectKind,
     EffectName,
     EffectRoute,
+    Start,
 )
 from .geometry import ConfiguredStrings, Geometry, SceneGroupLayout, SectionLayout
 from .identity import (
@@ -52,7 +50,7 @@ from .identity import (
     Rejected,
 )
 from .lamp_presets import DevicePresets
-from .layered_presets import LayerLimits
+from .layered_presets import LayeredReply, LayerLimits
 from .light_routes import bind_commands
 from .music import Span, bind_music
 from .music_replies import ReadMusic
@@ -66,6 +64,7 @@ from .static_colour import StaticColour
 from .status import (
     IDENTITY_READS,
     NO_PART_STATUS,
+    Clock,
     Connection,
     ConnectRead,
     Pacing,
@@ -81,10 +80,6 @@ from .video import Video as VideoOptions
 from .video_routes import bind_video
 from .vocab import (
     ACK,
-    CONTROL_SPECS,
-    INSTALLATION_DIAGRAMS,
-    STRING_COUNTS,
-    VIDEO_MODE_SETTINGS,
     VIDEO_SETTING_READS,
     Control,
     ControlName,
@@ -100,23 +95,28 @@ from .vocab import (
     Register,
     RegisterName,
     SelectSpec,
+    SensorSpec,
     StandardCommands,
     SwitchSpec,
     VideoSetting,
 )
 from .vocab import Music as MusicOptions
 
+_WHOLE_LAMP = 1  # the sections of a lamp that declares none: all of it, as one
+
+
+def _known(lights: int | None) -> int:
+    """The light count of a lamp whose sections depend on it, which therefore always has one."""
+    assert lights is not None
+    return lights
+
 
 @dataclass(frozen=True, slots=True)
 class Operation:
     name: str
-    arguments: tuple[str, ...] = ()  # the choices offered, where a lamp has fewer than the control lists
     writer: Callable[..., Any] | None = None  # the lamp's own command, where no shared writer fits
     recover: bool = field(kw_only=True)  # read again once the lamp is back
     readable: bool = field(kw_only=True)  # False: the lamp takes it and never reports it
-
-    def __call__(self, *choices: str) -> Self:
-        return replace(self, arguments=choices)
 
 
 @dataclass(frozen=True, slots=True)
@@ -145,6 +145,7 @@ class Levels:
 class EdgeLevels:
     preserve_pair: bool
     editor: Slider  # each edge's level
+    confirm: Evidence = field(kw_only=True)
 
 
 @dataclass(frozen=True, slots=True)
@@ -155,13 +156,14 @@ class Prepared:
 
 @dataclass(frozen=True, slots=True)
 class Setting(Operation):
-    query: Callable[[], bytes] | None = None  # None: the read shares the setting's name
-    spec: ControlSpec | None = None  # None: the usual control for this setting
+    query: Callable[[], bytes] | None = None  # for the register reads that have more than one form
+    spec: ControlSpec = field(kw_only=True)  # its control
     shows: Callable[[int], Mapping[Any, object]] | None = None  # what replies then report; None: only its own value
     # What a write needs the lamp to report first, and the command built from that.  It refuses by raising
     # `ValueError`, and answers None where the reply is not enough.
     asks: ReadName | None = None
     prepare: Callable[[int, Mapping[Any, object]], Prepared | None] | None = None
+    required: bool = field(kw_only=True)  # set-up fails when a returning lamp leaves its read unanswered
     trusts_ack: bool = field(kw_only=True)  # confirmed by the lamp accepting it, though it can be read
     ack_each: bool = field(kw_only=True)  # each frame waits for the one before it to be acknowledged
 
@@ -170,7 +172,7 @@ class Setting(Operation):
 class Menu:
     name: str
     paint_count: int | None = None
-    choices: Choices | None = None  # what this lamp's editor offers, where it is not the standard set
+    choices: Choices | None = None  # what this lamp's editor offers; None: the menu has no set of choices
     editor: Editor | None = None  # the lamp's own editor, where shared code has none
 
     def __call__(self, choices: Choices | None = None, /, *, editor: Editor | None = None) -> Menu:
@@ -192,11 +194,9 @@ class Observation:
 
 @dataclass(frozen=True, slots=True)
 class Brightness:
-    register: BrightnessRegister | None
+    scale: BrightnessScale  # between a percentage and what the lamp's register holds
+    write: Callable[[int], bytes]
     confirm: Observation
-
-    def decode(self, raw: int) -> int:
-        return self.register.from_wire(raw) if self.register else brightness_percent(raw)
 
 
 @dataclass(frozen=True, slots=True)
@@ -214,8 +214,9 @@ type ColourRead = Literal[Read.COLOUR_MODE, Read.SEGMENTS]
 
 @dataclass(frozen=True, slots=True)
 class Controls:
-    power: Callable[[bool], bytes] | None = None
-    brightness: Brightness | None = None
+    power: Callable[[bool], bytes] = field(kw_only=True)
+    brightness: Brightness = field(kw_only=True)
+    confirm_power: Observation = field(kw_only=True)
     rgb: StaticColour | None = None
     white: White | None = None
     confirm_rgb: ColourRead | Observation | None = field(kw_only=True)  # None without the control
@@ -226,6 +227,11 @@ class Controls:
 type Reach = Callable[[tuple[int, ...], Callable[[int], object]], tuple[int, ...]]
 
 
+def as_picked(picked: tuple[int, ...], _shown: Callable[[int], object]) -> tuple[int, ...]:
+    """Only the sections picked."""
+    return picked
+
+
 @dataclass(frozen=True, slots=True)
 class Sections:
     count: int | Lights | SectionLayout
@@ -234,8 +240,8 @@ class Sections:
     brightness: Levels | None = None
     confirm: ColourRead | Observation = field(kw_only=True)
     confirm_brightness: Read | Observation | None = field(kw_only=True)  # None without the control
-    white_reach: Reach | None = None  # None: only the sections picked
-    brightness_reach: Reach | None = None
+    white_reach: Reach = field(kw_only=True)
+    brightness_reach: Reach = field(kw_only=True)
 
 
 @dataclass(frozen=True, slots=True)
@@ -288,33 +294,14 @@ class Parts:
 class Upload:
     route: EffectRoute
 
-    def __call__(
-        self,
-        transfer: str | None = None,
-        *,
-        fixed: int | None = None,
-        default: int | None = None,
-        require: Observation | None = None,
-        numbered: bool = False,  # the upload repeats the slot it is saved in
-        confirm_start: bool = False,
-    ) -> Upload:
-        if require is not None and require != Reports.prefix_status:
-            raise ValueError(f"Unsupported upload confirmation: {require.name}")
-        return Upload(
-            replace(
-                self.route,
-                transfer=Transfer(transfer) if transfer else self.route.transfer,
-                fixed_code=fixed,
-                default_code=default,
-                upload_destination=numbered,
-                confirm_start=confirm_start,
-                upload_reply="prefix_status" if require is not None else self.route.upload_reply,
-            )
-        )
+    def sent_as(self, transfer: str) -> Upload:
+        """The body travels in this transfer."""
+        return Upload(replace(self.route, transfer=Transfer(transfer)))
 
-    def with_before_write_interval(self, seconds: float) -> Upload:
-        """The lamp waits this long before each write of the request, the first and the start included."""
-        return Upload(replace(self.route, before_write_interval=seconds))
+    def with_before_write_interval(self, seconds: float, *, authored: float | None) -> Upload:
+        """How long the lamp waits before each write of the request, the first and the start included, and how long
+        for layers authored without a template.  None: no wait."""
+        return Upload(replace(self.route, before_write_interval=seconds, authored_before_write_interval=authored))
 
     def with_authored_before_write_interval(self, seconds: float) -> Upload:
         """Layers authored without a template wait this long before each write, not as long as the templates."""
@@ -326,25 +313,38 @@ class Upload:
 
 
 @dataclass(frozen=True, slots=True)
-class SlotUpload:
-    """An upload saved in one of the lamp's DIY slots, or under the one code it names."""
+class Uploader:
+    """An upload the lamp keeps: in one of its DIY slots, under one code it names, or started as a scene."""
 
-    route: EffectRoute
+    transfer: Transfer
+    start: Start
 
     def __call__(
         self,
-        transfer: str | None = None,
         *,
         slots: tuple[int, int] | None = None,  # the first and last slot
         fixed: int | None = None,
-        require: Observation | None = None,
-        numbered: bool = False,
-        confirm_start: bool = False,
+        default: int | None = None,
+        upload_reply: LayeredReply,
+        write_start: Callable[[int], bytes],
+        numbered: bool,  # the upload repeats the slot it is saved in
+        confirm_start: bool,  # the lamp must accept the upload before it is asked to start
     ) -> Upload:
-        if (slots is None) is (fixed is None):
-            raise ValueError("An upload names either the lamp's DIY slots or one fixed code")
-        upload = Upload(replace(self.route, destination_range=slots))
-        return upload(transfer, fixed=fixed, require=require, numbered=numbered, confirm_start=confirm_start)
+        if (slots, fixed, default) == (None, None, None) or (slots is not None and fixed is not None):
+            raise ValueError("An upload names either the lamp's DIY slots or one code")
+        return Upload(
+            EffectRoute(
+                self.transfer,
+                self.start,
+                write_start,
+                default_code=default,
+                fixed_code=fixed,
+                destination_range=slots,
+                upload_destination=numbered,
+                upload_reply=upload_reply,
+                confirm_start=confirm_start,
+            )
+        )
 
 
 @dataclass(frozen=True, slots=True)
@@ -378,20 +378,23 @@ class Design:
 @dataclass(frozen=True, slots=True)
 class Music:
     programmes: tuple[MusicMode, ...] | Callable[[int], tuple[MusicMode, ...]]  # the last for a light count
-    start: Callable[..., bytes] | None = None  # None: every effect brings its own
+    start: Callable[..., bytes] | None  # None: every effect brings its own
     sensitivity: Span = field(kw_only=True)  # an effect starts here when no level is asked for
     start_mode: str = field(kw_only=True)  # the effect Studio starts a new design with
     confirm: Observation = field(kw_only=True)
     kept_sensitivity: int | None = field(kw_only=True)
     keeps_choices: bool = field(kw_only=True)
     keeps_colour: bool = field(kw_only=True)
+    upload_reply: LayeredReply | None = field(kw_only=True)  # an effect upload's acknowledgement; None: none uploads
     before_write_interval: float | None = None  # seconds before each write of a music request
 
 
 @dataclass(frozen=True, slots=True)
 class Video:
-    modes: tuple[str, ...]
+    modes: tuple[tuple[str, str], ...]  # each mode and the name it takes
     contract: VideoContract
+    confirm: Observation = field(kw_only=True)
+    mode_settings: frozenset[VideoSetting] = field(kw_only=True)  # the settings its mode command takes
     blank_screen: BlankScreenControl | None = None
     border: BlackBorderControl | None = field(kw_only=True)
     whole_brightness: Slider | None = None  # the whole-strip level, on a lamp that has one
@@ -419,8 +422,12 @@ class Installation:
     lights: Lights
     counts: Sequence[int]
     per_string: int | None = None
+    spec: ControlSpec = field(kw_only=True)  # the count's control
+    writer: Callable[..., Any] | None = field(kw_only=True)  # None: the count is set by calibrating it
     calibrate: Callable[[int], list[bytes]] | None = None
     cancel: Callable[[], bytes] | None = None
+    confirm: Evidence = field(kw_only=True)  # a new count's
+    reread: tuple[ReadName, ...] = field(kw_only=True)  # what a new count may also change
 
     @property
     def control(self) -> ControlName:
@@ -430,12 +437,24 @@ class Installation:
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
+class CameraReport(Observation):
+    name: str = "camera_status"
+    spec: SensorSpec  # the camera's sensor
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
+class BulkReport(Observation):
+    name: str = "bulk"
+    reads: tuple[ReadName, ...]
+    partial: bool
+
+
+@dataclass(frozen=True, slots=True, kw_only=True)
 class SectionReport(Observation):
     name: str = "sections"
     size: int
     minimum_lights: int | None = None
     colour_only: bool
-    combined: bool
     colour: SectionColour | None  # None: the pages are always right
     shown: SectionsShown | None = None
 
@@ -461,7 +480,11 @@ class Reports:
     steady_reply_fills_sections_white = section_colour.STEADY_REPLY_FILLS_SECTIONS_WHITE
     ack = Observation("ack")
     brightness = Observation("brightness")
-    camera_status = Observation("camera_status")
+
+    @staticmethod
+    def camera_status(spec: SensorSpec) -> CameraReport:
+        return CameraReport(spec=spec)
+
     external_music = Observation("external_music")
     light_count = Observation("light_count")  # it says so itself when the count changes
     mode = ModeReport(flagged=True, unused=frozenset())
@@ -477,14 +500,21 @@ class Reports:
         return MusicReport(read=reader)
 
     @staticmethod
-    def on_connect(*reads: ConnectRead) -> Observation:
-        """The first state reads on a connection, where the lamp needs them in its own order."""
-        return Observation("on_connect", reads)
+    def on_connect(*reads: ReadName) -> Observation:
+        """The state reads on a new connection, in the lamp's order."""
+        return Observation("on_connect", tuple(ConnectRead(each, optional=False, unless_known=False) for each in reads))
 
     @staticmethod
-    def polled(*reads: PolledRead) -> Observation:
-        """Every read that keeps a held connection up to date, where the lamp asks fewer than the standard ones."""
-        return Observation("polled", reads)
+    def polled(
+        *,
+        every_poll: tuple[ReadName, ...],
+        state: tuple[ReadName, ...],
+        segments: tuple[ReadName, ...],
+        then: tuple[PolledRead, ...] = (),  # further polls, asked after those
+    ) -> Observation:
+        """What keeps a held connection up to date, by the clock it is asked on."""
+        clocks = ((Clock.EVERY_POLL, every_poll), (Clock.STATE, state), (Clock.SEGMENTS, segments))
+        return Observation("polled", (*(PolledRead(each, clock) for clock, reads in clocks for each in reads), *then))
 
     @staticmethod
     def after_power_change(*reads: ReadName) -> Observation:
@@ -492,8 +522,12 @@ class Reports:
         return Observation("after_power_change", reads)
 
     power = Observation("power")
-    prefix_status = Observation("prefix_status")
     scene = Observation("scene")
+
+    @staticmethod
+    def bulk(*reads: ReadName, partial: bool) -> BulkReport:
+        """What one combined read asks for, in the lamp's order; `partial`: a reply missing records answers it."""
+        return BulkReport(reads=reads, partial=partial)
 
     @staticmethod
     def sections(
@@ -501,7 +535,6 @@ class Reports:
         *,
         minimum_lights: int | None = None,
         colour_only: bool,
-        combined: bool,
         colour: SectionColour | None,
         shown: SectionsShown | None = None,
     ) -> SectionReport:
@@ -509,7 +542,6 @@ class Reports:
             size=size,
             minimum_lights=minimum_lights,
             colour_only=colour_only,
-            combined=combined,
             colour=colour,
             shown=shown,
         )
@@ -555,12 +587,31 @@ _current_limit = partial(standard_commands.flag, "current_limit")
 _gradual_14 = partial(standard_commands.flag, "gradual_14")
 
 
-def _setting(
-    name: str, writer: Callable[..., Any], query: Callable[[], bytes], *, recover: bool, readable: bool
-) -> Setting:
-    return Setting(
-        name, writer=writer, query=query, recover=recover, readable=readable, trusts_ack=False, ack_each=False
-    )
+def _setting(name: str, writer: Callable[..., Any], query: Callable[[], bytes] | None) -> Callable[..., Setting]:
+    """A verb for one setting.  The lamp states its control and how the setting is read back and confirmed."""
+
+    def declared(
+        spec: ControlSpec,
+        *,
+        recover: bool,
+        required: bool,
+        readable: bool,
+        trusts_ack: bool,
+        ack_each: bool,
+    ) -> Setting:
+        return Setting(
+            name,
+            writer=writer,
+            query=query,
+            spec=spec,
+            recover=recover,
+            required=required,
+            readable=readable,
+            trusts_ack=trusts_ack,
+            ack_each=ack_each,
+        )
+
+    return declared
 
 
 @dataclass(frozen=True, slots=True)
@@ -572,42 +623,21 @@ class Operations(SceneRoutes):
     black_border = BlackBorderControl
     blank_screen = staticmethod(timed_blank_screen)
 
-    camera_position = Operation(
-        "camera_position", writer=partial(camera_controls.control, "camera_position"), recover=True, readable=True
+    camera_position = staticmethod(
+        _setting("camera_position", partial(camera_controls.control, "camera_position"), None)
     )
-
-    @staticmethod
-    def current_limit(*, recover: bool) -> Operation:
-        return Operation("current_limit", writer=_current_limit, recover=recover, readable=True)
-
-    @staticmethod
-    def gradual_14(*, recover: bool) -> Setting:
-        return _setting("gradual", _gradual_14, standard_queries.gradual_14, recover=recover, readable=True)
+    current_limit = staticmethod(_setting("current_limit", _current_limit, None))
+    gradual_14 = staticmethod(_setting("gradual", _gradual_14, standard_queries.gradual_14))
 
     music_0c = staticmethod(register_brightness_commands.music_selector)
-    counted_upload_then_start = SlotUpload(COUNTED_DIY_ROUTE)
+    counted_upload_then_start = Uploader(Transfer.COUNTED, Start.DIY)
     edge_levels = EdgeLevels
     fill_sections = Operation("fill_sections", recover=True, readable=True)
 
-    @staticmethod
-    def gradual(*, recover: bool) -> Setting:
-        return _setting("gradual", standard_commands.gradual, standard_queries.gradual, recover=recover, readable=True)
-
+    gradual = staticmethod(_setting("gradual", standard_commands.gradual, standard_queries.gradual))
     indexed_switch = PartSwitch(parts.indexed_enable, combined=False)
 
-    @staticmethod
-    def installation_diagram(*numbers: int) -> Setting:
-        names = tuple(f"diagram_{number}" for number in numbers)
-        return Setting(
-            "strip_direction",
-            names,
-            writer=_strip_direction,
-            spec=INSTALLATION_DIAGRAMS,
-            recover=True,
-            readable=True,
-            trusts_ack=False,
-            ack_each=False,
-        )
+    installation_diagram = staticmethod(_setting("strip_direction", _strip_direction, None))
 
     @staticmethod
     def kelvin(
@@ -620,47 +650,45 @@ class Operations(SceneRoutes):
         return White(KelvinRange(low, high, palette_aliases=palette_aliases), direct_rgb)
 
     masked_music = staticmethod(masked_music.music_selector)
+    diy_selector = staticmethod(standard_commands.diy_selector)
+    scene_selector = staticmethod(standard_commands.scene_selector)
+    configured_strings = staticmethod(standard_commands.configured_strings)
     movie_first_group = MOVIE_FIRST_GROUP
     music = staticmethod(standard_commands.music_selector)
     music_group = MUSIC_GROUP
     separate_group = SEPARATE_GROUP
     video_group = VIDEO_GROUP
-    paired_music = staticmethod(paired_music.music)
     part_level = Levels(whole=True)
     part_switch = PartSwitch(parts.enable, combined=False)
 
     @staticmethod
     def percent(*, confirm: Observation) -> Brightness:
-        return Brightness(None, confirm)
+        return Brightness(PERCENT_SCALE, standard_commands.brightness, confirm)
 
     plain_music = plain_music.Selector
 
     power = staticmethod(standard_commands.power)
 
-    @staticmethod
-    def power_return(*choices: str, readable: bool) -> Setting:
-        query = standard_queries.power_on_behaviour
-        return _setting("power_on_behaviour", power_on.setting, query, recover=True, readable=readable)(*choices)
-
-    @staticmethod
-    def power_return_state(*choices: str) -> Setting:
-        query = standard_queries.power_on_state
-        return _setting("power_on_behaviour", power_on.setting, query, recover=True, readable=True)(*choices)
+    power_return = staticmethod(_setting("power_on_behaviour", power_on.setting, standard_queries.power_on_behaviour))
+    power_return_state = staticmethod(_setting("power_on_behaviour", power_on.setting, standard_queries.power_on_state))
 
     rhythm_flag = staticmethod(standard_commands.rhythm_flag_music_selector)
 
     @staticmethod
     def scaled(low: int, high: int, *, confirm: Observation) -> Brightness:
-        return Brightness(BrightnessRegister(low, high), confirm)
+        return Brightness(BrightnessRegister(low, high), register_brightness_commands.brightness, confirm)
 
     set_section_levels = Levels(whole=False)
     single_music = staticmethod(whole_music.single_music_selector)
     styled_music = staticmethod(whole_music.music_selector)
-    swap_bars = Action("swap_bars", parts.swap, then=(Read.COLOUR_MODE, Read.SEGMENTS), rearranges=True, button=False)
-    strip_palette_upload = SlotUpload(replace(DIY_ROUTE, before_write_interval=0.0))
-    upload_then_start = SlotUpload(DIY_ROUTE)
 
-    upload_then_start_as_scene = Upload(SCENE_START_ROUTE)
+    @staticmethod
+    def swap_bars(*, then: tuple[ReadName, ...]) -> Action:
+        return Action("swap_bars", parts.swap, then=then, rearranges=True, button=False)
+
+    upload_then_start = Uploader(Transfer.BYTE_INDEX, Start.DIY)
+
+    upload_then_start_as_scene = Uploader(Transfer.BYTE_INDEX, Start.SCENE)
 
     def strings(
         self,
@@ -670,27 +698,70 @@ class Operations(SceneRoutes):
         nominal: int,
         reported: range,
         physical_limit: int | None = None,
+        visible_default: bool,
+        enabled_default: bool,
+        reported_in: ReadName,
+        writer: Callable[..., Any],
+        confirm: Evidence,
     ) -> Installation:
         lights = self.reports.strings(
             counts, bulbs=bulbs, nominal=nominal, reported=reported, physical_limit=physical_limit
         )
-        return Installation(lights, counts, bulbs)
+        assert lights.strings is not None
+        spec = SelectSpec(
+            Register.CONFIGURED_STRINGS,
+            lights.strings.options,
+            visible_default=visible_default,
+            enabled_default=enabled_default,
+            reported_in=reported_in,
+        )
+        return Installation(lights, counts, bulbs, spec=spec, writer=writer, confirm=confirm, reread=())
 
-    def light_count(self, minimum: int, maximum: int, *, nominal: int) -> Installation:
+    def locate_last_light(
+        self,
+        minimum: int,
+        maximum: int,
+        *,
+        nominal: int,
+        spec: ControlSpec,
+        confirm: Evidence,
+        reread: tuple[ReadName, ...],
+    ) -> Installation:
         """Calibrate any count by locating the last light, which a cancel abandons."""
         counts = range(minimum, maximum + 1)
         count = self.reports.physical
         lights = Lights(count if count in counts else nominal, maximum)
-        return Installation(lights, counts, calibrate=light_count.direct_calibration, cancel=light_count.direct_cancel)
+        return Installation(
+            lights,
+            counts,
+            spec=spec,
+            writer=None,
+            calibrate=light_count.direct_calibration,
+            cancel=light_count.direct_cancel,
+            confirm=confirm,
+            reread=reread,
+        )
 
     @staticmethod
-    def cut_length(lights: Lights, whole_metres: range, form: IntEnum) -> Installation:
+    def set_metres_or_locate(
+        lights: Lights,
+        whole_metres: range,
+        form: IntEnum,
+        *,
+        spec: ControlSpec,
+        confirm: Evidence,
+        reread: tuple[ReadName, ...],
+    ) -> Installation:
         """Set a whole-metre length directly, or any shorter one by showing those metres and locating the last light."""
         return Installation(
             lights,
             range(1, whole_metres[-1] + 1),
+            spec=spec,
+            writer=None,
             calibrate=cut_length.Calibrate(form, whole_metres),
             cancel=cut_length.Cancel(form),
+            confirm=confirm,
+            reread=reread,
         )
 
 
@@ -746,6 +817,13 @@ class ColourPieces:
     count: int
 
 
+@dataclass(frozen=True, slots=True)
+class Brush:
+    """The colour a new painting starts with."""
+
+    colour: Rgb
+
+
 type Declaration = (
     Lights
     | StaticColour
@@ -769,7 +847,7 @@ type Declaration = (
     | PartStatus
     | ColourPieces
     | LayerLimits
-    | LayerFit
+    | Brush
 )
 
 
@@ -778,13 +856,13 @@ class Specification:
 
     design = Design
     device_presets = staticmethod(preset_list)
-    layer_fit = LayerFit
     layer_limits = LayerLimits
     paged_presets = staticmethod(paged_presets)
     light = Controls
     music = Music
     scenes = staticmethod(bind_scenes)
     sections = Sections
+    brush = Brush
     sync = DreamView
     video = Video
 
@@ -857,7 +935,7 @@ class Unit:
 
 
 _CONFIRMING_REPORTS: Mapping[str, Evidence] = MappingProxyType(
-    {"ack": ACK, "mode": Read.COLOUR_MODE, "brightness": Read.BRIGHTNESS}
+    {"ack": ACK, "mode": Read.COLOUR_MODE, "power": Read.POWER, "brightness": Read.BRIGHTNESS}
 )
 
 
@@ -889,12 +967,14 @@ class Product:
     describe: Callable[[Unit, Specification, Operations, Reports], Iterable[Declaration]]
     connection: Connection
     identity_reads: tuple[ConnectRead, ...]
-    name_chosen_reads: tuple[ConnectRead, ...] | None = None
-    hardware: Callable[[str | None, str | None], str | None] | None = None  # None: as the lamp reports it
+    name_chosen_reads: tuple[ConnectRead, ...] | None = None  # None: no controller is chosen by name
+    hardware: Callable[[str | None, str | None], str | None]  # the version its rules read, from firmware and hardware
 
     def __post_init__(self) -> None:
         if not self.protocols:
             raise ValueError(f"{self.sku} lists no protocol IDs")
+        if self.name_chosen is (self.name_chosen_reads is None):
+            raise ValueError(f"{self.sku} states the reads of a controller chosen by name, when it has one")
 
     def identified(self, evidence: Advertised) -> Identified:
         return Identified(self, evidence, self.identify(evidence))
@@ -985,7 +1065,7 @@ class Product:
             self.sku,
             self._rules(identified),
             ReportedVersion(firmware),
-            ReportedVersion(self.hardware(firmware, hardware) if self.hardware else hardware),
+            ReportedVersion(self.hardware(firmware, hardware)),
             ReportedVersion(wifi_firmware),
             ReportedVersion(wifi_hardware),
             Menus(SceneMenu(self.folder)),
@@ -1042,6 +1122,22 @@ class Resolved:
     @cached_property
     def status(self) -> StandardStatus:
         return bind_reports(self)
+
+    def scene_recolour(self, scene: Scene) -> Recolour | None:
+        """How to shift this catalogue scene's colours, where the lamp offers that and the scene has any."""
+        axis = self.scenes
+        if axis is None or axis.recolouring is None or axis.by_selector(scene):
+            return None
+        if scene.scene_type is not SceneType.NATIVE:
+            recolour = axis.recolouring.by_type.get(scene.scene_type)
+        elif scene.native_family is None:
+            return None
+        elif axis.native_recolour is not None:
+            recolour = axis.native_recolour.get(scene.native_family)
+        else:
+            family = self.native_families.get(scene.native_family)
+            recolour = None if family is None else family.recolour
+        return recolour if recolour is not None and recolour.colours(scene.param) else None
 
     @property
     def paint(self) -> PaintSpec | None:
@@ -1128,21 +1224,19 @@ class Resolved:
     @property
     def geometry(self) -> Geometry:
         layout = self.layout
-        count = self.sections.count if self.sections else 1
+        count = self.sections.count if self.sections else _WHOLE_LAMP
         if isinstance(count, Lights):
-            count = count.groups(1, limit=count.maximum or count.count or 1, round_up=True)
-        layered = any(EffectKind.LAYERED in design.kinds for design in self.designs)
-        fit = self._one(LayerFit) if layered else None
+            count = count.groups(1, limit=count.maximum or _known(count.count), round_up=True)
         if layout is None:
-            return Geometry(count, layer_fit=fit)
-        return Geometry(count, layout.count, fit, layout.strings, layout.physical_limit)
+            return Geometry(count)
+        return Geometry(count, layout.count, layout.strings, layout.physical_limit)
 
     @property
     def segments(self) -> int:
         geometry = self.geometry
         if isinstance(geometry.sections, int):
             return geometry.sections
-        return geometry.sections.count(geometry.lights or 1)
+        return geometry.sections.count(_known(geometry.lights))
 
     def _one[T](self, kind: type[T]) -> T | None:
         matches = [item for item in self.declarations if isinstance(item, kind)]
@@ -1160,6 +1254,11 @@ class Resolved:
     @property
     def layout(self) -> Lights | None:
         return self._one(Lights)
+
+    @property
+    def brush(self) -> Rgb | None:
+        declared = self._one(Brush)
+        return None if declared is None else declared.colour
 
     @property
     def sections(self) -> Sections | None:
@@ -1251,8 +1350,8 @@ class Resolved:
         return next((route for route in self.settings if isinstance(route, Installation)), None)
 
     @property
-    def setting_operations(self) -> tuple[Operation, ...]:
-        return tuple(route for route in self.settings if isinstance(route, Operation))
+    def setting_operations(self) -> tuple[Setting, ...]:
+        return tuple(route for route in self.settings if isinstance(route, Setting))
 
     @property
     def actions(self) -> tuple[Action, ...]:
@@ -1271,7 +1370,7 @@ class Resolved:
             controls.add(route.name)
         controls.update(name for name, setting in self.own.settings.items() if setting.spec)
         controls.update(self.own.sensors)
-        if Reports.camera_status in self.reports:
+        if self._camera:
             controls.add(Control.CAMERA_STATUS)
         return frozenset(controls)
 
@@ -1305,28 +1404,24 @@ class Resolved:
             raise ValueError(f"{self.sku} has switched parts but no part status")
         return declared or NO_PART_STATUS
 
+    @property
+    def _camera(self) -> CameraReport | None:
+        return next((each for each in self.reports if isinstance(each, CameraReport)), None)
+
+    @property
+    def _installation(self) -> Installation | None:
+        return next((route for route in self.settings if isinstance(route, Installation)), None)
+
     def register_writer(self, register: RegisterName) -> Callable[..., bytes | list[bytes]] | None:
         """The lamp's own command for a setting."""
-        if register == Register.CONFIGURED_STRINGS and any(isinstance(route, Installation) for route in self.settings):
-            return standard_commands.configured_strings
+        if register == Register.CONFIGURED_STRINGS and (installed := self._installation) and installed.writer:
+            return installed.writer
         return setting.writer if (setting := self.setting(register)) else None
 
     def setting(self, register: RegisterName) -> Setting | None:
         for route in self.setting_operations:
-            if getattr(self.control_spec(route.name), "register", None) == register:
-                return (
-                    route
-                    if isinstance(route, Setting)
-                    else Setting(
-                        route.name,
-                        route.arguments,
-                        writer=route.writer,
-                        recover=route.recover,
-                        readable=route.readable,
-                        trusts_ack=False,
-                        ack_each=False,
-                    )
-                )
+            if getattr(route.spec, "register", None) == register:
+                return route
         return None
 
     def register_read(self, register: RegisterName) -> ReadName | None:
@@ -1349,19 +1444,11 @@ class Resolved:
             return own.spec
         if sensor := self.own.sensors.get(control):
             return sensor
-        if control in STRING_COUNTS and (layout := self.geometry.configured_strings) is not None:
-            return SelectSpec(Register.CONFIGURED_STRINGS, layout.options, visible_default=True, enabled_default=True)
-        route = next((each for each in self.setting_operations if each.name == control), None)
-        own_spec = route.spec if isinstance(route, Setting) else None
-        spec = own_spec or CONTROL_SPECS[control]
-        if route is None or not isinstance(spec, SelectSpec):
-            return spec
-        if not route.arguments:
-            if own_spec is None:
-                raise ValueError(f"{self.sku} states no choices for {control}")
-            return spec
-        wires = dict(spec.options)
-        return replace(spec, options=tuple((str(name), wires[str(name)]) for name in route.arguments))
+        if (camera := self._camera) and control == Control.CAMERA_STATUS:
+            return camera.spec
+        if (installed := self._installation) and installed.control == control:
+            return installed.spec
+        return next(route.spec for route in self.setting_operations if route.name == control)
 
     def register_values(self, register: RegisterName) -> frozenset[int]:
         values: set[int] = set()
@@ -1392,7 +1479,9 @@ class Resolved:
             design = next((design for design in self.designs if capability in design.kinds), None)
             return _confirming(design.confirm) if design else None
         declared: Mapping[Capability, tuple[object, Read | Observation | None]] = {
-            Capability.BRIGHTNESS: (light.brightness, light.brightness.confirm if light.brightness else None),
+            Capability.POWER: (light.power, light.confirm_power),
+            Capability.VIDEO: (self.video_spec, self.video_spec.confirm if self.video_spec else None),
+            Capability.BRIGHTNESS: (light.brightness, light.brightness.confirm),
             Capability.RGB: (light.rgb, light.confirm_rgb),
             Capability.COLOUR_TEMP: (light.white, light.confirm_white),
             Capability.SEGMENT_RGB: (sections and sections.rgb, sections.confirm if sections else None),
@@ -1404,8 +1493,6 @@ class Resolved:
             Capability.SCENE: (self.scenes, self.scenes.confirm if self.scenes else None),
             Capability.MUSIC: (self.music_spec, self.music_spec.confirm if self.music_spec else None),
         }
-        if capability not in declared:
-            return Read.POWER if capability is Capability.POWER else Read.COLOUR_MODE
         control, source = declared[capability]
         return _confirming(source) if control is not None else None
 
@@ -1430,8 +1517,9 @@ class Resolved:
     @property
     def recovery_settings(self) -> tuple[ConnectRead, ...]:
         unrecovered = {route.name for route in self.setting_operations if not route.recover}
+        required = {self.control_spec(route.name).read for route in self.setting_operations if route.required}
         return tuple(
-            ConnectRead(read, optional=read != Read.GRADUAL or not self.status.requires_blending, unless_known=False)
+            ConnectRead(read, optional=read not in required, unless_known=False)
             for read in self.setting_reads
             if read not in unrecovered
         )
@@ -1458,15 +1546,13 @@ class Resolved:
 
     @property
     def bulk_domains(self) -> tuple[ReadName, ...]:
-        """What the combined read asks for on this identity, in the reference's order."""
-        settings = tuple(read for read in self.setting_reads if read in self.status.bulk and read != Read.GRADUAL)
-        segments = (Read.SEGMENTS,) if Read.SEGMENTS in self.status.bulk else ()
-        gradual = (Read.GRADUAL,) if Read.GRADUAL in self.setting_reads and Read.GRADUAL in self.status.bulk else ()
-        return (*settings, *segments, *gradual)
+        """What the combined read asks for on this identity."""
+        return self.status.bulk
 
     @property
-    def edge_evidence(self) -> Evidence:
-        return Read.RELATIVE_BRIGHTNESS if self.video is not None and self.video.preserve_edge_pair else ACK
+    def edge_evidence(self) -> Evidence | None:
+        """What confirms an edge's level; None without edges."""
+        return spec.edges.confirm if (spec := self.video_spec) and spec.edges else None
 
     @property
     def video_settings(self) -> frozenset[str]:
@@ -1475,6 +1561,6 @@ class Resolved:
         sound = {VideoSetting.SOUND_EFFECTS} if self.video.sound_effects else set()
         brightness = {VideoSetting.WHOLE_RELATIVE_BRIGHTNESS} if self.video.contract.brightness is not None else set()
         own = {control.read for control in self.video.controls}
-        settings = VIDEO_MODE_SETTINGS | sound | brightness | self.video.registers | own
+        settings = self.video.mode_settings | sound | brightness | self.video.registers | own
         balance = self.video.white_balance
         return settings - {VideoSetting.WHITE_BALANCE} if balance and not balance.adjustable else settings

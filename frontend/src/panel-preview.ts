@@ -78,6 +78,7 @@ export function scenePreviewRequest(
       effectId: request.scene.effect_id,
       speedIndex: request.speedIndex,
       direction: request.direction,
+      colourOffset: request.colourOffset,
     }),
   };
 }
@@ -327,6 +328,7 @@ export class EffectStudioPreviewSession {
         request.scene.scene,
         request.scene.speedIndex,
         request.scene.direction,
+        request.scene.colourOffset,
       );
       return;
     }

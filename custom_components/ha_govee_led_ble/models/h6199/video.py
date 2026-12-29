@@ -8,9 +8,11 @@ from ...protocol.frame import child, schema_root, serialize_frame
 from ..authoring import Slider
 from ..video import VideoContract, WhiteBalanceSteps
 from ..vocab import (
+    ACK,
     LOW_BRIGHTNESS_DETECTION,
     SAME_TONE_DETECTION,
     BlankScreenTimerChoices,
+    SentDelay,
     VideoSettings,
     WhiteBalanceGains,
 )
@@ -56,6 +58,7 @@ def video(*, brightness: Slider | None) -> VideoContract:
         area_labels=("Full screen", "Part screen"),
         brightness=brightness,
         confirms=("brightness",) if brightness is not None else (),
+        partial_edits=False,
     )
 
 
@@ -87,11 +90,19 @@ _GAINS = tuple(
 
 
 def white_balance(*, adjustable: bool) -> WhiteBalanceSteps:
-    return WhiteBalanceSteps(_GAINS, adjustable, start=10, end_labels=("Cool", "Warm"))
+    return WhiteBalanceSteps(
+        _GAINS,
+        adjustable,
+        start=10,
+        end_labels=("Cool", "Warm"),
+        evidence=ACK,
+    )
 
 
 BLANK_SCREEN_TIMERS = BlankScreenTimerChoices(
     detections=(LOW_BRIGHTNESS_DETECTION, SAME_TONE_DETECTION),
     low_brightness=(*range(5, 60), *range(60, 301, 60)),
     same_tone=tuple(range(120, 1801, 60)),
+    low_brightness_sent=SentDelay(5, 300, 10),
+    same_tone_sent=SentDelay(120, 1800, 300),
 )

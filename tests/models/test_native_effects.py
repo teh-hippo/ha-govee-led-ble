@@ -16,12 +16,18 @@ from custom_components.ha_govee_led_ble.models import catalogue
 from custom_components.ha_govee_led_ble.models.catalogue import SceneType
 from custom_components.ha_govee_led_ble.models.editing import EffectError
 from custom_components.ha_govee_led_ble.models.h60a6 import bodies
-from custom_components.ha_govee_led_ble.models.product import Reports
+from custom_components.ha_govee_led_ble.models.product import Operations, Reports
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.scenes import SceneMenu, SceneRoutes, Scenes, bind_scenes
+from custom_components.ha_govee_led_ble.models.scenes import (
+    EVERY_SCENE_OPERATION,
+    SceneMenu,
+    SceneRoutes,
+    Scenes,
+    bind_scenes,
+)
 from custom_components.ha_govee_led_ble.protocol.frame import parse, schema_root
 from custom_components.ha_govee_led_ble.protocol.transport import Transfer, uploads, word_indexed_uploads
-from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import Subtype
+from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import Subtype, composed_scene
 from custom_components.ha_govee_led_ble.runtime.intents import NativeEffect, Scene, frames
 from custom_components.ha_govee_led_ble.studio import projection
 from tests import lamps
@@ -399,9 +405,17 @@ def test_type_five_scenes_keep_their_explicit_family_and_selector(tmp_path, monk
         declarations=tuple(
             bind_scenes(
                 SceneMenu(NATIVE.product.folder),
-                SceneRoutes.select_or_upload,
+                SceneRoutes.scenes_by_upload(
+                    operations=EVERY_SCENE_OPERATION,
+                    scene_formats=frozenset({0, 1}),
+                    compose=composed_scene,
+                    confirm_start=False,
+                    upload_reply="status",
+                ),
                 confirm=Reports.mode,
                 speed_names=(),
+                start=Operations.scene_selector,
+                edited_start=None,
             )
             if isinstance(item, Scenes)
             else item

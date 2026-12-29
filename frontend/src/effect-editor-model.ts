@@ -148,6 +148,70 @@ export function blankCustomEffect(
     : normalisePaletteContent(selected, { kind: "palette", ...pair, speed, palette: colours });
 }
 
+type Range = [number, number];
+/** What the user changed in one editor session; each section and bulb group keeps its own. */
+export interface CarriedChoices { speed?: { value: number; range: Range }; palette?: RGB[]; secondary?: RGB[]; parts?: CarriedChoices[] }
+
+export function carrySpeed(value: number, [min, max]: Range, [low, high]: Range): number {
+  const scaled = max > min ? Math.round(low + (value - min) / (max - min) * (high - low)) : value;
+  return Math.max(low, Math.min(scaled, high));
+}
+
+export function carryColours(colours: RGB[], [min, max]: Range): RGB[] {
+  const palette = clonePalette(colours.slice(0, max));
+  while (palette.length && palette.length < min) palette.push(cloneRgb(palette[palette.length - 1]));
+  return palette;
+}
+
+/** Records what differs from the draft's own start; once changed, a value stays carried. */
+export function captureChoices(record: CarriedChoices, catalogue: DeviceCatalogue, from: EffectContent | undefined): void {
+  const palette = catalogue.palette;
+  if (!palette) return;
+  if (from?.kind === "painted") {
+    const painted = catalogue.painted;
+    if (painted && from.speed !== painted.defaults.speed) {
+      record.speed = { value: from.speed, range: [painted.speed_min, painted.speed_max] };
+    }
+    return;
+  }
+  if (from?.kind !== "palette") return;
+  const family = palette.effects.find(effect => effect.family === from.family);
+  if (!family?.styles.some(option => option.style === from.style)) return;
+  const start = blankCustomEffect("palette", catalogue, from.family, from.style) as PaletteContent;
+  // A fixed speed is not the user's choice.
+  if (family.rate_min < family.rate_max && (record.speed || from.speed !== start.speed)) {
+    record.speed = { value: from.speed, range: [family.rate_min, family.rate_max] };
+  }
+  if (record.palette || !samePalette(from.palette, start.palette)) record.palette = clonePalette(from.palette);
+  if (from.secondary && start.secondary && (record.secondary || !samePalette(from.secondary, start.secondary))) {
+    record.secondary = clonePalette(from.secondary);
+  }
+}
+
+/** The new effect's draft, taking what the user changed on the way there. */
+export function carryChoices(
+  record: CarriedChoices, catalogue: DeviceCatalogue, from: EffectContent | undefined, to: PaletteContent,
+): PaletteContent {
+  captureChoices(record, catalogue, from);
+  const palette = catalogue.palette!;
+  const family = palette.effects.find(effect => effect.family === to.family)!;
+  const next = { ...to };
+  if (record.speed && family.rate_min < family.rate_max) {
+    next.speed = carrySpeed(record.speed.value, record.speed.range, [family.rate_min, family.rate_max]);
+  }
+  if (record.palette) {
+    const bounds = paletteBounds(palette, [to]);
+    next.palette = carryColours(record.palette, [bounds.min, bounds.max]);
+  }
+  const secondary = secondaryBounds(family, next);
+  if (record.secondary && secondary) next.secondary = carryColours(record.secondary, secondary);
+  return normalisePaletteContent(family, next);
+}
+
+function samePalette(left: RGB[], right: RGB[]): boolean {
+  return left.length === right.length && left.every((colour, index) => sameRgb(colour, right[index]));
+}
+
 function settingHolds(family: DiyEffectFamily, content: PaletteContent, condition?: DiyEffectCondition): boolean {
   if (!condition) return true;
   const value = (content as unknown as Record<string, unknown>)[condition.setting];
