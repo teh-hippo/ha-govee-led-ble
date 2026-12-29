@@ -91,6 +91,7 @@ DRAWING = Drawing(
     speed=0,
     moving_speed=50,
     start_action=0,
+    retarget_actions={"all": 0},
     actions={"all": tuple(range(9))},
     action_names=_ACTION_NAMES,
     modes=("overlay", "animation"),

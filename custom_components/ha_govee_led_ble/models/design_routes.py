@@ -24,6 +24,7 @@ class Editors:
     layered_presets: tuple[LayeredPreset, ...] = ()
     native_presets: tuple[NativePreset, ...] = ()
     native_starts: tuple[NativePreset, ...] = ()
+    section_sources: Mapping[str, NativePreset] = field(default_factory=dict)  # by "first" and "second"
     native_families: Mapping[int, NativeFamily] = field(default_factory=dict)
     default_effect_families: frozenset[str] | None = None
 
@@ -55,6 +56,13 @@ def bind_designs(model: Resolved) -> Editors:
         native_starts=tuple(
             preset for effects in native for preset in effects.presets if preset.preset_id == effects.start
         ),
+        section_sources={
+            end: preset
+            for effects in native
+            for preset in effects.presets
+            for end, source in (("first", effects.first_section), ("second", effects.second_section))
+            if preset.preset_id == source
+        },
         native_families={code: family for effects in native for code, family in effects.families.items()},
         default_effect_families=next((menu.listed_families for menu in menus if isinstance(menu, PaletteMenu)), None),
     )

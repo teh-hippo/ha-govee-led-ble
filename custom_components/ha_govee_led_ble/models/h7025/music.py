@@ -4,7 +4,6 @@ from ...protocol.frame import schema_root
 from ...protocol.writers.counted_palette_music import music_body, selector
 from .. import music_labels
 from ..music import MusicCode
-from ..music_effects import LONG_STRIP_LIGHTS, piano_off_maximum, piano_off_minimum
 from ..vocab import MUSIC_PALETTE, NO_COLOUR, MusicMode, MusicParameterSpec, MusicPreset, counted_palette, replace
 
 _WIRE = schema_root("h7025")
@@ -35,12 +34,13 @@ _SEPARATION = MusicParameterSpec.choice(
 
 
 _PIANO_KEYS = 5
+_LONG_STRING = 30  # bulbs
 
 
 def music(bulbs: int) -> tuple[MusicMode, ...]:
     """Piano keys and day and night follow the installed bulbs."""
-    long = bulbs >= LONG_STRIP_LIGHTS
-    fewest_off = piano_off_minimum(bulbs)
+    long = bulbs >= _LONG_STRING
+    fewest_off = 1 if long else max(1, (bulbs + 3) // 4)
     return (
         MusicMode(
             "rhythm",
@@ -99,7 +99,7 @@ def music(bulbs: int) -> tuple[MusicMode, ...]:
                 pieces=_PIANO_KEYS,
                 speed=35 if long else 10,
                 minimum_off=fewest_off,
-                maximum_off=piano_off_maximum(fewest_off, _PIANO_KEYS),
+                maximum_off=max(fewest_off, _PIANO_KEYS // 2),
             ),
             replace(
                 _mode(

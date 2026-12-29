@@ -8,12 +8,13 @@ from ..vocab import (
     MusicMode,
     MusicParameterSpec,
     MusicPreset,
+    PianoKeyCount,
+    SeparationGradient,
     Span,
     day_and_night,
     fountain,
     hopping,
     piano_keys,
-    sensitivity_alone,
     separation,
 )
 
@@ -30,7 +31,7 @@ _SPRAWL = MusicMode(
     supports_calm=False,
     label="Sprawl",
     default_calm=False,
-    sensitivity_alone=False,
+    sensitivity_alone=True,
 )
 _GRAFFITI = MusicMode(
     "graffiti",
@@ -42,22 +43,20 @@ _GRAFFITI = MusicMode(
     supports_calm=False,
     label="Graffiti",
     default_calm=False,
-    sensitivity_alone=False,
+    sensitivity_alone=True,
 )
 _INLINE = (
-    *sensitivity_alone(
-        MusicMode(
-            "energetic",
-            MusicCode.energetic,
-            MusicPreset(MUSIC_PALETTE, {"fixed_colour": 1, "colour_low_byte": RED[2]}),
-            colour_modes=(),
-            default_colour_mode=None,
-            supports_calm=False,
-            label=music_labels.ENERGIC,
-            palette_range=(1, 8),
-            default_calm=False,
-            sensitivity_alone=False,
-        )
+    MusicMode(
+        "energetic",
+        MusicCode.energetic,
+        MusicPreset(MUSIC_PALETTE, {"fixed_colour": 1, "colour_low_byte": RED[2]}),
+        colour_modes=(),
+        default_colour_mode=None,
+        supports_calm=False,
+        label=music_labels.ENERGIC,
+        palette_range=(1, 8),
+        default_calm=False,
+        sensitivity_alone=True,
     ),
     MusicMode(
         "rhythm",
@@ -101,7 +100,7 @@ _BLOOM = MusicMode(
     label=music_labels.BLOOM,
     palette_range=(1, 8),
     default_calm=False,
-    sensitivity_alone=False,
+    sensitivity_alone=True,
 )
 _SHINY = MusicMode(
     "shiny",
@@ -117,33 +116,103 @@ _SHINY = MusicMode(
     label=music_labels.SHINY,
     palette_range=(1, 8),
     default_calm=False,
-    sensitivity_alone=False,
+    sensitivity_alone=True,
 )
+
+
+_LONG_STRIP = 30  # lights
+
+
+def _separation(lights: int) -> MusicMode:
+    speeds = SeparationGradient(99, 98) if lights >= _LONG_STRIP else SeparationGradient(97, 94)
+    return separation(
+        code=MusicCode.separation,
+        label=music_labels.SEPARATION,
+        point=Span(1, 5, 3),
+        gradient=False,
+        speeds=speeds,
+        palette=MUSIC_PALETTE,
+        colours=(1, 8),
+        sensitivity_alone=True,
+    )
+
+
+def _hopping(lights: int) -> MusicMode:
+    return hopping(
+        code=MusicCode.hopping,
+        label=music_labels.HOPPING,
+        background=None,
+        brightness=Span(0, 50, 25),
+        speed=98,
+        piece_length=(1, 3),
+        piece_count=(max(1, (lights * 6 + 49) // 50), max(1, (lights * 2 + 4) // 5)),
+        palette=MUSIC_PALETTE,
+        colours=(1, 8),
+        sensitivity_alone=True,
+    )
+
+
+def _off_maximum(minimum: int, keys: int) -> int:
+    return max(minimum, keys // 2)
+
+
+def _piano_keys(lights: int) -> MusicMode:
+    fewest_off = 1 if lights >= _LONG_STRIP else max(1, (lights + 3) // 4)
+    return piano_keys(
+        code=MusicCode.piano_keys,
+        label=music_labels.PIANO_KEYS,
+        keys=Span(9, 120, 60),
+        gradient=False,
+        speed=35,
+        count=PianoKeyCount(fewest_off, _off_maximum),
+        palette=MUSIC_PALETTE,
+        colours=(1, 8),
+        sensitivity_alone=True,
+    )
+
+
+def _fountain(lights: int) -> MusicMode:
+    if lights >= _LONG_STRIP:
+        straight, two_way, speed = (3, (lights * 8 + 49) // 50), (2, (lights + 9) // 10), 85
+    else:
+        straight, two_way, speed = (1, lights // 3), (1, lights // 4), 80
+    return fountain(
+        code=MusicCode.fountain,
+        label=music_labels.FOUNTAIN,
+        pieces={"clockwise": straight, "counterclockwise": straight, "two_way": two_way},
+        directions=FOUNTAIN_DIRECTIONS,
+        direction="two_way",
+        direction_labels={"two_way": "Two-way"},
+        speed=speed,
+        palette=MUSIC_PALETTE,
+        colours=(1, 8),
+        sensitivity_alone=True,
+    )
 
 
 def music(lights: int) -> tuple[MusicMode, ...]:
     return (
         *_INLINE,
-        *sensitivity_alone(
-            separation(lights, point=Span(1, 5, 3), gradient=False, palette=MUSIC_PALETTE, colours=(1, 8)),
-            hopping(lights, background=None, brightness=Span(0, 50, 25), palette=MUSIC_PALETTE, colours=(1, 8)),
-            piano_keys(lights, keys=Span(9, 120, 60), gradient=False, speed=35, palette=MUSIC_PALETTE, colours=(1, 8)),
-            fountain(
-                lights,
-                fewest_pieces=0,
-                direction="two_way",
-                palette=MUSIC_PALETTE,
-                directions=FOUNTAIN_DIRECTIONS,
-                direction_labels={"two_way": "Two-way"},
-                colours=(1, 8),
-            ),
-            # The piece count is fixed by the strip; only the speed can be changed.
-            day_and_night(28, count=None, speed=Span(1, 40, 28), gradient=False, palette=MUSIC_PALETTE, colours=(1, 8)),
-            _BLOOM,
-            _SHINY,
+        _separation(lights),
+        _hopping(lights),
+        _piano_keys(lights),
+        _fountain(lights),
+        # The piece count is fixed by the strip; only the speed can be changed.
+        day_and_night(
+            28,
+            code=MusicCode.day_and_night,
+            label=music_labels.DAY_AND_NIGHT,
+            count=None,
+            speed=Span(1, 40, 28),
+            gradient=False,
+            palette=MUSIC_PALETTE,
+            colours=(1, 8),
+            sensitivity_alone=True,
         ),
+        _BLOOM,
+        _SHINY,
     )
 
 
 def music_with_sprawl_and_graffiti(lights: int) -> tuple[MusicMode, ...]:
-    return *music(lights), *sensitivity_alone(_SPRAWL, _GRAFFITI)
+    return *music(lights), _SPRAWL, _GRAFFITI

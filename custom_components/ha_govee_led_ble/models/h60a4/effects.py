@@ -110,6 +110,7 @@ def _family(
         secondary_default=background,
         secondary_label="Background color" if background else None,
         settings=settings or {},
+        style_label="Style",
     )
 
 

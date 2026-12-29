@@ -206,6 +206,7 @@ class WhiteBalanceSteps(WhiteBalance):
     gains: tuple[WhiteBalanceGains, ...]
     adjustable: bool
     start: int = field(kw_only=True)  # the position Studio starts from
+    end_labels: tuple[str, str] = field(kw_only=True)  # the first and last position
 
     def __post_init__(self) -> None:
         if self.start not in self.positions:
@@ -217,7 +218,7 @@ class WhiteBalanceSteps(WhiteBalance):
 
     @property
     def control(self) -> dict[str, Any]:
-        return {"default": self.start, "endpoints": ["Cool", "Warm"]}
+        return {"default": self.start, "endpoints": list(self.end_labels)}
 
     def encode(self, position: int) -> bytes:
         return video_settings.white_balance(*self.gains[position - 1])

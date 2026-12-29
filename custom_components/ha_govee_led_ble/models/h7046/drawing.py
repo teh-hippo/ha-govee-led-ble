@@ -51,6 +51,7 @@ DRAWING = Drawing(
     _body,
     duration=Slider(100, 30000, 2000),
     start_action=0,
+    retarget_actions={"all": 0},
     actions={"all": tuple(range(9))},
     action_names=_ACTION_NAMES,
     slowest=0,

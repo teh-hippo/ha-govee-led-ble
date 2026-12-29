@@ -18,6 +18,7 @@ from ..layered_presets import (
 )
 from ..music import BLUE, CYAN, GREEN, MUSIC_PALETTE, ORANGE, RED, VIOLET, YELLOW, Rgb
 
+_STILL = LayeredMovementSpec(0, 0, False, False, 0)
 _BLACK = (0, 0, 0)
 _WHITE = (255, 255, 255)
 _SWEEP = LayeredMovementSpec(0, 0, False, False, 250)
@@ -32,6 +33,11 @@ _BRILLIANT = (
         colour_speed=250,
         colour_retention=0,
         distribution=(False, 2),
+        priority=0,
+        area=(0, 0),
+        brightness_gradient=False,
+        selected_movement=_STILL,
+        overall_movement=_STILL,
     ),
     preset_layer(
         palette=(ORANGE, BLUE),
@@ -41,6 +47,10 @@ _BRILLIANT = (
         colour_retention=10,
         priority=1,
         distribution=(False, 2),
+        area=(0, 0),
+        brightness_gradient=False,
+        selected_movement=_STILL,
+        overall_movement=_STILL,
     ),
     preset_layer(
         palette=((242, 255, 0),),
@@ -50,6 +60,10 @@ _BRILLIANT = (
         colour_retention=10,
         priority=2,
         distribution=(False, 1),
+        area=(0, 0),
+        brightness_gradient=False,
+        selected_movement=_STILL,
+        overall_movement=_STILL,
     ),
 )
 
@@ -62,6 +76,10 @@ _STARRY_SKY = (
         colour_retention=50,
         priority=1,
         distribution=(False, 2),
+        area=(0, 0),
+        brightness_gradient=False,
+        selected_movement=_STILL,
+        overall_movement=_STILL,
     ),
     preset_layer(
         palette=(RED,),
@@ -70,6 +88,11 @@ _STARRY_SKY = (
         colour_speed=200,
         colour_retention=50,
         distribution=(False, 2),
+        priority=0,
+        area=(0, 0),
+        brightness_gradient=False,
+        selected_movement=_STILL,
+        overall_movement=_STILL,
     ),
 )
 
@@ -85,6 +108,7 @@ _METEOR = (
         brightness_gradient=True,
         selected_movement=_SWEEP,
         overall_movement=LayeredMovementSpec(0, 1, True, False, 254),
+        priority=0,
     ),
 )
 
@@ -99,6 +123,8 @@ _METEOR_SHOWER = tuple(
         brightness_gradient=True,
         selected_movement=_SWEEP,
         overall_movement=_FALL,
+        priority=0,
+        distribution=(False, 0),
     )
     for start, palette in (
         (0, (RED, BLUE, (255, 123, 255))),
@@ -119,6 +145,7 @@ _SPARKLE = (
         brightness_gradient=True,
         selected_movement=LayeredMovementSpec(0, 0, False, False, 255),
         overall_movement=LayeredMovementSpec(0, 1, True, False, 240),
+        area=(0, 0),
     ),
     preset_layer(
         palette=(_BLACK,),
@@ -126,6 +153,12 @@ _SPARKLE = (
         brightness_blocks=brightness_block(0, 0, 0, 0, 200, 200),
         colour_speed=0,
         colour_retention=50,
+        priority=0,
+        distribution=(False, 0),
+        area=(0, 0),
+        brightness_gradient=False,
+        selected_movement=_STILL,
+        overall_movement=_STILL,
     ),
 )
 
@@ -138,6 +171,10 @@ _BLOOM_LAYERS = (
         colour_retention=2,
         distribution=(False, 2),
         overall_movement=_BLOOM,
+        priority=0,
+        area=(0, 0),
+        brightness_gradient=False,
+        selected_movement=_STILL,
     ),
     preset_layer(
         palette=(VIOLET, _BLACK, YELLOW, _BLACK, (255, 114, 255), CYAN),
@@ -147,6 +184,10 @@ _BLOOM_LAYERS = (
         colour_retention=2,
         distribution=(False, 2),
         overall_movement=_BLOOM,
+        priority=0,
+        area=(0, 0),
+        brightness_gradient=False,
+        selected_movement=_STILL,
     ),
     preset_layer(
         palette=(CYAN, ORANGE),
@@ -157,6 +198,9 @@ _BLOOM_LAYERS = (
         distribution=(False, 2),
         area=(0, 5),
         selected_movement=LayeredMovementSpec(0, 0, True, True, 255),
+        priority=0,
+        brightness_gradient=False,
+        overall_movement=_STILL,
     ),
     preset_layer(
         palette=(RED, BLUE),
@@ -167,6 +211,9 @@ _BLOOM_LAYERS = (
         distribution=(False, 2),
         area=(5, 5),
         selected_movement=LayeredMovementSpec(2, 0, True, True, 255),
+        priority=0,
+        brightness_gradient=False,
+        overall_movement=_STILL,
     ),
 )
 
@@ -179,6 +226,10 @@ _STACK = (
         colour_retention=50,
         priority=1,
         selected_movement=LayeredMovementSpec(2, 0, True, True, 206),
+        distribution=(False, 0),
+        area=(0, 0),
+        brightness_gradient=False,
+        overall_movement=_STILL,
     ),
     preset_layer(
         palette=(BLUE, RED, GREEN),
@@ -187,6 +238,11 @@ _STACK = (
         colour_speed=200,
         colour_retention=50,
         selected_movement=LayeredMovementSpec(0, 0, True, True, 255),
+        priority=0,
+        distribution=(False, 0),
+        area=(0, 0),
+        brightness_gradient=False,
+        overall_movement=_STILL,
     ),
 )
 
@@ -216,7 +272,7 @@ def _starry_sky(layers: _Layers, colours: _Palette, speed: int) -> _Layers:
 
 def _meteor(layers: _Layers, colours: _Palette, speed: int, direction: str) -> _Layers:
     found = edit_meteor(layers, colours, speed)
-    return found if direction == _CLOCKWISE else reverse_meteors(found, (9,))
+    return found if direction == _CLOCKWISE else reverse_meteors(found, (9,), order=0, direction=2)
 
 
 def _sparkle(layers: _Layers, colours: _Palette, background: _Palette, speed: int) -> _Layers:
@@ -232,7 +288,7 @@ def _stack(layers: _Layers, stack: _Palette, moving: _Palette, direction: str) -
 
 def _meteor_shower(layers: _Layers, colours: _Palette, speed: int, direction: str) -> _Layers:
     found = edit_shower(layers, colours, speed)
-    return found if direction == _CLOCKWISE else reverse_meteors(found, (9, 5, 2))
+    return found if direction == _CLOCKWISE else reverse_meteors(found, (9, 5, 2), order=0, direction=2)
 
 
 def _bloom(layers: _Layers, blooms: _Palette, moving: _Palette, direction: str) -> _Layers:

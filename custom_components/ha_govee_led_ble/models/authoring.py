@@ -83,6 +83,7 @@ class PaletteFamily:
     speed_min: int | None = None
     speed_default: int = field(kw_only=True)
     start_style: int = field(kw_only=True)  # the style a new effect takes
+    style_label: str = field(kw_only=True)  # what the styles are a choice of
     rate: Literal["speed", "sensitivity"] = field(kw_only=True)  # what the speed setting means to the user
     colours_default: tuple[Rgb, ...] = ()
 
@@ -129,6 +130,7 @@ class PaletteEffect:
         fixed_speed: int | None = None,
         speed_default: int,
         start: str,
+        style_label: str,
         colours_default: tuple[Rgb, ...] = (),
     ) -> PaletteFamily:
         named = {style.key: style for style in self.styles}
@@ -143,6 +145,7 @@ class PaletteEffect:
             fixed_speed=fixed_speed,
             speed_default=speed_default,
             start_style=named[start].code,
+            style_label=style_label,
             rate=self.rate,
             colours_default=colours_default,
         )

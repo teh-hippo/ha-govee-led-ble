@@ -17,7 +17,7 @@ const testCatalogue = {
     effects: [{
       id: "flow", label: "Flow", family: 1, category: "single_layer", rate: "speed",
       rate_min: 0, rate_max: 100, multi_rate_min: 0, rate_default: 50, supports_multi: true,
-      styles: [{ id: "base", label: "Base", style: 0 }], start_style: 0,
+      styles: [{ id: "base", label: "Base", style: 0 }], start_style: 0, style_label: "Style",
     }],
     default_palette: [[255, 0, 0], [0, 255, 0], [0, 0, 255]], start_effect: 1,
     palette_min: 1, palette_max: 8, multi_max: 4, speed_min: 0, speed_max: 100,
@@ -298,7 +298,8 @@ test("Studio opens each lamp's own kind of single-layer effect", async ({ page }
     const sections = {
       ...regular, config_entry_id: "entry-sections", display_name: "Two sections", light_entity_id: "light.sections",
       catalogue: {
-        ...regular.catalogue, custom_kinds: ["dual_section"], palette: null, dual_section_start: "second", dual_sections: [
+        ...regular.catalogue, custom_kinds: ["dual_section"], palette: null, dual_section_start: "second",
+        dual_section_first: "first", dual_section_second: "second", dual_sections: [
           { id: "first", label: "First fade", speed: [1, 100], kelvin: [1000, 10000], palette: [1, 8], brightness: [1, 100], content: { ...basic, basic: false, first: layer, second: null } },
           { id: "second", label: "Second swing", speed: [1, 100], kelvin: [1000, 10000], palette: [1, 8], brightness: [1, 100], content: basic },
         ],

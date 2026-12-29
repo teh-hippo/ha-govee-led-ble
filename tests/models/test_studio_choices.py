@@ -6,11 +6,13 @@ import pytest
 
 from custom_components.ha_govee_led_ble.models.authoring import PaletteFamily, resolve_palette
 from custom_components.ha_govee_led_ble.models.drawing import Canvas, Drawing, Slider, TextRules
+from custom_components.ha_govee_led_ble.models.effects import NativeEffects
 from custom_components.ha_govee_led_ble.models.layered_presets import Choice
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.video import capture_region_video
 from custom_components.ha_govee_led_ble.models.vocab import VideoSettings
 from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import Subtype
+from custom_components.ha_govee_led_ble.studio.projection import catalogue
 from tests.identified import resolve_for
 from tests.lamps import HRGBIC
 from tests.lamps.choices import PALETTE
@@ -24,6 +26,7 @@ def _drawing(*, action_names: dict[int, str], start_action: int, start_mode: str
         duration=off,
         actions={"all": (0, 1)},
         start_action=start_action,
+        retarget_actions={"all": 0},
         action_names=action_names,
         speed=0,
         slowest=0,
@@ -71,6 +74,7 @@ def test_a_single_secondary_colour_states_where_it_starts() -> None:
             secondary_bounds=(1, 1),
             speed_default=50,
             start_style=0,
+            style_label="Style",
             rate="speed",
         )
 
@@ -93,6 +97,27 @@ def test_new_drawing_text_starts_where_the_lamp_states(field: str) -> None:
 def test_a_drawing_with_a_mixed_mode_states_its_roles() -> None:
     with pytest.raises(ValueError, match="states its roles"):
         replace(_drawing(action_names={0: "one", 1: "two"}, start_action=0), modes=("overlay", "mixed"))
+
+
+def test_a_moved_drawing_layer_takes_an_action_its_target_offers() -> None:
+    drawing = _drawing(action_names={0: "one", 1: "two"}, start_action=0)
+    assert drawing.studio()["drawing"]["retarget_actions"] == {"all": 0}
+    for stated, single in (({}, frozenset()), ({"all": 2}, frozenset()), ({"all": 0}, frozenset({0}))):
+        with pytest.raises(ValueError, match="moved to it"):
+            replace(drawing, retarget_actions=stated, single_actions=single)
+
+
+def test_section_sources_are_presets_the_lamp_offers() -> None:
+    for end in ("first_section", "second_section"):
+        stated: dict[str, int | None] = {"start": None, "first_section": None, "second_section": None, end: 1}
+        with pytest.raises(ValueError, match="not offered"):
+            NativeEffects({}, **stated)
+
+
+def test_two_section_studio_is_told_where_each_section_comes_from() -> None:
+    sent = catalogue(resolve_for(MODELS["H1771"]))
+    by_id = {preset["id"]: preset["content"] for preset in sent["dual_sections"]}
+    assert by_id[sent["dual_section_first"]]["first"] and by_id[sent["dual_section_second"]]["second"]
 
 
 def test_a_video_contract_names_its_capture_areas() -> None:

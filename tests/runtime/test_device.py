@@ -164,6 +164,7 @@ def _counted(unit, spec, via, read, *, fixed=False, capacity=20):
         yield spec.layer_limits(
             layers=5,
             colours=6,
+            fewest_colours=1,
             brightness_patterns=3,
             blank=BLANK_LAYER,
             brightness_orders=(

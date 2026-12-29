@@ -195,7 +195,7 @@ _FAMILIES = {
     ),
 }
 
-NATIVE = NativeEffects(_FAMILIES, _PRESETS, start=None)
+NATIVE = NativeEffects(_FAMILIES, _PRESETS, start=None, first_section=None, second_section=None)
 
 _ACTIONS = {style.code: style.label for style in PAINT.styles}
 _RINGS = (1, 12, 24, 36, 48, 12)  # centre outwards, one ring to a row
@@ -225,6 +225,7 @@ DRAWING = Drawing(
     duration=Slider(100, 30000, 10000),
     durations=(*range(100, 1000, 100), *range(1000, 30001, 1000)),
     start_action=1,
+    retarget_actions={"all": 1},
     actions={"all": tuple(_ACTIONS)},
     action_names=_ACTIONS,
     slowest=0,

@@ -70,6 +70,7 @@ class LayerLimits:
 
     layers: int
     colours: int  # in each layer
+    fewest_colours: int  # a user may leave a layer with
     brightness_patterns: int  # in each layer
     blank: LayeredLayerSpec  # what a new layer starts as
     brightness_orders: tuple[str, ...]  # their names, by code
@@ -199,9 +200,6 @@ class LayeredPreset:
         return self.editor.layers(self.editor.start())
 
 
-_NO_MOVEMENT = LayeredMovementSpec(0, 0, False, False, 0)
-
-
 def brightness_block(
     brightest: int,
     speed: int,
@@ -220,12 +218,12 @@ def preset_layer(
     brightness_blocks: tuple[LayeredBrightnessBlock, ...],
     colour_speed: int,
     colour_retention: int,
-    priority: int = 0,
-    distribution: tuple[bool, int] = (False, 0),
-    area: tuple[int, int] = (0, 0),
-    brightness_gradient: bool = False,
-    selected_movement: LayeredMovementSpec = _NO_MOVEMENT,
-    overall_movement: LayeredMovementSpec = _NO_MOVEMENT,
+    priority: int,
+    distribution: tuple[bool, int],
+    area: tuple[int, int],
+    brightness_gradient: bool,
+    selected_movement: LayeredMovementSpec,
+    overall_movement: LayeredMovementSpec,
 ) -> LayeredLayerSpec:
     return LayeredLayerSpec(
         LayeredAreaSpec(*area),

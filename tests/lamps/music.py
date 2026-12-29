@@ -3,21 +3,14 @@
 from dataclasses import replace
 
 from custom_components.ha_govee_led_ble.models.vocab import (
-    LONG_STRIP_LIGHTS,
     MUSIC_PALETTE,
     RED,
     MusicCode,
     MusicMode,
     MusicPreset,
     Span,
-    day_and_night,
-    fountain,
-    hopping,
-    piano_keys,
-    separation,
 )
-
-FOUNTAIN_DIRECTIONS = ("clockwise", "counterclockwise", "two_way")
+from tests.lamps.recipes import LONG_STRIP, day_and_night_mode, fountain_mode, hopping_mode, piano_mode, separation_mode
 
 STANDARD_MUSIC_MODES = (
     MusicMode(
@@ -113,39 +106,29 @@ _STANDARD = tuple(
 
 def _piano_keys(lights: int) -> MusicMode:
     """Long strips all start with the same number of keys."""
-    if lights >= LONG_STRIP_LIGHTS:
+    if lights >= LONG_STRIP:
         keys = Span(low=9, high=(lights * 3 + 4) // 5, start=15)
     else:
         keys = Span(low=(lights + 1) // 2, high=lights, start=lights * 3 // 4)
-    speed = 35 if lights > LONG_STRIP_LIGHTS else 10
-    return piano_keys(lights, keys=keys, gradient=False, speed=speed, palette=MUSIC_PALETTE, colours=(1, 8))
+    speed = 35 if lights > LONG_STRIP else 10
+    return piano_mode(lights, keys=keys, speed=speed)
 
 
 def _day_and_night(lights: int) -> MusicMode:
     """Long strips all start with the same number of pieces."""
-    pieces = 7 if lights >= LONG_STRIP_LIGHTS else lights // 2
-    most = (lights + 4) // 5 if lights >= LONG_STRIP_LIGHTS else lights // 2
+    pieces = 7 if lights >= LONG_STRIP else lights // 2
+    most = (lights + 4) // 5 if lights >= LONG_STRIP else lights // 2
     count = Span(low=min(pieces, 1), high=most, start=min(pieces, most))
-    return day_and_night(
-        pieces, count=count, speed=Span(1, 100, 20), gradient=False, palette=MUSIC_PALETTE, colours=(1, 8)
-    )
+    return day_and_night_mode(pieces, count=count, speed=Span(1, 100, 20))
 
 
 def strip_music(lights: int) -> tuple[MusicMode, ...]:
     return (
         *_STANDARD,
-        separation(lights, point=Span(1, 5, 3), gradient=False, palette=MUSIC_PALETTE, colours=(1, 8)),
-        hopping(lights, background=None, brightness=Span(0, 50, 25), palette=MUSIC_PALETTE, colours=(1, 8)),
+        separation_mode(lights),
+        hopping_mode(lights),
         _piano_keys(lights),
-        fountain(
-            lights,
-            fewest_pieces=1,
-            direction="two_way",
-            palette=MUSIC_PALETTE,
-            directions=FOUNTAIN_DIRECTIONS,
-            colours=(1, 8),
-            direction_labels={"two_way": "Two-way"},
-        ),
+        fountain_mode(lights),
         _day_and_night(lights),
         BLOOM,
         SHINY,

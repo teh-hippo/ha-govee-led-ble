@@ -15,12 +15,13 @@ from ..vocab import (
     MusicMode,
     MusicPreset,
     PaletteSpec,
+    PianoKeyCount,
+    SeparationGradient,
     Span,
     day_and_night,
     fountain,
     hopping,
     piano_keys,
-    sensitivity_alone,
     separation,
 )
 
@@ -156,30 +157,98 @@ PLAIN_MUSIC = (
 )
 
 
+_LONG_STRIP = 30  # lights
+
+
+def _separation(lights: int) -> MusicMode:
+    speeds = SeparationGradient(99, 98) if lights >= _LONG_STRIP else SeparationGradient(97, 94)
+    return separation(
+        code=MusicCode.separation,
+        label=music_labels.SEPARATION,
+        point=Span(1, 5, 3),
+        gradient=False,
+        speeds=speeds,
+        palette=MUSIC_PALETTE,
+        colours=(1, 8),
+        sensitivity_alone=True,
+    )
+
+
+def _hopping(lights: int) -> MusicMode:
+    return hopping(
+        code=MusicCode.hopping,
+        label=music_labels.HOPPING,
+        background=None,
+        brightness=Span(0, 50, 25),
+        speed=98,
+        piece_length=(1, 3),
+        piece_count=(max(1, (lights * 6 + 49) // 50), max(1, (lights * 2 + 4) // 5)),
+        palette=MUSIC_PALETTE,
+        colours=(1, 8),
+        sensitivity_alone=True,
+    )
+
+
+def _off_maximum(minimum: int, keys: int) -> int:
+    return max(minimum, keys // 2)
+
+
+def _fountain(lights: int) -> MusicMode:
+    if lights >= _LONG_STRIP:
+        straight, two_way, speed = (3, (lights * 8 + 49) // 50), (2, (lights + 9) // 10), 85
+    else:
+        straight, two_way, speed = (1, max(1, lights // 3)), (1, max(1, lights // 4)), 80
+    return fountain(
+        code=MusicCode.fountain,
+        label=music_labels.FOUNTAIN,
+        pieces={"clockwise": straight, "counterclockwise": straight, "two_way": two_way},
+        directions=FOUNTAIN_DIRECTIONS,
+        direction="two_way",
+        direction_labels={"two_way": "Two-way"},
+        speed=speed,
+        palette=MUSIC_PALETTE,
+        colours=(1, 8),
+        sensitivity_alone=True,
+    )
+
+
 def _piano_keys(lights: int) -> MusicMode:
     keys = Span(low=9, high=lights * 3 // 5, start=15)
-    return piano_keys(lights, keys=keys, gradient=False, speed=35, palette=MUSIC_PALETTE, colours=(1, 8))
+    fewest_off = 1 if lights >= _LONG_STRIP else max(1, (lights + 3) // 4)
+    return piano_keys(
+        code=MusicCode.piano_keys,
+        label=music_labels.PIANO_KEYS,
+        keys=keys,
+        gradient=False,
+        speed=35,
+        count=PianoKeyCount(fewest_off, _off_maximum),
+        palette=MUSIC_PALETTE,
+        colours=(1, 8),
+        sensitivity_alone=True,
+    )
 
 
 def _day_and_night(lights: int) -> MusicMode:
     count = Span(low=1, high=lights // 5, start=7)
-    return day_and_night(7, count=count, speed=Span(1, 100, 20), gradient=False, palette=MUSIC_PALETTE, colours=(1, 8))
+    return day_and_night(
+        7,
+        code=MusicCode.day_and_night,
+        label=music_labels.DAY_AND_NIGHT,
+        count=count,
+        speed=Span(1, 100, 20),
+        gradient=False,
+        palette=MUSIC_PALETTE,
+        colours=(1, 8),
+        sensitivity_alone=True,
+    )
 
 
 def uploaded_effects(lights: int) -> tuple[MusicMode, ...]:
-    return sensitivity_alone(
-        separation(lights, point=Span(1, 5, 3), gradient=False, palette=MUSIC_PALETTE, colours=(1, 8)),
-        hopping(lights, background=None, brightness=Span(0, 50, 25), palette=MUSIC_PALETTE, colours=(1, 8)),
+    return (
+        _separation(lights),
+        _hopping(lights),
         _piano_keys(lights),
-        fountain(
-            lights,
-            fewest_pieces=1,
-            direction="two_way",
-            palette=MUSIC_PALETTE,
-            directions=FOUNTAIN_DIRECTIONS,
-            direction_labels={"two_way": "Two-way"},
-            colours=(1, 8),
-        ),
+        _fountain(lights),
         _day_and_night(lights),
         MusicMode(
             "bloom",
@@ -192,7 +261,7 @@ def uploaded_effects(lights: int) -> tuple[MusicMode, ...]:
             label=music_labels.BLOOM,
             palette_range=(1, 8),
             default_calm=False,
-            sensitivity_alone=False,
+            sensitivity_alone=True,
         ),
         MusicMode(
             "shiny",
@@ -208,7 +277,7 @@ def uploaded_effects(lights: int) -> tuple[MusicMode, ...]:
             label=music_labels.SHINY,
             palette_range=(1, 8),
             default_calm=False,
-            sensitivity_alone=False,
+            sensitivity_alone=True,
         ),
     )
 
@@ -223,6 +292,7 @@ PALETTE = PaletteSpec(
             combines=True,
             speed_default=50,
             start="whole",
+            style_label="Style",
         ),
         PALETTE_JUMPING.offer(
             "whole",
@@ -231,6 +301,7 @@ PALETTE = PaletteSpec(
             combines=True,
             speed_default=50,
             start="whole",
+            style_label="Style",
         ),
         PALETTE_BLINKING.offer(
             "whole",
@@ -240,6 +311,7 @@ PALETTE = PaletteSpec(
             combines=True,
             speed_default=50,
             start="whole",
+            style_label="Style",
         ),
         PALETTE_MARQUEE.offer(
             "all",
@@ -249,6 +321,7 @@ PALETTE = PaletteSpec(
             combines=True,
             speed_default=50,
             start="all",
+            style_label="Style",
         ),
         PALETTE_MUSIC.offer(
             "rhythm",
@@ -258,6 +331,7 @@ PALETTE = PaletteSpec(
             combines=False,
             speed_default=50,
             start="rhythm",
+            style_label="Style",
         ),
     ),
     basic_speed_min=1,

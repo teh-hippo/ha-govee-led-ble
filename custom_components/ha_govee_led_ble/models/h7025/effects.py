@@ -111,6 +111,7 @@ def _family(
         rate="speed",
         palette_min=1,
         palette_max=8,
+        style_label="Style",
     )
 
 
@@ -128,6 +129,7 @@ PALETTE = PaletteSpec(
             combines=True,
             speed_default=50,
             start="whole",
+            style_label="Style",
         ),
         PALETTE_JUMPING.offer(
             "whole",
@@ -136,6 +138,7 @@ PALETTE = PaletteSpec(
             combines=True,
             speed_default=50,
             start="whole",
+            style_label="Style",
         ),
         PALETTE_BLINKING.offer(
             "whole",
@@ -145,6 +148,7 @@ PALETTE = PaletteSpec(
             combines=True,
             speed_default=50,
             start="whole",
+            style_label="Style",
         ),
         PALETTE_MARQUEE.offer(
             "all",
@@ -154,6 +158,7 @@ PALETTE = PaletteSpec(
             combines=True,
             speed_default=50,
             start="all",
+            style_label="Style",
         ),
         PALETTE_FLOW.offer(
             "clockwise",
@@ -162,6 +167,7 @@ PALETTE = PaletteSpec(
             combines=True,
             speed_default=50,
             start="clockwise",
+            style_label="Style",
         ),
         PALETTE_STREAM.offer(
             "clockwise",
@@ -170,6 +176,7 @@ PALETTE = PaletteSpec(
             combines=True,
             speed_default=50,
             start="clockwise",
+            style_label="Style",
         ),
         _family(
             12,

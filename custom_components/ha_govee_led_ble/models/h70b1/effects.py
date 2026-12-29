@@ -263,6 +263,7 @@ _SMUDGE = _CurtainFamily(
     ),
     palette_max=8,
     start_style=int(_WIRE.SmudgeStyle.graffiti),
+    style_label="Style",
 )
 
 
@@ -383,6 +384,7 @@ _UNDULATE = _CurtainFamily(
     ),
     palette_max=8,
     start_style=int(_WIRE.UndulateStyle.rhythm),
+    style_label="Style",
 )
 
 _SPIN = _CurtainFamily(
@@ -414,6 +416,7 @@ _SPIN = _CurtainFamily(
     ),
     palette_max=8,
     start_style=int(_WIRE.SpinStyle.lollipop),
+    style_label="Style",
 )
 
 _D = _WIRE.EffectDirection
@@ -552,6 +555,7 @@ _FLOW = _CurtainFamily(
     ),
     palette_max=8,
     start_style=int(_WIRE.FlowStyle.flexing),
+    style_label="Style",
 )
 
 
@@ -665,6 +669,7 @@ _RANDOM = _CurtainFamily(
     ),
     palette_max=8,
     start_style=int(_WIRE.RandomStyle.bouncing_ball),
+    style_label="Style",
 )
 
 
@@ -717,6 +722,7 @@ _STACKING = _CurtainFamily(
     ),
     palette_max=8,
     start_style=int(_WIRE.StackingStyle.layer),
+    style_label="Style",
 )
 
 _TRACING = tuple(_D(code) for code in range(int(_D.snake_from_bottom_left), int(_D.spread_clockwise) + 1))
@@ -783,6 +789,7 @@ _LINEARITY = _CurtainFamily(
     ),
     palette_max=8,
     start_style=int(_WIRE.LinearityStyle.pixel),
+    style_label="Style",
 )
 
 PALETTE = PaletteSpec(

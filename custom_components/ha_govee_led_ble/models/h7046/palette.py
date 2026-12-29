@@ -37,8 +37,8 @@ class ChromaticFamily(OwnPaletteFamily):
             **({"switch_label": self.switch, "switch_default": self.enabled} if self.switch else {}),
             **(
                 {
-                    "style_label": "Direction",  # its styles are ways the smudge travels
                     "line_width": {
+                        "label": "Line width",
                         "options": [{"value": value, "label": label} for value, label in _LINE_WIDTHS.items()],
                         "default": self.width,
                     },

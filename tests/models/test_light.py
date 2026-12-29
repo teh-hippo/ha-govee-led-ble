@@ -4,7 +4,10 @@ from unittest.mock import patch
 
 import pytest
 from homeassistant.components.bluetooth import BluetoothServiceInfo
+from homeassistant.const import STATE_ON
+from homeassistant.core import State
 from homeassistant.data_entry_flow import FlowResultType
+from pytest_homeassistant.common import mock_restore_cache_with_extra_data
 from pytest_homeassistant.components.bluetooth import inject_bluetooth_service_info
 
 from custom_components.ha_govee_led_ble.const import DOMAIN
@@ -45,3 +48,15 @@ async def test_an_advertisement_for_other_listed_rules_reloads_the_entry(hass, s
         await hass.async_block_till_done()
     reload.assert_called_once_with(entry.entry_id)
     assert len(lamp.written) == written
+
+
+@pytest.mark.parametrize("lamp", ["H6093"], indirect=True)
+async def test_a_stored_white_is_ignored_without_white_control(hass, setup_entry, lamp) -> None:
+    sku = lamp.speaks.model.sku
+    entity = f"light.govee_{sku.lower()}"
+    attributes = {"color_mode": "color_temp", "color_temp_kelvin": 2700, "effect": "off"}
+    mock_restore_cache_with_extra_data(hass, [(State(entity, STATE_ON, attributes), {})])
+
+    await setup_entry(sku)
+
+    assert hass.states.get(entity) is not None

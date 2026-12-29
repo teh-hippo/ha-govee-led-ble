@@ -50,6 +50,10 @@ export class AdvancedEffectEditorController {
     return !!this.content && !!this.limits && this.content.layers.length < this.limits.layers;
   }
 
+  public get fewestColours(): number {
+    return this.limits?.fewest_colours ?? 0;
+  }
+
   public get colourLimit(): number {
     return this.limits?.colours ?? 0;
   }

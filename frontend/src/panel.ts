@@ -1001,7 +1001,8 @@ export class GoveeLedEffectStudio extends LitElement {
       return html`${this.renderEditorHeading()}<section class="card">
         ${renderDualSections(this.content, this.model.modelCatalogue?.dual_sections ?? [], this.editorDisabled,
           (content, interaction) => this.editor.customContentChanged(content, interaction),
-          this.model.modelCatalogue?.dual_section_start)}
+          { start: this.model.modelCatalogue?.dual_section_start, first: this.model.modelCatalogue?.dual_section_first,
+            second: this.model.modelCatalogue?.dual_section_second })}
       </section>`;
     }
     const editor = customEffectEditorForKind(this.content.kind);
@@ -1630,7 +1631,7 @@ export class GoveeLedEffectStudio extends LitElement {
         .disabled=${this.editorDisabled}
         .limits=${this.model.modelCatalogue?.layer_limits ?? undefined}
         .templates=${this.model.modelCatalogue?.layered?.templates ?? []}
-        .segmentCount=${this.model.selectedDevice?.segment_count ?? 1}
+        .segmentCount=${this.model.selectedDevice!.segment_count}
         @content-changed=${(
           event: CustomEvent<{
             content: AdvancedContent;

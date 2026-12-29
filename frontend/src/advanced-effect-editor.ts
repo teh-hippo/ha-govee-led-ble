@@ -301,7 +301,7 @@ export class GoveeAdvancedEffectEditor extends LitElement {
         <h3 class="section-title">Colours</h3>
         <govee-palette-editor
           .palette=${layer.palette}
-          .minColours=${1}
+          .minColours=${this.controller.fewestColours}
           .maxColours=${this.controller.colourLimit}
           .disabled=${this.disabled}
           @palette-changed=${(event: CustomEvent<{ palette: RGB[] }>) =>

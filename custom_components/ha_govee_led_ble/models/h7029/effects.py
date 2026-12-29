@@ -1,10 +1,19 @@
 """Palette and layered effects for the bulb string."""
 
+from ...protocol.writers.effect_bodies import QuantitySelection, RandomSelection
 from ..layer_patterns import edit_ribbon, edit_spin
-from ..layered_presets import Colours, Level, TemplateEditor
+from ..layered_presets import (
+    Colours,
+    LayeredAreaSpec,
+    LayeredBrightnessBlock,
+    LayeredDistributionSpec,
+    LayeredLayerSpec,
+    LayeredMovementSpec,
+    Level,
+    TemplateEditor,
+)
 from ..vocab import (
     BLUE,
-    BULB_RIBBON,
     GREEN,
     MUSIC_PALETTE,
     RED,
@@ -12,7 +21,6 @@ from ..vocab import (
     PaletteFamily,
     PaletteSpec,
     PaletteSubstyle,
-    bulb_spin_layers,
 )
 
 _WHOLE = PaletteSubstyle(0, "whole", "Whole")
@@ -41,6 +49,7 @@ PALETTE = PaletteSpec(
             speed_default=50,
             rate="speed",
             start_style=0,
+            style_label="Style",
         ),
         PaletteFamily(
             1,
@@ -53,6 +62,7 @@ PALETTE = PaletteSpec(
             speed_default=50,
             rate="speed",
             start_style=0,
+            style_label="Style",
         ),
         PaletteFamily(
             2,
@@ -65,6 +75,7 @@ PALETTE = PaletteSpec(
             speed_default=50,
             rate="speed",
             start_style=0,
+            style_label="Style",
         ),
         PaletteFamily(
             3,
@@ -77,6 +88,7 @@ PALETTE = PaletteSpec(
             speed_default=50,
             rate="speed",
             start_style=3,
+            style_label="Style",
         ),
         PaletteFamily(
             8,
@@ -89,6 +101,7 @@ PALETTE = PaletteSpec(
             speed_default=50,
             rate="speed",
             start_style=9,
+            style_label="Style",
         ),
         PaletteFamily(
             9,
@@ -101,6 +114,7 @@ PALETTE = PaletteSpec(
             speed_default=50,
             rate="speed",
             start_style=9,
+            style_label="Style",
         ),
         PaletteFamily(
             10,
@@ -114,6 +128,7 @@ PALETTE = PaletteSpec(
             speed_default=50,
             rate="speed",
             start_style=0,
+            style_label="Style",
         ),
     ),
     combined_speed_min=1,
@@ -125,20 +140,73 @@ PALETTE = PaletteSpec(
 _COLOURS = Colours("Colours", 1, 8, start=MUSIC_PALETTE)
 _SPIN = (_COLOURS, Level("Speed", 150, 250, start=248))
 _RIBBON = (_COLOURS, Level("Speed", 150, 253, start=202))
+_STILL = LayeredMovementSpec(0, 0, False, False, 128)
+_RIBBON_LAYERS = (
+    LayeredLayerSpec(
+        area=LayeredAreaSpec(0, 0),
+        brightness_gradient=True,
+        brightness_blocks=(LayeredBrightnessBlock(0, 202, 0, 0, 255, 25),) * 2,
+        colour_retention=10,
+        colour_speed=202,
+        distribution=LayeredDistributionSpec(False, 2),
+        overall_movement=LayeredMovementSpec(0, 0, False, False, 0),
+        palette=MUSIC_PALETTE,
+        priority=4,
+        selected_movement=_STILL,
+        selection=RandomSelection(10, 5),
+    ),
+    LayeredLayerSpec(
+        area=LayeredAreaSpec(0, 0),
+        brightness_gradient=False,
+        brightness_blocks=(LayeredBrightnessBlock(20, 202, 20, 0, 196, 116),),
+        colour_retention=10,
+        colour_speed=202,
+        distribution=LayeredDistributionSpec(False, 0),
+        overall_movement=_STILL,
+        palette=MUSIC_PALETTE,
+        priority=1,
+        selected_movement=_STILL,
+        selection=QuantitySelection(1),
+    ),
+)
+
+
+def _spin_layers(directions: tuple[int, ...], *, brightness_order: int) -> tuple[LayeredLayerSpec, ...]:
+    """One layer for each pair of tenths, each turning its own way."""
+    return tuple(
+        LayeredLayerSpec(
+            area=LayeredAreaSpec(index * 2, 2),
+            brightness_gradient=True,
+            brightness_blocks=(LayeredBrightnessBlock(10, 128, 10, brightness_order, 255, scope),),
+            colour_retention=20,
+            colour_speed=speed,
+            distribution=LayeredDistributionSpec(False, 0),
+            overall_movement=_STILL,
+            palette=MUSIC_PALETTE,
+            priority=0,
+            selected_movement=LayeredMovementSpec(direction, 0, True, True, 248),
+            selection=QuantitySelection(1),
+        )
+        for index, (scope, speed, direction) in enumerate(
+            zip((126, 24, 25, 25), (243, 243, 242, 243), directions, strict=True)
+        )
+    )
+
+
 LAYERS = (
     LayeredPreset(
         17,
         "Spin 1",
         "advanced",
-        TemplateEditor(bulb_spin_layers((3, 1, 3, 1), brightness_order=2), edit_spin, _SPIN),
+        TemplateEditor(_spin_layers((3, 1, 3, 1), brightness_order=2), edit_spin, _SPIN),
         scene_code=510,
     ),
     LayeredPreset(
         18,
         "Spin 2",
         "advanced",
-        TemplateEditor(bulb_spin_layers((1, 3, 1, 3), brightness_order=2), edit_spin, _SPIN),
+        TemplateEditor(_spin_layers((1, 3, 1, 3), brightness_order=2), edit_spin, _SPIN),
         scene_code=510,
     ),
-    LayeredPreset(19, "Ribbon", "advanced", TemplateEditor(BULB_RIBBON, edit_ribbon, _RIBBON), scene_code=509),
+    LayeredPreset(19, "Ribbon", "advanced", TemplateEditor(_RIBBON_LAYERS, edit_ribbon, _RIBBON), scene_code=509),
 )

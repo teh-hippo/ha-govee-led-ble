@@ -14,4 +14,6 @@ BLANK_LAYER = preset_layer(
     distribution=(False, 1),
     selected_movement=LayeredMovementSpec(0, 1, False, False, 128),
     overall_movement=LayeredMovementSpec(0, 1, False, False, 128),
+    priority=0,
+    brightness_gradient=False,
 )

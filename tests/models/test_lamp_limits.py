@@ -1,5 +1,6 @@
 """A lamp that states a different limit, starting value or menu gets it."""
 
+import importlib
 from dataclasses import replace
 from io import BytesIO
 from types import SimpleNamespace
@@ -14,10 +15,10 @@ from custom_components.ha_govee_led_ble.models.editing import EffectError, Refus
 from custom_components.ha_govee_led_ble.models.effects import NativeEffects
 from custom_components.ha_govee_led_ble.models.lamp_presets import DevicePresets, PresetEdit, StoredScene
 from custom_components.ha_govee_led_ble.models.music import MusicParameterSpec, bind_music, music_for_parts
-from custom_components.ha_govee_led_ble.models.music_effects import fountain, separation
+from custom_components.ha_govee_led_ble.models.music_effects import SeparationGradient, fountain, separation
 from custom_components.ha_govee_led_ble.models.music_replies import BarColours
 from custom_components.ha_govee_led_ble.models.part_status import individual_switches
-from custom_components.ha_govee_led_ble.models.product import Music, Operations, Video
+from custom_components.ha_govee_led_ble.models.product import Music, Operations, Reports, Video
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.static_colour import flagged, send_section_rgb
 from custom_components.ha_govee_led_ble.models.video import (
@@ -33,8 +34,10 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     LOW_BRIGHTNESS_DETECTION,
     SAME_TONE_DETECTION,
     BlankScreenTimerChoices,
+    Control,
     KelvinRange,
     MusicCode,
+    MusicMode,
     Span,
     VideoSettings,
     WhiteBalanceGains,
@@ -106,17 +109,34 @@ def test_a_lamp_states_its_layer_fit() -> None:
     assert resolve_for(replace(HRGBIC, describe=describe)).geometry.layer_fit == fit
 
 
+def _separation(colours: tuple[int, int], sensitivity_alone: bool = False) -> MusicMode:
+    return separation(
+        code=MusicCode.separation,
+        label="Separation",
+        point=Span(1, 5, 3),
+        gradient=False,
+        speeds=SeparationGradient(99, 98),
+        palette=PALETTE,
+        colours=colours,
+        sensitivity_alone=sensitivity_alone,
+    )
+
+
 def test_music_takes_the_palette_and_directions_the_lamp_states() -> None:
-    mode = separation(30, point=Span(1, 5, 3), gradient=False, palette=PALETTE, colours=(1, 8))
+    mode = _separation((1, 8))
     assert mode.preset is not None and mode.preset.palette == PALETTE
+    assert _separation((1, 8), sensitivity_alone=True).sensitivity_alone
     flow = fountain(
-        30,
-        fewest_pieces=1,
+        code=MusicCode.fountain,
+        label="Fountain",
+        pieces={"clockwise": (3, 5)},
+        speed=85,
         direction="clockwise",
         palette=PALETTE,
         directions=("clockwise",),
         colours=(1, 8),
         direction_labels={"two_way": "Two-way"},
+        sensitivity_alone=False,
     )
     assert flow.code == MusicCode.fountain
     assert flow.preset is not None and flow.preset.palette == PALETTE
@@ -135,7 +155,7 @@ def test_a_lamp_is_asked_for_a_register_with_its_own_query() -> None:
 
 
 def test_part_music_starts_with_the_palette_the_lamp_states() -> None:
-    mode = separation(30, point=Span(1, 5, 3), gradient=False, palette=PALETTE, colours=(1, 8))
+    mode = _separation((1, 8))
     combined = music_for_parts(
         "both",
         MusicCode.separation,
@@ -144,6 +164,7 @@ def test_part_music_starts_with_the_palette_the_lamp_states() -> None:
         palette=PALETTE,
         colours=(1, 8),
         ring="separation",
+        sensitivity_alone=False,
     )
     assert combined.preset is not None and combined.preset.palette == PALETTE
 
@@ -181,9 +202,10 @@ def test_a_picture_starts_with_the_sound_and_saturation_bounds_the_lamp_states()
 
 def test_white_balance_starts_where_the_lamp_states() -> None:
     gains = (WhiteBalanceGains(1, 2), WhiteBalanceGains(3, 4), WhiteBalanceGains(5, 6))
-    assert WhiteBalanceSteps(gains, adjustable=True, start=3).control["default"] == 3
+    control = WhiteBalanceSteps(gains, adjustable=True, start=3, end_labels=("Blue", "Red")).control
+    assert control == {"default": 3, "endpoints": ["Blue", "Red"]}
     with pytest.raises(ValueError, match="off the scale"):
-        WhiteBalanceSteps(gains, adjustable=True, start=4)
+        WhiteBalanceSteps(gains, adjustable=True, start=4, end_labels=("Blue", "Red"))
 
 
 def test_a_self_reported_white_balance_starts_where_the_lamp_states() -> None:
@@ -256,7 +278,7 @@ def test_video_switches_start_as_the_lamp_states(start: bool) -> None:
 
 
 def test_a_music_palette_is_held_only_to_what_one_byte_counts() -> None:
-    mode = separation(30, point=Span(1, 5, 3), gradient=False, palette=PALETTE, colours=(1, 255))
+    mode = _separation((1, 255))
     assert mode.palette_range == (1, 255)
     with pytest.raises(ValueError, match="palette range"):
         replace(mode, palette_range=(1, 256))
@@ -473,4 +495,28 @@ def test_a_lamp_that_keeps_its_sensitivity_is_sent_the_value_it_states(monkeypat
 
 def test_a_new_native_design_starts_on_a_preset_the_lamp_offers() -> None:
     with pytest.raises(ValueError, match="starting preset is not offered"):
-        NativeEffects({}, start=1)
+        NativeEffects({}, start=1, first_section=None, second_section=None)
+
+
+def test_every_lamp_that_takes_a_light_count_states_the_counts() -> None:
+    lamps = 0
+    for product in MODELS.values():
+        for variant in product.variants:
+            model = product._describe(variant.unit, Reports(None, None), ())
+            if Control.LIGHT_COUNT in model.controls:
+                lamps += 1
+                assert model.installation is not None and model.installation.counts, product.sku
+    assert lamps
+
+
+@pytest.mark.parametrize("sku", ["h6117", "h6125", "h6127"])
+def test_a_short_strip_counts_its_fountain_pieces_from_its_own_length(sku: str) -> None:
+    music = importlib.import_module(f"custom_components.ha_govee_led_ble.models.{sku}.music")
+    modes = {mode.slug: mode for mode in music.uploaded_effects(15)}
+    fountain_mode = modes["fountain"]
+
+    assert fountain_mode.preset is not None and fountain_mode.preset.settings["speed"] == 80
+    direction = fountain_mode.parameters["direction"]
+    straight = direction.settings("direction", "clockwise")
+    two_way = direction.settings("direction", "two_way")
+    assert max(straight.values()) == 5 and max(two_way.values()) == 3

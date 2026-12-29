@@ -44,6 +44,7 @@ _LAVA = PaletteFamily(
     speed_default=50,
     rate="speed",
     start_style=0,
+    style_label="Style",
 )
 
 _WALL = PaletteFamily(
@@ -57,6 +58,7 @@ _WALL = PaletteFamily(
     speed_default=50,
     rate="speed",
     start_style=0,
+    style_label="Style",
 )
 
 _GLOW = PaletteFamily(
@@ -73,6 +75,7 @@ _GLOW = PaletteFamily(
     speed_default=50,
     rate="speed",
     start_style=0,
+    style_label="Style",
 )
 
 _CHASE = PaletteFamily(
@@ -86,6 +89,7 @@ _CHASE = PaletteFamily(
     speed_default=50,
     rate="speed",
     start_style=0,
+    style_label="Style",
 )
 
 
@@ -136,6 +140,7 @@ _WHOLE = (
         speed_default=50,
         rate="speed",
         start_style=89,
+        style_label="Style",
     ),
     PaletteFamily(
         107,
@@ -148,6 +153,7 @@ _WHOLE = (
         speed_default=50,
         rate="speed",
         start_style=89,
+        style_label="Style",
     ),
     PaletteFamily(
         108,
@@ -160,6 +166,7 @@ _WHOLE = (
         speed_default=50,
         rate="speed",
         start_style=13,
+        style_label="Style",
     ),
     _LAVA,
     _WALL,
@@ -174,6 +181,7 @@ _WHOLE = (
         speed_default=50,
         rate="speed",
         start_style=89,
+        style_label="Style",
     ),
     _GLOW,
     PaletteFamily(
@@ -191,6 +199,7 @@ _WHOLE = (
         speed_default=50,
         rate="speed",
         start_style=0,
+        style_label="Style",
     ),
     _CHASE,
 )
@@ -206,6 +215,7 @@ _COMBINED = (
         speed_default=50,
         rate="speed",
         start_style=89,
+        style_label="Style",
     ),
     PaletteFamily(
         107,
@@ -218,6 +228,7 @@ _COMBINED = (
         speed_default=50,
         rate="speed",
         start_style=0,
+        style_label="Style",
     ),
     PaletteFamily(
         108,
@@ -230,6 +241,7 @@ _COMBINED = (
         speed_default=50,
         rate="speed",
         start_style=13,
+        style_label="Style",
     ),
     _LAVA,
     _WALL,
@@ -246,6 +258,7 @@ _COMBINED = (
         speed_default=50,
         rate="speed",
         start_style=0,
+        style_label="Style",
     ),
 )
 

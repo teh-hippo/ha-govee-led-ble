@@ -153,6 +153,7 @@ def music_for_parts(
     label: str,
     palette: tuple[Rgb, ...],
     colours: tuple[int, int],
+    sensitivity_alone: bool,
     **defaults: str,
 ) -> MusicMode:
     """A mode that plays one effect on each named part."""
@@ -177,7 +178,7 @@ def music_for_parts(
         supports_calm=False,
         label=label,
         default_calm=False,
-        sensitivity_alone=False,
+        sensitivity_alone=sensitivity_alone,
     )
 
 

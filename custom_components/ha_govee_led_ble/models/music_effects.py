@@ -2,12 +2,11 @@
 
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, replace
+from enum import IntEnum
 
 from ..protocol.writers.counted_palette_music import CountedPaletteMusic
-from . import music_labels
 from .music import (
     NO_COLOUR,
-    MusicCode,
     MusicMode,
     MusicParameterSpec,
     MusicPreset,
@@ -16,45 +15,46 @@ from .music import (
     check_music_parameters,
 )
 
-LONG_STRIP_LIGHTS = 30
 _CHANNEL_MAX = 0xFF
 _RGB_CHANNELS = 3
-
-
-def sensitivity_alone(*modes: MusicMode) -> tuple[MusicMode, ...]:
-    """The same effects, on a lamp that changes their sensitivity without a new upload."""
-    return tuple(replace(mode, sensitivity_alone=True) for mode in modes)
+_START_POINTS = ("clockwise", "two_way", "counterclockwise")  # in the order of their wire numbers
 
 
 @dataclass(frozen=True)
 class SeparationGradient:
-    lights: int
+    speed: int
+    blended_speed: int
 
     def __call__(self, gradient: bool) -> Mapping[str, int]:
-        if self.lights >= LONG_STRIP_LIGHTS:
-            return {"gradient": int(gradient), "speed": 98 if gradient else 99}
-        return {"gradient": int(gradient), "speed": 94 if gradient else 97}
+        return {"gradient": int(gradient), "speed": self.blended_speed if gradient else self.speed}
 
 
 def separation(
-    lights: int, *, palette: tuple[Rgb, ...], point: Span, gradient: bool, colours: tuple[int, int]
+    *,
+    code: IntEnum,
+    label: str,
+    palette: tuple[Rgb, ...],
+    point: Span,
+    gradient: bool,
+    speeds: SeparationGradient,
+    colours: tuple[int, int],
+    sensitivity_alone: bool,
 ) -> MusicMode:
-    fade = SeparationGradient(lights)
     return MusicMode(
         "separation",
-        MusicCode.separation,
-        MusicPreset(palette, {"point": point.start, **fade(gradient)}),
+        code,
+        MusicPreset(palette, {"point": point.start, **speeds(gradient)}),
         palette_range=colours,
         parameters={
             "point": MusicParameterSpec.number(point, counted=True),
-            "gradient": MusicParameterSpec("switch", gradient, writes=fade),
+            "gradient": MusicParameterSpec("switch", gradient, writes=speeds),
         },
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
-        label=music_labels.SEPARATION,
+        label=label,
         default_calm=False,
-        sensitivity_alone=False,
+        sensitivity_alone=sensitivity_alone,
     )
 
 
@@ -67,21 +67,32 @@ def _hopping_brightness(level: int) -> Mapping[str, int]:
 
 
 def hopping(
-    lights: int, *, palette: tuple[Rgb, ...], background: Rgb | None, brightness: Span, colours: tuple[int, int]
+    *,
+    code: IntEnum,
+    label: str,
+    palette: tuple[Rgb, ...],
+    background: Rgb | None,
+    brightness: Span,
+    speed: int,
+    piece_length: tuple[int, int],
+    piece_count: tuple[int, int],
+    colours: tuple[int, int],
+    sensitivity_alone: bool,
 ) -> MusicMode:
+    """`piece_length` and `piece_count` are each a least and a most."""
     return MusicMode(
         "hopping",
-        MusicCode.hopping,
+        code,
         MusicPreset(
             palette,
             {
                 **_hopping_background(background),
                 **_hopping_brightness(brightness.start),
-                "speed": 98,
-                "piece_length_min": 1,
-                "piece_length_max": 3,
-                "piece_count_min": max(1, (lights * 6 + 49) // 50),
-                "piece_count_max": max(1, (lights * 2 + 4) // 5),
+                "speed": speed,
+                "piece_length_min": piece_length[0],
+                "piece_length_max": piece_length[1],
+                "piece_count_min": piece_count[0],
+                "piece_count_max": piece_count[1],
             },
         ),
         parameters={
@@ -92,39 +103,40 @@ def hopping(
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
-        label=music_labels.HOPPING,
+        label=label,
         default_calm=False,
-        sensitivity_alone=False,
+        sensitivity_alone=sensitivity_alone,
     )
-
-
-def piano_off_minimum(lights: int) -> int:
-    return 1 if lights >= LONG_STRIP_LIGHTS else max(1, (lights + 3) // 4)
-
-
-def piano_off_maximum(minimum: int, keys: int) -> int:
-    return max(minimum, keys // 2)
 
 
 @dataclass(frozen=True)
 class PianoKeyCount:
     off_minimum: int
+    off_maximum: Callable[[int, int], int]  # from the fewest and the chosen keys
 
     def __call__(self, keys: int) -> Mapping[str, int]:
         return {
             "key_count": keys,
             "off_minimum": self.off_minimum,
-            "off_maximum": piano_off_maximum(self.off_minimum, keys),
+            "off_maximum": self.off_maximum(self.off_minimum, keys),
         }
 
 
 def piano_keys(
-    lights: int, *, palette: tuple[Rgb, ...], keys: Span, gradient: bool, speed: int, colours: tuple[int, int]
+    *,
+    code: IntEnum,
+    label: str,
+    palette: tuple[Rgb, ...],
+    keys: Span,
+    gradient: bool,
+    speed: int,
+    count: PianoKeyCount,
+    colours: tuple[int, int],
+    sensitivity_alone: bool,
 ) -> MusicMode:
-    count = PianoKeyCount(piano_off_minimum(lights))
     return MusicMode(
         "piano_keys",
-        MusicCode.piano_keys,
+        code,
         MusicPreset(palette, {"gradient": int(gradient), "speed": speed, **count(keys.start)}),
         parameters={
             "gradient": MusicParameterSpec("switch", gradient),
@@ -134,44 +146,39 @@ def piano_keys(
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
-        label=music_labels.PIANO_KEYS,
+        label=label,
         default_calm=False,
-        sensitivity_alone=False,
+        sensitivity_alone=sensitivity_alone,
     )
 
 
 @dataclass(frozen=True)
 class FountainDirection:
-    lights: int
-    fewest_pieces: int
+    pieces: Mapping[str, tuple[int, int]]  # length and number of pieces in each direction
 
     def __call__(self, direction: str) -> Mapping[str, int]:
-        two_way = direction == "two_way"
-        start = ("clockwise", "two_way", "counterclockwise").index(direction)
-        if self.lights < LONG_STRIP_LIGHTS:
-            length, count = 1, max(self.fewest_pieces, self.lights // (4 if two_way else 3))
-        elif two_way:
-            length, count = 2, (self.lights + 9) // 10
-        else:
-            length, count = 3, (self.lights * 8 + 49) // 50
-        return {"start_point": start, "piece_len": length, "piece_num": count}
+        length, number = self.pieces[direction]
+        return {"start_point": _START_POINTS.index(direction), "piece_len": length, "piece_num": number}
 
 
 def fountain(
-    lights: int,
     *,
+    code: IntEnum,
+    label: str,
     palette: tuple[Rgb, ...],
+    pieces: Mapping[str, tuple[int, int]],
     directions: tuple[str, ...],
     direction: str,
     direction_labels: Mapping[str, str],
-    fewest_pieces: int,
+    speed: int,
     colours: tuple[int, int],
+    sensitivity_alone: bool,
 ) -> MusicMode:
-    flow = FountainDirection(lights, fewest_pieces)
+    flow = FountainDirection(pieces)
     return MusicMode(
         "fountain",
-        MusicCode.fountain,
-        MusicPreset(palette, {**flow(direction), "speed": 85 if lights >= LONG_STRIP_LIGHTS else 80}),
+        code,
+        MusicPreset(palette, {**flow(direction), "speed": speed}),
         parameters={
             "direction": MusicParameterSpec(
                 "select", direction, options=directions, writes=flow, labels=direction_labels
@@ -181,9 +188,9 @@ def fountain(
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
-        label="Fountain",
+        label=label,
         default_calm=False,
-        sensitivity_alone=False,
+        sensitivity_alone=sensitivity_alone,
     )
 
 
@@ -192,13 +199,22 @@ def _segment_count(count: int) -> Mapping[str, int]:
 
 
 def day_and_night(
-    pieces: int, *, palette: tuple[Rgb, ...], count: Span | None, speed: Span, gradient: bool, colours: tuple[int, int]
+    pieces: int,
+    *,
+    code: IntEnum,
+    label: str,
+    palette: tuple[Rgb, ...],
+    count: Span | None,
+    speed: Span,
+    gradient: bool,
+    colours: tuple[int, int],
+    sensitivity_alone: bool,
 ) -> MusicMode:
     """`count` limits a chosen number of pieces; without it the number stays as it starts."""
     counted = {} if count is None else {"segment_count": MusicParameterSpec.number(count, _segment_count, counted=True)}
     return MusicMode(
         "day_and_night",
-        MusicCode.day_and_night,
+        code,
         MusicPreset(palette, {"piece_count": pieces, "speed": speed.start, "gradient": int(gradient)}),
         parameters={
             **counted,
@@ -209,9 +225,9 @@ def day_and_night(
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
-        label=music_labels.DAY_AND_NIGHT,
+        label=label,
         default_calm=False,
-        sensitivity_alone=False,
+        sensitivity_alone=sensitivity_alone,
     )
 
 

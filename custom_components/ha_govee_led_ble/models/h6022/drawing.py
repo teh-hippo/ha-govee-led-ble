@@ -61,6 +61,7 @@ DRAWING = Drawing(
     _body,
     duration=Slider(100, 30000, 10000),
     start_action=0,
+    retarget_actions={"all": 0},
     actions={"all": (*range(9), *_ROTATION)},
     single_actions=frozenset(_ROTATION),
     action_names=_ACTION_NAMES,
