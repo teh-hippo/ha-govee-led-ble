@@ -6,14 +6,14 @@ See [compatibility](../../docs/compatibility.md#the-byte-baseline) for grading a
 
 ## Replay the baseline
 
-On `rebuild`, run `uv run --no-sync pytest tests/models/test_baseline.py -q` after generating the protocol code
+Run `uv run --no-sync pytest tests/models/test_baseline.py -q` after generating the protocol code
 with `make protocol`. The test replays the committed `baseline.json`; it does not run the capture.
 [`expectations/`](expectations/) keeps the reviewed differences, ungraded records and unresolved identities separate from the captured master bytes.
 
 ## Regenerate and compare
 
-Run all capture commands from an unpacked export of the exact `master_commit` in `baseline.json`, not from a
-`rebuild` checkout. Unpack it into an empty directory (`git archive <commit> | tar -x -C "$MASTER"`), run
+Run all capture commands from an unpacked export of the exact `master_commit` in `baseline.json`, not from this
+checkout. Unpack it into an empty directory (`git archive <commit> | tar -x -C "$MASTER"`), run
 `make -C "$MASTER" protocol` and copy this tool directory there. Enter `$MASTER` and use master's Python environment.
 The tool checks the tree before it reads any command-line flag.
 
@@ -24,7 +24,7 @@ uv run python -m tools.rebuild_baseline.capture --compare OLD.json # show differ
 uv run python -m tools.rebuild_baseline.capture --audit            # list identities with distinct profiles but identical recorded commands
 ```
 
-After regenerating, copy `baseline.json` back to `rebuild` and inspect `git diff --word-diff tools/rebuild_baseline/baseline.json`.
+After regenerating, copy `baseline.json` back to this checkout and inspect `git diff --word-diff tools/rebuild_baseline/baseline.json`.
 The capture refuses any tree whose digest differs from `MASTER_TREE_DIGEST`, the digest of that commit's export
 (the integration, the Kaitai sources and `tests/`, which supplies the decoding frames; without generated code, the bundled frontend or bytecode), and any whose generated protocol code differs from `GENERATED_DIGEST`; the refusal prints the digest it found.
 `--compare` takes the earlier file's path and exits 1 when anything differs, including the format.

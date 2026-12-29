@@ -23,7 +23,7 @@ The author does this before calling any change finished, reading the whole diff 
    Nothing depends on the model's name, or on the name of an effect or setting.
 4. **Reach.**  Search for the same fault in every other lamp, identity and editor.  Repeat until a full pass finds none.
 5. **Leftovers.**  Remove unused options, helpers, tests and documentation the change replaced.
-6. **Checks.**  Run `make check` after the last edit.  Report what failed, was skipped or is untraced.
+6. **Checks.**  Run all of `make check` after the last edit.  Report what failed, was skipped or is untraced.
 
 Self-review never replaces a gate, model or second review.
 

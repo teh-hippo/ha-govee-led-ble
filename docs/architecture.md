@@ -2,99 +2,60 @@
 
 ## 1. Principles
 
-**What this project is.** A bridge between Govee lights and Home Assistant.  The reference defines the protocol
-behaviour we aim to match.  Home Assistant is the authority on how a light is found, represented and
-controlled.  Match the reference's protocol and behaviour, not its interface.  A different Home Assistant
-control does not justify a different device outcome.  Device behaviour that differs from the reference is a defect.
-
-**What adding a model should take.** Its Kaitai records, a small typed Python declaration, and tests for whatever it
-does not share.  Bluetooth, Home Assistant entities and Studio are common code and need no change for an ordinary
-model.  If one does, either the light does something new or the common code is wrong.
-
-**Three responsibilities in the code.** Kaitai describes the wire.  The model maps integration operations to that
-wire and replies back to integration state.  The integration executes the map; it does not interpret the product.
+This project is a bridge between Govee lights and Home Assistant.  The reference decides how a lamp behaves.
+Home Assistant decides how a light is found, represented and controlled.
+Match the reference's protocol and behaviour, not its interface.  Behaviour that differs from the reference is a defect.
 
 | Owner | Decides | Does not decide |
 |---|---|---|
-| [Kaitai](../custom_components/ha_govee_led_ble/protocol/blocks/) and each SKU's `.ksy` | Message boundaries, fields, signedness, discriminators and valid write layouts | Which controller is present or which features to offer |
-| Each model's `__init__.py` | How to identify the lamp, its capabilities, geometry, writers, converters, reply meanings and confirmation requirements | How to manage a connection, queue a request or publish HA state |
-| [Integration](../custom_components/ha_govee_led_ble/runtime/) | Collect observations, apply the declared rules, execute transactions and reconcile requests with replies | SKU-specific branches, byte offsets or product defaults |
+| Kaitai: [blocks](../custom_components/ha_govee_led_ble/protocol/blocks/) and each lamp's `.ksy` | Message boundaries, fields, signs, and which layouts may be written | Which lamp is present or what to offer |
+| The lamp's folder | How to identify it, what it offers, every limit, menu, label and starting value, how each operation is sent, what replies mean and what confirms a write | How to manage a connection, queue a request or publish state |
+| [Integration](../custom_components/ha_govee_led_ble/runtime/) | Collects observations, runs what the lamp declared, matches requests to replies | Anything particular to a lamp |
+| Studio | Editing, using the capabilities the integration sends it | What a lamp can do |
 
-For example, [H617A](../custom_components/ha_govee_led_ble/models/h617a/__init__.py) declares its protocol IDs,
-15 sections, shared capabilities and writable `KelvinRange(2000, 9000)`.  The schema describes the temperature field.
-The range limits the picker and writes, not what the lamp may report.  Studio and HA consume the same resolved
-capabilities; neither reconstructs them from a protocol ID, a packet layout or a similar product.
+An ordinary model needs its `.ksy`, a typed Python declaration, its scene catalogue and tests for what it does not share.
+Bluetooth, Home Assistant entities and Studio need no change.
 
-**How we establish correctness.** Review these four questions separately from the three code responsibilities.
-
-| Responsibility | Question | Check against |
-|---|---|---|
-| Reference | What can this device identity do, and under what conditions? | Reachable operations and refusals, reconciled with [lamp evidence](evidence.md#reference-code-that-counts). |
-| Kaitai | How are commands, queries and replies represented? | Compare schemas, writers and decoded fields with the reference for that operation. |
-| Integration | When should we offer, send, refuse or confirm an operation? | Compare model rules, sequencing, failure handling and reported state with the reference. |
-| Studio | Can users author and apply what the integration supports? | Check editors, saved content and Live against the integration contract, not a copy of the reference interface. |
-
-A valid frame does not prove that a lamp accepts it in this mode or that an upload started playback.
-The reference informs both protocol and behaviour.  Studio consumes those decisions through the integration.
-Tests preserve independently established expectations; they do not establish device behaviour.
-
-1. Use Home Assistant (HA) for Bluetooth discovery and proxies, entities, state restore, setup retries, polling,
-   colour-temperature bounds and versioned storage. The integration handles what is specific to Govee lights.
-2. Kaitai schemas define message layouts: one `.ksy` per SKU, holding every message that lamp takes and sends.
-   The integration checks every outgoing frame against the model's schema before sending it.
-   [What is common and what belongs to a model](#what-is-common-and-what-belongs-to-a-model) decides what may be shared.
-3. A model composes typed declarations.  The selected operations determine its capabilities.
-   The model chooses which presets it offers, their order, editor limits and activation route.
-   Shared code performs operations such as building a layer pattern. Sharing a pattern does not share a menu.
-   The model passes its limits and starting values to that code, which has none of its own to fall back on.
-   Generalise the capability, not the wire format. Two lamps can share a power intent and confirmation pipeline
-   without sharing a command number. Where formats differ, each model supplies its own writer and reply reader.
-   Represent a distinct operation explicitly rather than approximating it with an unrelated capability.
-4. Show a requested value as unconfirmed until the lamp provides the evidence the model requires (§4).
-   A timer never confirms a write.
-5. Use the layer boundaries in §2 and the terms in §3.1 across code, tests, docs and agent instructions.
-6. Use [compatibility](compatibility.md) to assess upgrade impact, not to preserve incorrect behaviour
-   or add handling for old saved data to normal readers.  Only the `migration/` setup bridge may convert
-   pre-9 profiles.
+- Use Home Assistant for Bluetooth discovery and proxies, entities, state restore, setup retries, polling,
+  colour-temperature bounds and versioned storage.
+- Every outgoing frame is checked against the lamp's own schema before it is sent.
+- Show a requested value as unconfirmed until the lamp gives the evidence its folder asks for.  A timer never confirms a write.
+- A valid frame does not prove the lamp accepts it in this mode, or that an upload started playing.
+- Tests preserve expectations established elsewhere.  They do not establish device behaviour.
+- [Compatibility](compatibility.md) describes the effect of an upgrade.  It never justifies wrong behaviour.
+  Only the `migration/` setup bridge may convert old saved data.
 
 ### What is common and what belongs to a model
 
-A model is a contract: what the lamp can do, how each ability works and which versions it applies to.
 Changing one model must not change another, even where two are identical today.
 
 | Common | The model's own |
 |---|---|
 | Bluetooth, framing, checksum, encryption and splitting uploads | Every message it sends or reads, and what each field means |
 | Connection, scheduling, confirmation and state | Which modes it has and how it treats an unknown one |
-| Values with no meaning of their own, such as RGB, and plain arithmetic | Limits, defaults, presets and version rules |
-| Home Assistant entities and Studio | Menus, and code for an ability no other lamp has |
+| Units, such as RGB or a percentage, and plain arithmetic | Limits, starting values, presets, menus, labels and version rules |
+| Home Assistant entities and Studio | Code for an ability no other lamp has |
 
-**Shared code does the same job for every lamp that uses it, and never has to ask what kind of lamp it is.
-Anything that can differ comes from the lamp.**
+**Models own their behaviour.  Shared code is a set of verbs that a model picks and gives every particular.**
 
-- **The lamp decides and shared code does the work.**  A lamp supplies a value, a list or a small function.
-- **Do not ask in disguise.**  Branching on a kind, family or option name is still asking.  Take the reader itself, not
-  a word that stands for one.
-- **State what differs.**  Shared declarations have no default for a choice, so a lamp never overrides one.
-  Leaving something out means the lamp does not offer it, or sends the shared wire layout.  `test_declarations.py`
-  lists the few exceptions.
+- **A verb never supplies, guesses or falls back to a particular,** and never asks which lamp it is working for.
+  Branching on a kind, family or option name is still asking.
+- **State everything.**  Shared declarations have no default for a choice.  Leaving something out means the lamp does not
+  offer it, or sends the shared wire layout.  `test_declarations.py` lists the few exceptions.
 - **A unit is not a choice.**  Shared code may know that a percentage runs from 0 to 100 or that a byte ends at 255.
   A narrower limit, a starting value or a menu belongs to the lamp, even where every lamp has the same one.
-- **Repeat choices, not machinery.**  Two lamps may hold identical menus, limits and starting values.  Bluetooth,
-  retries, confirmation and arithmetic stay in one place.
+- **Repeat choices, not machinery.**  Two lamps may hold identical menus and limits.  Bluetooth, retries, confirmation
+  and arithmetic stay in one place.
 - **Shared tools are optional.**  A lamp picks one or supplies its own, and shared code cannot tell which.
-- **Prove shared behaviour for every lamp that uses it.**  Two lamps being alike is not enough and there are no
-  families: a look-alike can still read one byte differently.  The number of lamps using something proves nothing.
+- **Prove shared behaviour for every lamp that uses it.**  There are no families: a look-alike can read one byte differently.
 
-When a lamp turns out to differ, first ask whether the lamp can supply the difference.  Change shared code only when its
-own job is wrong or incomplete for the lamps that use it, after a [gate review](review.md).
-Name shared code by what it does, following the [naming rules](models.md#names).
+When a lamp differs, change its folder.  Change shared code only when its own job is wrong or incomplete for the lamps
+using it, after a [gate review](review.md).
 
-**Extension files.** Most models need only `__init__.py` and the `.ksy`.  A special ability gets a file named after it,
-such as `video.py`.  It imports only `models`, `protocol` and its own files, never another model, Home Assistant or
-Bluetooth, and holds no state.
+**Extension files.**  A special ability gets a file named after it, such as `video.py`.  It imports only `models`,
+`protocol` and its own files, never another model, Home Assistant or Bluetooth, and holds no state.
 
-**Commands and replies are different messages,** even where their bytes match.  A model's `.ksy` has a type for each.
+**Commands and replies are different messages,** even where their bytes match.  A lamp's `.ksy` has a type for each.
 
 | | Command | Reply |
 |---|---|---|
@@ -103,246 +64,115 @@ Bluetooth, and holds no state.
 | Values | What a user asks for is limited where they ask | Read [as the reference reads them](evidence.md#how-the-reference-reads-a-value) |
 
 When the reference repeats a reported value in a later command, so do we, unchanged.  That field carries no limit in the
-command, and the user's limit applies to what they ask for.  [One test](../tests/models/test_replies.py) checks every model.
+command.  [One test](../tests/models/test_replies.py) checks every model.
 
-**What `protocol/blocks/` is for.** Shared writers build most messages, and each block is the layout one of them fills in.
-Blocks also name the numbers, such as `music_mode::rhythm`.  A model picks a writer, and its own `.ksy` then has to accept
-the result, so changing a block cannot quietly change what a lamp is sent.  If a lamp needs different bytes, change its
-`.ksy` and give it a writer that produces them: another shared one, or one in its extension file.
+**Blocks and writers.**  Each block in `protocol/blocks/` is a layout one shared writer fills in, and names its numbers.
+The lamp's own `.ksy` then has to accept the result, so changing a block cannot quietly change what a lamp is sent.
+A lamp that needs different bytes gets a different writer, never a rewrite of another lamp's frame.
 A layout only one lamp has belongs in that lamp's `.ksy`, filled in by its extension file.
+A model's types only read, unless its `meta` says `-builds-messages: true`.
 
-A model's types only read, which keeps the generated code small.  A model that builds messages from its own types says so
-with `-builds-messages: true` under `meta`.
-
-**Unexpected messages.** A light that sends something its `.ksy` does not cover stays available; only the affected value is
-unknown.  A colour-mode reply it cannot read still answers the read, with the mode unknown: it replaces the mode shown,
-confirms no write and is never saved as a static colour for automatic recovery.  An explicit `effect: off` can still
-restore a complete static appearance reported separately by the lamp.
-[`runtime/unexpected.py`](../custom_components/ha_govee_led_ble/runtime/unexpected.py) sorts what arrived:
+**Unexpected messages.**  A lamp that sends something its `.ksy` does not cover stays available; only the affected value is
+unknown.  A colour-mode reply it cannot read still answers the read, with the mode unknown.  It confirms no write and is
+never saved as a static colour.  [`runtime/unexpected.py`](../custom_components/ha_govee_led_ble/runtime/unexpected.py) sorts what arrived:
 
 | What arrived | Diagnostics | Repair notice |
 |---|---|---|
 | A mode the model does not describe, or a message it describes but cannot read | Yes | Once seen on two connections |
-| A message the model does not describe, such as a timer set in the reference | Yes | No |
+| A message the model does not describe, such as a timer set elsewhere | Yes | No |
 | A damaged frame | Yes | No |
 
-There is one notice per light, listing everything found and linking to a filled-in report.  It goes away once those messages
-can be read, and an ignored notice stays ignored.  Record the kind of message and never its bytes.
-Declare reply types independently of sent modes.  A write neither requires nor establishes a matching observation.
-The shared list of mode numbers only names them.  A model reads a mode only if its own `.ksy` gives it a reply type.
+Each light has one notice, which goes once those messages can be read.  Record the kind of message, never its bytes.
+Declare reply types independently of sent modes.  The shared list of mode numbers only names them.
 
 ## 2. Layers
 
-Paths are relative to `custom_components/ha_govee_led_ble/` unless they start with `tests/` or `frontend/`.
-Name files for what they contain and model folders and files for their model.
-Imports only point downward; `tests/test_layers.py` checks that integration subpackages import only the layers below them.
+Paths are relative to `custom_components/ha_govee_led_ble/`.  Imports only point downward; `tests/test_layers.py` checks them.
 
 | Layer | Package | Owns | Must not know |
 |---|---|---|---|
-| HA | integration root (`light.py`, `config_flow.py`, `__init__.py`, …) and `studio/` | Entities, services, config flow, diagnostics; Studio sessions, storage, WebSocket, panel and editor contracts | Bytes, SKUs |
-| Effects | `effects/` | Effect model, templates and scene content compiled to Runtime intents; reads catalogues from Models | HA, connection |
-| Runtime | `runtime/` | Connection, identity, device state, command execution, status decoding | HA entity classes, SKU literals (it receives a resolved model object) |
-| Models | `models/<sku>/` + `models/` vocabulary | Per-SKU schema, supported protocol IDs, rules, mapping, scene and Studio catalogues (a model may name another model's folder for its scenes) | Runtime state |
-| Protocol | `protocol/`: `blocks/` (shared Kaitai), `writers/`, `generated/` (build output), framing, advertisements | Bytes on the wire | Everything above |
-
-HA requires platform modules at the integration root, so the HA layer stays there rather than in a sub-package.
+| Home Assistant | integration root and `studio/` | Entities, services, config flow, diagnostics; Studio sessions, storage, WebSocket and panel | Bytes, SKUs |
+| Effects | `effects/` | Effects, templates and scene content compiled to runtime intents | Home Assistant, connection |
+| Runtime | `runtime/` | Connection, identity, state, commands, decoding | Entity classes, SKUs |
+| Models | `models/<sku>/` and the `models/` vocabulary | Each lamp's schema, rules, declarations and catalogues | Runtime state |
+| Protocol | `protocol/` | Bytes on the wire | Everything above |
 
 **Where a shared change lives:**
 
-- **Wire layouts, writers and scales:** `protocol/blocks/*.ksy`, `protocol/writers/`, `protocol/converters.py`; one frame's header, checksum and schema guard in `protocol/frame.py`; multi-frame uploads in `protocol/transport.py`.
-- **Model declarations:** `models/product.py` defines the vocabulary.  `Product.resolve` evaluates a model's
-  `describe` function for a `Unit` and returns a `Resolved` product.  Shared route binders consume those declarations.
+- **Layouts, writers and scales:** `protocol/blocks/`, `protocol/writers/`, `protocol/converters.py`.  One frame's header,
+  checksum and schema check are in `protocol/frame.py`; uploads of several frames are in `protocol/transport.py`.
+- **Declarations:** `models/product.py` defines the vocabulary.  `Product.resolve` runs a model's `describe` for one `Unit`
+  and returns a `Resolved` product.
 - **Connection, identity and state:** `runtime/link.py`, `identity.py`, `state.py`, `device.py`.
-- **Command planning and execution:** `runtime/intents/` builds frames, `operations.py` defines expected results,
-  `commands.py` coordinates operations, `policy.py` holds command decisions, `exchange.py` correlates writes and replies, and `status.py` decodes replies.
-- **Studio:** `studio/saved.py` manages saved effects, `device.py` builds device views and `live.py` owns preview sessions.
-- **Effect compilation and model-derived templates:** `effects/`; category mapping lives with effect names in `effect_names.py`.
-- **Entities, services and translations:** the platform modules and `services.py` at the integration root, plus `strings.json` and `translations/en.json` for each new `Part`, register entity, service or error key.
+- **Commands:** `runtime/intents/` builds frames, `operations.py` defines expected results, `commands.py` coordinates,
+  `policy.py` decides, `exchange.py` matches writes to replies and `status.py` decodes replies.
+- **Studio:** `studio/saved.py` manages saved effects, `device.py` builds device views and `live.py` owns previews.
+- **Entities, services and translations:** the platform modules and `services.py`, with `strings.json` and
+  `translations/en.json` for each new part, register, service or error.
 
 ## 3. A model on disk
 
-```
-protocol/blocks/               # shared Kaitai, neutral names (never a SKU name); writers in protocol/writers/
-  standard_commands.ksy  standard_queries.ksy  effect_bodies.ksy  upload.ksy  advertisement.ksy  …
-models/
-  h617a/
-    h617a.ksy                  # every message this lamp takes and sends
-    __init__.py                # protocols, name_chosen, identify, connection and describe(unit, spec, via, read)
-    …                          # the files a model has, and the evidence each needs: docs/models.md
-```
+[Models](models.md) lists the files, how to declare them and how to name things.
 
-- **How a lamp is identified and what it may do** is §3.1.
-- **Compositional model declarations** use a typed Python vocabulary for capabilities, operations and observations.
-  [Model authoring](models.md#layout-of-__init__py) describes the inputs.  A model selects operations, not
-  a parent model whose unrelated behaviour it must inherit.
-- **How a capability becomes bytes:** each block has one Python writer (`protocol/writers/`).
-  The model maps a capability to a writer and converter. Every outgoing command, query and upload frame is parsed back
-  with the SKU's own root schema before sending, and refused if it doesn't parse. The schema's `write` type guards
-  what we send, with no per-model admission code. Its `notify` type only describes what the lamp sends.
-- **Entity existence uses the model-wide union of capabilities**, never the current rules' outcome, so entities don't flap
-  with identity timing (#373, #569). Rules (§3.1) only
-  decide what a lamp may do now.
-- **Sources and geometry are first-class mapping facts:** independent light sources (the H60A6 ring and panel), and
-  the geometry sources a model declares: the installed `aa 40` count, `Control.LIGHT_COUNT` calibration and
-  configured strings. Where the lamp reads the user's configured strings via `aa 0f`, that count times the lights
-  per string gives the light count used to resolve the section layout. Geometry never comes from an advertisement
-  (#548, #560).
-  An accepted installed count also replaces the physical light count when logical sections are fixed; it does not
-  change those sections.  Validate the reported count against the factory geometry for the selected identity
-  before substituting it.  Recipes and effect compilation consume the resolved count.
-- **A different write is a different writer.** A lamp that writes a value another way gets its own, never a byte rewrite of another lamp's frame.
-- **Capabilities are explicit facts** in the mapping.
-- **One status shape.** `runtime/status.py` decodes replies into `Reply` and `Ack` values, the same for every model.
-- **Converters** are shared (`brightness_percent`, `BrightnessRegister(20, 254)`, `KelvinRange(low, high)`).
-  A model picks one and supplies its parameters, or uses its own.
+- A model selects operations.  It has no parent model whose behaviour it must inherit.
+- **An entity exists if any identity of the model can use it,** and is unavailable on the others, so entities do not come
+  and go while the identity is read.  Rules only decide what a lamp may do now.
+- **Geometry comes from the lamp's replies or the user's setting, never an advertisement.**  Its sources are the installed
+  count, the light-count calibration and the number of strings times the lights on each.  An accepted count also replaces
+  the physical light count where the sections are fixed; it does not change those sections.  Check a reported count against
+  the factory geometry before using it.
+- `runtime/status.py` decodes every model's replies into the same `Reply` and `Ack` values.
 
 ### 3.1 Identity and rules
 
-**Terms.** Use these words everywhere: code, Kaitai, docs and diagnostics.
+Use these words everywhere: code, Kaitai, docs and diagnostics.
 
 | Term | Meaning |
 |---|---|
-| Model | A product, named by its SKU. One folder per SKU; no assumed overlap between SKUs. |
-| Device | One user's light in Home Assistant: one config entry, one HA device. Users think only in models ("my H617A"); anything about one device is shown on that device, never as a separate edition of the model. |
-| Product type | The vendor's catalogue number for a product (H617A 73, H618A 74, H6199 24). Several SKUs can share one. Docs only: nothing reads it from the lamp. |
-| Protocol ID | Two numbers the lamp reports, written `10/1`: the **protocol type** and the **protocol code**. Their separate meanings are not established, so a list of supported IDs is matched whole. |
-| Supported protocol IDs | The exact list a model accepts (`protocols`). A lamp without a listed ID is refused unless it runs a name-chosen controller. |
-| Hardware version | The controller's chip and board, fixed at the factory. First number: chip family. Second: chip model. The third number's meaning is unproven. |
-| Firmware version | The software on that chip. Numbering is per chip, so a new chip can start again at `1.00.xx` (H618A on chip `3.08`). |
-| Wi-Fi hardware / firmware version | The Wi-Fi chip's own versions, reported by models with one (H6199, queries `0x20` and `0x21`). Part of identity where a model reads them: the H6199's video settings depend on them, as in the reference. |
-| Observation | What this lamp advertised or returned in a reply. |
-| Identity policy | A folder's `protocols`, `name_chosen` and `identify`, each declared without a default, and its identity reads, fixed before selection. |
-| Selected identity | Inputs to `describe`: the listed ID, or none on a name-chosen controller, and the reported versions. |
-| Declaration | A typed description of a target, operation, menu or observation selected for that identity. |
-| Resolved product | The selected declarations and their bound routes for one set of inputs. |
+| Model | A product, named by its SKU.  One folder each. |
+| Device | One user's light: one config entry and one Home Assistant device. |
+| Protocol ID | Two numbers the lamp advertises, written `10/1`.  Matched whole. |
+| Supported protocol IDs | The exact list a model accepts (`protocols`). |
+| Name-chosen controller | One picked by the lamp's Bluetooth name, for lamps that advertise no usable ID (`name_chosen = True`). |
+| Hardware and firmware version | The controller's board and the software on it.  A new board can restart its firmware numbers. |
+| Wi-Fi hardware and firmware version | The Wi-Fi chip's own, read only where a rule needs them. |
+| Selected identity | What `describe` receives: the listed ID, or none on a name-chosen controller, and the versions. |
+| Declaration | A typed description of an operation, menu or observation. |
+| Resolved product | The declarations selected for one identity, and how each is sent. |
+| Product type | The vendor's catalogue number, which several SKUs can share.  A documentation hint, never a rule input. |
 
-Retired: **revision**, **partition**, **variant** (as an identity), **pact**, **goods type**, **profile**, **grammar**, and
-the group names `modern`, `hw102`, `legacy`, `original`, `early` and `pending`.
+**Every model follows one path:** discover, admit, connect, read identity, resolve capabilities, read state, operate.
 
-**Cover a model completely.** Account for each registered identity and the [in-scope features](../CONTRIBUTING.md#repository-non-goals)
-its controller supports.  Gate features only on conditions that affect them.
-Every model refuses a missing or unlisted protocol ID before connecting.  Only a folder declaring `name_chosen = True`
-runs a name-chosen controller without one, and its `identify` states which names and IDs choose it, as
-[H6159](../custom_components/ha_govee_led_ble/models/h6159/__init__.py) does.
+1. The protocol ID comes from the advertisement and scan response only.  The first record wins when they conflict.
+   Refuse an unlisted ID at once, and a missing one when the active scan ends, unless a name-chosen controller applies.
+   An advertisement without an ID keeps the one already seen while the name keeps its form.
+2. Read firmware, hardware and any extra identity values after any encryption handshake.  Nothing is sent to the lamp
+   except the handshake and identity reads until every required value is in.
+3. Setup's first refresh makes the connect reads.  If a required one goes unanswered, it raises "not ready" and
+   Home Assistant retries.  An optional read is asked once per attempt and never holds up setup.
+   An unreported optional version satisfies no condition, and only one reported on this connection grants a command.
+4. Identity belongs to the lamp, not the connection.  A disconnect keeps it, a restart does not, and every new connection
+   reads it before a command uses it.  If the new values change what the rules give, the entry reloads.
 
-**One path for every model:**
+When one combined reply carries both identity and state, resolve the identity first.  Do not add a second query.
+A queued section change is built for the light count confirmed by any calibration ahead of it.
+A count that was asked for is capped at the model's maximum, and becomes its normal count when zero or negative.
+Such an adjusted count never confirms a calibration.
 
-**Discover → admit → connect → read identity → resolve capabilities → read state → operate.**
-The declaration is enough to recognise and query the lamp.  It is not permission to operate it.
-When a single combined reply supplies both identity and state, resolve its identity before interpreting dependent fields.
-Do not add a second query, delay or separate Bluetooth stack to reproduce these logical steps.
+**Reads.**  `identity_reads` never depends on the rules.  `status.connect`, `status.polled` and `status.power_refresh` can.
+See [status and confirmation](model-contracts.md#status-and-confirmation).
 
-1. Protocol IDs come from the advertisement and scan response only.  When records conflict, the first record wins.
-   The integration registers every lamp for HA's active scanning, which lets capable scanners request a scan
-   response. The user's proxy settings still apply. Read firmware, hardware and any extra identity values
-   on connection, after any encryption handshake.
-2. Refuse a missing ID once the active scan ends, and an unlisted one at once.
-   Wait for required identity information.
-3. Only then is the device ready. Readiness uses HA's own mechanism: setup's first refresh makes the model's
-   connect reads, and if a required one goes unanswered it raises "not ready", so HA retries setup and shows why.
-   More than ten consecutive unanswered queries end the link. A required [opcode reply](model-contracts.md#status-and-confirmation)
-   can answer a hardware read without replacing the last known version. An optional read
-   is asked once per attempt, at connect, on a poll and when confirming a write, and never holds setup or
-   unconditional video writes. The Wi-Fi versions are optional, and so is every setting except blending: an
-   unanswered one keeps its last value or stays unknown, and a held link asks once more at the end of that pass.
-   H6199 requires only identity and power, so its brightness, mode, segment and blending replies are optional too.
-   Only Wi-Fi versions reported on the current connection can grant version-dependent commands. A write whose confirmation reads end
-   the link stays requested until a new connection reads it. Identity traffic itself (handshake and identity
-   queries) is always allowed. Identity is not stored across restarts (wait for HA readiness, never jump the gun).
-4. Identity belongs to the lamp, not the connection (after hardware showed the cost). A disconnect never clears
-   it. Every new connection reads it before a command can use it. An installed count that was asked for uses the
-   model's maximum when above it and the model's normal count when zero or negative; such an adjusted count
-   never confirms a calibration. An unasked report outside those limits is ignored. A queued mask is built under
-   the device lock for the geometry confirmed by any calibration ahead of it, even on a held link. A firmware
-   update reboots the lamp, which ends the link. A connection that dies during the identity reads keeps the last
-   known values until the next connection reads them again. If the new identity changes what the rules give, or
-   the lamp advertises a different protocol ID, the entry reloads, as HA does when a
-   device's capabilities change.
+**Rules** are ordinary Python conditions in `describe`, on the protocol ID, versions and Wi-Fi versions.  Only `identify`
+reads the Bluetooth name.  Compare versions with `models/versions.py`; no model does its own number handling.
+A version reads as the reference reads it: its dots are dropped and the rest is one signed 32-bit number, so `1.0.25`
+is 1025 and orders below `1.00.25` (10025).  1.x hardware also needs exactly seven characters in three parts.
 
-**Identity is complete before any action (a deliberate return to the reference).** The
-reference reads in two places. Adding a lamp reads its versions only (firmware, hardware, then a model's extras such
-as the H6199's Wi-Fi versions) and keeps them with the account. Opening its control page sets the lamp's clock, then
-reads the state in that device's own order (an H6199 reads brightness and gradual before power), using the stored
-versions until the lamp reports them again; the page is ready after the mode reply. At add time a missing firmware or
-hardware reply fails the connection; only the Wi-Fi versions (and the Wi-Fi MAC) may go unanswered.
-We wait for firmware, hardware and any other required identity read, and for an advertisement carrying the ID.
-An unreported optional version satisfies no condition;
-if a later reply changes the rule outcomes, the entry reloads. Rules may change status reads but not identity reads
-or the section page reads that set the static baseline.
-
-**A model's reads.** Keep the fixed identity plan separate from the state it selects:
-
-- `identity_reads`: usually firmware and hardware, plus any required or optional identity queries.
-  `name_chosen_reads` replaces them on a name-chosen controller.
-  A model using `status.bulk_connect` instead declares `connect_reads(versions=())` and gets identity in that combined reply.
-- `status.connect`: initial state, usually power, brightness, mode and segment pages.  Rules can change these reads,
-  not the queries needed to select them.  We do not set the clock because we offer no timers.
-- `status.polled`: which values a held connection asks for again and on which schedule (§6).
-  Power changing outside the integration repeats the state and settings reads.
-  Lamp reports and the confirmation requirements in `Resolved.evidence` also keep values current.
-
-**Worked out from the identity as it is now.** Anything that depends on a lamp's identity (its
-Studio categories, the features and effects it offers, the route an effect starts by and what Studio then expects to
-see) is worked out from that lamp's resolved identity, never from the model as declared and never kept from before
-setup read it. While the entry is loaded, rule and protocol-ID changes reload the entry; a light-count change updates
-the resolved geometry in place without dropping a held connection.
-Use `Product.variants` for model-wide discovery.  A feature in that union need not work on this lamp.
-Use `Resolved` for entity availability, Studio's device catalogue, validation and transmission.
-`Capability` names light operations.  `Control`, `Register`, `Read` and `EffectKind` list only the names shared code uses;
-a lamp names its own settings, readings and effects in its folder.
-Seeing a reply is not by itself a grant to edit or send the corresponding effect.
-
-Diagnostics and the setup retry message name the missing value and its source.  Every advertisement is checked
-again.  One without a protocol ID (no manufacturer data, broadcast version 0, or no magic) keeps the ID already seen
-while the name form stays the same; a name of another form or SKU starts over.
-A version reads as the reference reads it: its dots are dropped and the rest is one signed 32-bit number.
-So `1.0.25` is 1025 and orders below `1.00.25` (10025).  Anything else leaves that value unknown.
-1.x hardware also needs exactly seven characters in three dot-separated parts, the first being `1`.
-
-**Select only what the evidence decides.** Write ordinary Python conditions in `describe`.
-For example, H618A reads three sections per page except on protocol 3/1 with hardware 3.08.01 and firmware 1.00.11,
-where the lamp reported four per page.
-The page width does not select scene formats.  A section writer can be present without a page reader.
-The shared binder combines what the lamp declared.  It does not infer behaviour from the name of an operation.
-
-`Product.variants` samples protocol IDs and version boundaries, including checks discovered inside earlier branches.
-It merges equal declarations, not equivalent controller histories.  Compare the
-[operation inventories](evidence.md#compare-operation-inventories) to distinguish reused behaviour from unverified overlap.
-
-Identity predicates include:
-
-- protocol ID is one of a list;
-- firmware or hardware is at least a value;
-- hardware is below a value: with "at least", one hardware range (the H6199's chip family 3 except chip model 4 is two
-  ranges), so no rule needs chip families or models as separate values;
-- firmware or hardware is exactly one of a list;
-- the Wi-Fi firmware is at least a value;
-- the Wi-Fi hardware is at least a value, or exactly one of a list.
-
-Versions compare part by part as numbers, the way the reference behaviour compares them, including across chip
-families. One shared helper (`models/versions.py`) parses versions; no model does its own number handling.
-
-`Pacing` sets model defaults for timeouts, polling and connection release before identity is known.
-Keep waits specific to the operation, such as identity reads or A3 uploads.
-
-**No catch-alls.** Resolve identity before selecting operations.  Check missing values independently of version thresholds.
-
-A lamp accepting a command does not establish that the reference sends it.
-
-**Kaitai.** Where layouts differ, the model's `.ksy` describes each one, and a rule chooses which applies, passed in
-as a parameter where a type takes one. Conversions Kaitai cannot describe, such as fitting an authored effect to the
-installed light count, are named after what they do and driven by the model's data, never by a firmware number in
-shared code.
-
-**Examples.**
-
-| Model | Supported protocol IDs | Rules |
-|---|---|---|
-| H617A | 10/1 | Scene format 1: firmware ≥ 1.06.00 and hardware ≥ 1.00.03. |
-| H618A | 2/1, 3/1 | Segment read-back: five pages of three, except four pages on 3/1 hardware 3.08.01 with firmware 1.00.11. Scene format 1: firmware ≥ 1.06.00 and hardware ≥ 1.00.02. |
-| H6199 | 1/1, 2/1, 3/1, 4/1 | Writers: 1/1 uses its own brightness, colour, music and DIY upload writers. Each reference check has its own rule (scene uploads and video sound effects, relative brightness and blank screen, white balance, camera controls, DreamView and group brightness), using protocol ID, hardware ranges and firmware. |
-**Product type** stays a documentation hint about which SKUs may behave alike. It is never a rule input.
-Only `identify` reads the Bluetooth name; `describe` never tests it or a handshake marker.
+- Keep independent decisions separate.  A section writer can be present without a page reader.
+- There are no catch-alls.  Check a missing value separately from a version threshold.
+- Everything that depends on identity is worked out from the lamp's `Resolved` product as it is now, never from the
+  model as a whole and never kept from before setup read it.  `Product.variants` is only for discovering what some
+  identity of the model can do.
+- Seeing a reply does not grant the right to edit or send that effect.
 
 ## 4. Runtime responsibilities
 
@@ -351,172 +181,97 @@ Only `identify` reads the Bluetooth name; `describe` never tests it or a handsha
 The lamp determines the wire format.  Changing the cipher in Home Assistant alone would prevent communication.
 
 - **V1** uses AES-ECB for complete blocks and RC4 for the remainder.  Messages are not authenticated.
-  Do not rely on this protocol to protect sensitive data or verify who sent a command.
-- **V2** uses a single AES-ECB block for key derivation and AES-GCM for payloads.
-  Small writes use the fragmented 12-byte-tag format.  The integration does not send fragmented 16-byte-tag requests.
+  Do not rely on it to protect sensitive data or verify who sent a command.
+- **V2** uses one AES-ECB block for key derivation and AES-GCM for payloads.  The write characteristic's reported capacity
+  picks the framing: single packets with 16-byte tags from 50 bytes, fragments with 12-byte tags from 20 to 49.
+- A failed handshake never falls back to plain text.
 
 ### Connections and writes
 
-Entities subscribe to a `DataUpdateCoordinator`. HA selects the Bluetooth adapter or proxy and manages connection slots.
-The integration uses characteristics from the connected lamp's light service. A write returning does not confirm the lamp applied it.
-A subscribe or write that takes more than 10 s fails and ends the link; the reference allows 0.8 s, too short for a
-Bluetooth proxy.  A write Bluetooth refuses while the link stays up, other than for a stale service cache, sends the
-same packet again as the reference does: up to three more times, 0.1 s apart.  A write that timed out or lost the link
-may have arrived, so it is never repeated.
-V2 selects framing from the write characteristic's reported capacity, not a private adapter API.
-At 50 bytes or more it uses single packets with 16-byte tags. At 20 to 49 bytes it uses fragments with 12-byte tags.
-Capacity is a hint, not proof of delivery. A failed handshake never falls back to plaintext.
-
 | Component | Owns |
 |---|---|
-| `Link` | HA Bluetooth device lookup, `bleak-retry-connector`, hold/release, notify subscription, versioned session encryption (`v1` and `v2`, chosen as the reference does from characteristic `2b12` and the encryption flag last advertised) |
-| `Identity` | Gathering the lamp's identity (§3.1) from advertisements and replies; whether the values setup needs are in |
-| `DeviceState` | Per-field `observed` and `requested` values with confirmation status; last observed static baseline |
-| `Commands` | Turns a request into validated frames and waits for the required evidence. When requests queue for the same control, only the latest is sent. Tracks who last requested a change so a newer Apply or light command can take over from Live. Reads back other values the write may have changed, and reports whether the lamp confirmed the requested values. |
-| `Status` | Decodes notifications and replies with the status layout the model's rules choose into replies that `DeviceState` applies |
-| `Effects` (runtime side) | Uploads run through `Commands` as intents that `effects/` compiles; effect readback where the device supports it |
-| `Recovery` (inside `Commands`) | Only what HA does not already do: re-subscribe after reconnect, read identity before the waiting command is built and state after it is sent. It never infers state. A disconnect ends only the waits for replies; identity and state belong to the lamp. A held link the lamp ends is reconnected through the routine refresh |
+| `Link` | Device lookup, connecting, hold and release, notifications and encryption |
+| `Identity` | The lamp's identity from advertisements and replies, and whether setup has what it needs |
+| `DeviceState` | Observed and requested values, their confirmation, and the last static appearance |
+| `Commands` | Turning a request into checked frames, waiting for evidence, and who last asked for a change |
+| `Status` | Decoding replies with the layout the lamp chose |
 
-Confirmation rule: the mapping declares, per capability, what confirms it: an ACK, a field reply or segment pages.
-A mismatch is never accepted: the evidence is read again at once. An ACK or `aa 05` echo does not
-confirm segment Kelvin (#429, #476, #548). Write-only capabilities are confirmed by a delivered, acknowledged write.
-Reports update observations immediately, but a report before the final write cannot confirm it.
-For an uploaded effect, that means activation, not an upload fragment.  For an ACK-confirmed command, the ACK supersedes earlier observations.
-A routine refresh cannot discard a queued or running request.  If the command lacks confirmation, only the latest eligible report since the write can resolve it.
-Until confirmation, the value stays requested and `assumed_state` is shown. Nothing is confirmed after N seconds. If
-the next routine read still contradicts the request, the lamp's value wins and the request is dropped, never marked
-confirmed: something else changed the lamp, or it refused.
-Correlation rule, as the reference does it: one request at a time, each waiting up to 6 s for a write's answer or
-3 s for a read's (`Pacing.reply`, `Pacing.read`).  Answers carry no transaction ID but arrive in order, so a request
-owns the next answer of its kind.  An answer that comes after its request stopped waiting is dropped, and the next
-request of that kind waits for it first.  A missing answer fails or leaves unconfirmed only its own request; only more
-than ten unanswered reads in a row end the link.  A failed attempt that may have reached the lamp makes the next poll read all state.
-Cancelling an unsent queued request withdraws only its current generation, never a newer request.
-An interrupted mutating transport attempt keeps its value requested and unconfirmed until fresh lamp evidence resolves it.
-Identity and other read attempts do not count as attempted mutations.
-Fields the device cannot report show `unknown`.
+- A completed write does not prove the lamp applied it.
+- A subscribe or write that takes more than 10 s fails and ends the link.
+- A write Bluetooth refuses while the link stays up is sent again up to three times, 0.1 s apart.  One that timed out or
+  lost the link may have arrived, so it is never repeated.
+- One request runs at a time, waiting up to 6 s for a write's answer or 3 s for a read's.  Answers carry no transaction ID
+  but arrive in order.  A late answer is dropped, and the next request of that kind waits for it first.
+- More than ten unanswered reads in a row end the link.
+- When requests queue for the same control, only the latest is sent.  Cancelling withdraws only an unsent request.
 
-Further rules for runtime and entities: unknown, unsupported and explicitly disabled are shown separately; Kelvin uses
-HA's native temperature mode and bounds, normalised to the lamp's effective range; ordinary controls never depend on
-optional features; wrappers keep the classification of a failure (connection failure, rejection, programming error).
+**Confirmation.**  The lamp's folder names what confirms each capability: an acknowledgement, a field reply or section pages.
 
-**Settings** (as the reference has them). A setting is a lamp value
-that changes only by command, such as white balance, blank screen or a camera register. Each is one building block:
-a query, reply and write in the model's `.ksy`, a reading named after the reply field, and an intent. The rules say which
-settings an identity has (`Resolved.setting_reads`).
+- A mismatch is never accepted; the evidence is read again at once.
+- A report from before the final write cannot confirm it.  For an upload, the final write is the start command.
+- Until confirmed, the value stays requested and `assumed_state` is shown.  If the next routine read contradicts it, the
+  lamp's value wins and the request is dropped.
+- An interrupted write keeps its value requested until fresh evidence resolves it, and the next poll reads all state.
+- Values the lamp cannot report show `unknown`.  Unknown, unsupported and disabled are shown separately.
 
-A one-value setting (gradual, strip direction, camera position) is a register, written with `SetRegister` and
-read back by its own query. A register is independent of how it is shown: H6199's camera gradient select and a
-strip's gradual switch (`Resolved.controls`) both write the gradual register, and neither brings the other. A
-register's entity exists while any identity of the model shows it, and is unavailable on one that does not.
+**Settings** change only by command, such as white balance or blank screen.  Each has a query, reply and write in the
+lamp's `.ksy`, a reading named after the reply field and an intent.
 
-- **When to read:** when a link opens, and after the routine poll sees power change outside the integration (a
-  remote, the lamp's button, a schedule). A poll on a held link never reads settings; in Release each poll
-  opens a link, so it does.
-- **How to write:** fill everything the intent leaves open from the last reported value (`intents.complete`), so a
-  write changes only what it names. The model's default applies only to a value never reported.
-- **What confirms a write:** the lamp accepting it, as the reference takes it. A mode that carries settings is
-  confirmed by its mode reply, which also reports those settings.
-- **Several settings at once:** an intent splits into steps (`intents.steps`), each sent with its own evidence.
-  Every step is built before anything is sent, so a refusal sends nothing.
+- Read them when a link opens and after power changes outside the integration, not on a poll of a held link.
+- A write changes only what it names.  Fill the rest from the last reported value.  The lamp's starting value applies only
+  to one never reported.
+- The lamp accepting a setting confirms it.  A mode that carries settings is confirmed by its mode reply.
+- Every step of a request is built before any is sent, so a refusal sends nothing.
+- How a register is shown does not affect how it is read or written.
 
-**Parts** (as the reference shows a lamp built from separate lights: one device, a control block per
-part). A **part** is a physically separate light of one lamp, such as a panel and a ring, or two bars. The model lists
-its parts (`Resolved.parts`); each names its segments of the lamp, its number in the part enable command and the light
-status report, and what its light takes (colour, Kelvin, and brightness of its own segments or of the whole lamp).
-Home Assistant shows one device with the main light and one light per part (`{addr}_{key}`, translation key `key`),
-as integrations with segmented lamps do. A part's light is on while the lamp and the part are both on; turning it on
-switches the lamp on where needed and enables the part; colour and brightness go to its segments. A request the part
-cannot take is refused before anything is sent. Every part some identity has is an entity, unavailable on the others;
-each also keeps its hidden `{addr}_{key}_enabled` switch, which writes the same enable flag. Light services act on the
-whole device from any of its lights, once per device however many of them a call targets. Segments stay inside a
-light: they are never entities.
+**Parts** are physically separate lights of one lamp, such as a panel and a ring.  Home Assistant shows one device with
+the main light and a light for each part.
 
-On indexed heads, enabling a head wakes the lamp without a separate master command, which would enable all heads.
-A successful head acknowledgement updates master power from the heads: any known on means on, but off requires every head to be known off.
-An acknowledged master switch sets all heads together.  Later reports replace those inferred values.
+- A part is on while the lamp and the part are both on.  Turning it on switches the lamp on where needed.
+- A request the part cannot take is refused before anything is sent.
+- Light services act on the whole device, once however many of its lights a call targets.  Sections are never entities.
+- On separately switched heads, enabling one wakes the lamp without a master command.  Any known on means the lamp is on;
+  off requires every head to be known off.
 
-**Section colour** has two consumers.  Confirmation compares a request with the fields in the reply.
-Home Assistant, Studio and static restoration use the appearance that `DeviceState` reconciles from those fields.
-For example, a page can report a new brightness while the previous colour still applies.
-The model's [section colour policy](model-contracts.md#status-and-confirmation) decides which colour to use.
-An RGB calculated from Kelvin is not a reported RGB value and cannot confirm an RGB write.
+**Section colour.**  Confirmation compares a request with the fields in the reply.  Everything else uses the appearance
+`DeviceState` works out from those fields with the lamp's [section colour policy](model-contracts.md#status-and-confirmation).
+An RGB calculated from Kelvin is not a reported RGB and cannot confirm an RGB write.
 
-**Static baseline** is owned by `DeviceState` with three sources: an
-observed reply, a delivered-and-acknowledged write, or a declared cold read of the section pages while an effect
-runs (`Connection.section_pages_report_static_appearance_in_any_mode`). A disconnect keeps it: the reads after a new connection correct it,
-and a release we chose is no different from one the lamp chose. One code path, not spread across admission, attach
-and reload. It holds only what this identity can be told: section colours where it takes them,
-else its one colour; section levels only where it takes section brightness; part flags only once the lamp has
-reported them.
+**Static appearance** comes from an observed reply, an acknowledged write, or section pages read while an effect runs
+where the lamp declares that.  A disconnect keeps it.  It holds only what this identity can be told.
+**Effect off** restores it without changing power, and is refused before sending anything where the identity has no static
+colour write.  Effect off with a colour sends only the colour.
 
-**Effect off** restores the static appearance without changing power. Leaving an effect for the static appearance is refused before
-anything is sent where the identity has no static colour write, and is confirmed by the mode read reporting static.
-Effect off with a colour sends only the colour, which leaves the effect itself. Every request a call makes is checked
-before any is sent, so a refused part sends nothing.
+**Mode changes.**  A request describes what the user wants to change, not every field the lamp needs.  The runtime reads
+what the layout needs, resolves a complete target or refuses, then checks the result.
+Movie and Game share Video settings, so switching source keeps them; a saved profile applies its explicit choices.
+A missing or malformed reply is not evidence of a state.  Connection and refresh never start a mode.
 
-**Mode transitions.** A request describes what the user wants to change, not every field the lamp needs.
-The model selects the layout and available controls.  The runtime obtains the observations that layout needs,
-resolves a complete target or refuses before writing, then checks the result against that target.
-Writers encode the target.  Neither a mandatory field nor a suggested editor value implies a user preference.
-
-Movie and Game share Video settings.  Switching source preserves applicable values; recalling a saved profile
-applies its explicit choices.  A recognised non-video state can permit initial values on entry.
-A missing or malformed reply is not evidence of that state.  Connection and refresh never initialise a mode.
-Named scenes and music can use saved defaults; restoration is not a fresh request for today's default.
-
-The device cache records the last deployment, not proof that its saved design is still running.
-The coordinator ties confirmation to the current connection and appearance revision.  A new colour or
-mode request, a conflicting report, reconnect or restart breaks that link.  Studio and the light use the
-same check against the library version and content hash.  Unidentified custom playback shows External Edit.
-The mode reply confirms the selected number, not the design behind it or which other numbers are occupied.
-Reported numbers do not become picker entries.
-
-Live confirmation belongs to the current command owner, not the saved library.  A matching preview can
-show External Edit without replacing the committed record.  The next preview clears the previous confirmation.
-
-**Live preview.** Live requires power on.  Turning Live off stops preview writes without changing the draft or restoring the lamp.
-Undo edits the draft only.  Save persists content; Apply changes the lamp.
-A newer Apply or light command can take over (`superseded`).
+**Saved effects and Live.**  The device cache records the last thing applied, not proof that it is still playing.  A mode
+reply confirms the number, not the design behind it.  A new request, conflicting report, reconnect or restart breaks the
+link to the saved design, and unidentified playback shows External Edit.
+Live needs power on.  Turning it off stops previews without changing the draft or the lamp.  Undo edits the draft, Save
+stores it and Apply changes the lamp.  A newer Apply or light command takes over from Live.
 
 ## 5. Effect Studio
 
-The coordinator translates Bluetooth failures into device errors.
-Studio reports the outcome to the user. It does not handle Bluetooth exceptions or decide when to refresh the lamp.
-An observed refusal, a missing required reply and a completed request without confirmation are distinct outcomes.
-Failure to save an operation's result does not imply the light operation failed.
-
-Studio owns only what HA cannot provide: canvas painting, effect authoring, requesting uploads and customising a built-in
-mode's or scene's defaults. Everything else (power, colour, brightness, plain scene selection) goes through HA entities
-and services. Studio has no device logic of its own: applying and refusing requests belong to the runtime,
-which Studio calls as the light does, and `apply_custom_effect` reports `applied` only after activation (#684). Saved
-data loads only at the current version of each HA `Store`, and the panel path (`ha-govee-led-ble/editor/<entry_id>`) stays
-stable.
+Studio owns only what Home Assistant cannot provide: painting, authoring, uploading, and customising the starting values
+of a mode or scene.  Everything else goes through entities and services.  The runtime applies and refuses requests, for
+Studio exactly as for the light, and `apply_custom_effect` reports `applied` only once the effect starts.
+A refusal, a missing reply and a finished request without confirmation are different outcomes.
 
 ### 5.1 What Studio knows about a lamp
 
-Studio reads and direct BLE operations honour the Home Assistant primary-light entity policy: `read` or `control`
-permission grants Studio viewing, and `control` grants that light's physical operations. Shared library, default and
-configuration changes are administrator-only.
+Studio knows features, never models.  The SKU reaches the panel only as a label.  The panel has one screen per feature, and
+no table, file, editor or test names a model.  The integration describes each light from its resolved product, so a feature
+an identity lacks is never offered.
 
-Studio knows features, never models. The SKU reaches the panel only as a label. The panel has one screen per feature,
-and no panel table, file, editor or test names a model. A model has no Studio file: on disk it is `__init__.py`, the
-`.ksy`, an optional `scenes.json` and its matchers.
+**One owner for each fact.**  The lamp's folder states every style, limit, starting value and label, even where other lamps
+match.  Shared code draws and checks what the lamp declares.  The panel uses the ranges it is sent to set up its controls,
+and the integration validates every draft with the same compile that runs on Apply.
+Studio offers what the reference offers that lamp, and more only where the [agent rules](../AGENTS.md#models-and-shared-code) allow it.
 
-**Per device, not per model.** The integration describes each light from its resolved model (`coordinator.resolved`),
-so a feature an identity lacks is never offered. There is no catalogue of every model: the panel asks for the
-configured lamp only, and Studio holds no second list of what a model can do.
-
-**One owner for each fact.** The model's mapping says what the lamp can do: scenes, music modes and settings, video
-settings, segment count, light sources and zones, Kelvin range, and which effect kinds it uploads with their routes.
-Shared Python in `models/` says how to author for each kind a route declares: the named paint styles, palette style
-table and colour limits, and layer fields by name. They attach to the route automatically, and a model overrides single
-fields where the reference differs. Paint has no shared choice: each lamp declares its background, styles
-in order, starting style, speed and brightness sliders, any background brightness slider, its wire positions and any
-upload of its own. A model repeats nothing shared. There are no starter drafts.  Studio offers what the
-reference offers that lamp, and more choices only where the [agent rules](../AGENTS.md#models-and-shared-code) allow them.
-
-**What can be edited in a scene.** The scene says what there is to edit, and the lamp says how far.
+**What can be edited in a scene.**  The scene says what there is to edit, and the lamp says how far.
 
 | Scene | What is sent | Editable |
 |---|---|---|
@@ -524,73 +279,34 @@ reference offers that lamp, and more choices only where the [agent rules](../AGE
 | Scripted, colours | A list of colours and steps | Its colours |
 | Scripted, layers | Layers with colours, area and movement | Its layers and their colours |
 
-The kind comes from the scene's own data and what the reference sends to that identity, so the same scene can be scripted on
-one lamp and built-in on another. A scripted scene we cannot edit is called that, never built-in. The lamp's folder states the
-limits: the layers, colours and brightness patterns of layered scenes, and the colours of colour scenes. Without a limit,
-Studio does not offer the edit. A colour limit is the most colours in any such scene the reference sends to that identity,
+The kind comes from the scene's own data and what the reference sends to that identity, so one scene can be scripted on one
+lamp and built-in on another.  A scripted scene we cannot edit is called that, never built-in.  Without a stated limit,
+Studio does not offer the edit.  A colour limit is the most colours in any such scene the reference sends to that identity,
 not the most the message can hold.
 
-**Effect operations are separate facts per device.** Playing a built-in scene, editing a palette scene, uploading a
-painted effect, a single or multi DIY, an authored layered effect, and a model's own effect bodies are each a separate
-fact on the mapping, each varied by rules, each with its own upload route and start code where it has one. A model can
-play scenes and music with no DIY, or take single but not multi DIY (H6022). Where an upload lands (a
-temporary start code or a number from a range, which the integration derives and never asks for) is a lamp fact on its route; a mode
-reply that names a start code does not prove what content is there.
+**Each effect operation is a separate fact:** playing a scene, editing one, and uploading a painted, palette, combined
+palette or layered effect.  Each has its own rules, upload route and start code.  A model can take one without another.
+`Resolved.effects` maps each uploaded kind to its `EffectRoute`: the transfer, what starts it, and its start code or slot
+range.  An upload travels only in a transfer one of the lamp's routes declares; A3 also carries scenes and music.
+Add another framing with the first model that needs it.
 
-`Resolved.effects` maps each uploaded effect kind the lamp takes (painted, palette, combined palette, layered) to its
-`EffectRoute`: the upload format (`Transfer.BYTE_INDEX`, `Transfer.BATCHED`, `Transfer.WORD_INDEX` or `Transfer.COUNTED`), the selector that starts
-it (`Start.DIY` or `Start.SCENE`), and its start code or slot range. Rules vary the map like any setting. The frame
-guard lets an upload travel only in a transfer one of the model's routes declares; A3 also carries scenes and music
-bodies on every lamp. `Transfer.BATCHED` sends a large body as numbered A3 uploads of at most 97 frames, each
-opening with the batch count, its number and check bytes every batch repeats. A route needing another framing is added with the first model that needs it, never ahead of it.
+**Content kinds are named for their shape,** such as `painted`, `layered` or `scene_palette`, and no stored content names a
+model.  A lamp's scenes come from its own `scenes.json`.  A new editor or control is added with the first model that needs it.
 
-**The device lists its Studio items.** The `device` command sends the resolved `catalogue` and `effect_categories`.
-The panel offers Video, Scenes, Effects, Canvas, Multi-Layered, Reactive and Advanced only where available.
-Segment RGB control gives Canvas (`static_rgb`), which sets static colours. A painted upload route gives Paint
-under Effects; it is not Canvas. The matrix editor also uses the label Canvas for simultaneous layers,
-but both its Canvas and Animation modes compile `drawing` uploads, not segment writes.
-
-The shared editors use the supplied limits, defaults and choices, including the segment count for Canvas and the
-brightness zones for Video. A new editor or control is shared and added with the first model that needs it.
-Multi-part authoring is [not built](known-problems.md#unbuilt-features-and-known-defects).
-
-**Scenes and defaults.** A lamp's scenes are its own catalogue's, the raw `scenes.json`, loaded once and lazily off
-the event loop, never per device. Music, video and scene defaults come from `scenes.json`, `Resolved.music` and
-`Resolved.video`. Names from other catalogues are a [compatibility concern](compatibility.md).
-
-**The integration validates; the panel asks.** A draft is checked by the `validate` command with content, the same
-compile that runs on apply, and the panel shows the reasons it returns. The panel uses the description's ranges only
-to set up its controls.
-
-**Content kinds are named for their shape:** `painted`, `palette`, `layered`, `static_rgb`, `native_diy`, `music`,
-`video`, `scene_palette` and so on, and no stored content names a model. Saved items under the old model-named kinds
-need [upgrade handling](compatibility.md).
-
-**Checked by the generic model test:** every authoring spec a model's routes produce uses a shared shape and
-parameters the compiler accepts.
+**Permissions.**  `read` on the primary light lets a user view Studio and `control` lets them operate that light.  Only
+administrators change the shared library, defaults and configuration.
+The panel path `ha-govee-led-ble/editor/<entry_id>` stays stable.
 
 ## 6. Polling and other decisions
 
-- **Polling:** Release is the default and Hold is available on every model.
-  Release connects and reads identity, state and settings every 30 s, then frees the connection.
-  Hold keeps the connection open. By default it reads power every 2 s (`Pacing.hold_poll`), brightness and mode every
-  15 s (`state_poll`), and segment pages every 60 s (`segment_poll`). The regular power read keeps the link active:
-  the H617A ended it 10.0 s after our last frame in 12 of 12 samples ("remote user terminated").
-  The reference's recurring read is power only; the extra reads let HA follow changes made with a wired remote.
-  HA applies unsolicited power and brightness reports at once and rereads state and settings after an outside power
-  change. A connected lamp is polled even when it stops advertising. Otherwise HA must see it on a connectable scanner.
-  State reads, on a new link or an open one in either mode, yield to queued requests between
-  exchanges, including before a read retry, so a command waits for at most the reply in progress.  Identity reads
-  never yield.  Reads cut short on a new link resume behind
-  the queued requests, unless the link has closed; those on an open link stay due for the next poll.  An in-flight
-  GATT write is not interrupted, and command confirmation still requires its own evidence.
-- **Availability:** setup needs a successful check.  After it, a check that cannot reach the lamp or gets no
-  usable reply is skipped and the entities keep their last state; only an identity conflict still fails it.
-  Availability then follows Bluetooth: a lamp HA can see stays available, and a command that cannot reach it
-  reports its own error.  This differs from the reference's "disconnected" label on purpose, because HA sends no
-  commands to an unavailable entity.
-- **Home Assistant norms for BLE lights** ([Bluetooth](https://contributors.home-assistant.io/core/integrations/bluetooth/), [adapters](https://www.home-assistant.io/connectivity/bluetooth/), [ESPHome proxy](https://esphome.io/components/bluetooth_proxy/)): list `bluetooth_adapters` as a dependency; never start our own scanner; look the
-  device up with `async_ble_device_from_address(..., connectable=True)`; do not reuse a `BleakClient` between
-  connections; connect through `bleak-retry-connector` with a timeout of at least 10 s. A held connection keeps a
-  proxy slot (local adapters hold about 5 to 7, an ESPHome proxy defaults to 3), so releasing a link quickly is the
-  slot-friendly default. Polling uses a timer because a held link cannot rely on advertisements to trigger reads.
+- **Release** is the default.  It connects every 30 s, reads identity, state and settings, then frees the connection.
+- **Hold** keeps the connection open.  By default it reads power every 2 s, brightness and mode every 15 s, and section
+  pages every 60 s.  The power read keeps the link active.  The extra reads let Home Assistant follow a wired remote.
+- State reads yield to queued requests between exchanges; identity reads never do.  A write in progress is not interrupted.
+- **Availability:** setup needs a successful check.  Afterwards a check that cannot reach the lamp is skipped and the
+  entities keep their last state.  A lamp Home Assistant can see stays available, because Home Assistant sends no commands
+  to an unavailable entity.  Only an identity conflict makes it unavailable.
+- **Bluetooth norms** ([Home Assistant](https://contributors.home-assistant.io/core/integrations/bluetooth/),
+  [ESPHome proxy](https://esphome.io/components/bluetooth_proxy/)): never start our own scanner; look the device up with
+  `async_ble_device_from_address(..., connectable=True)`; do not reuse a `BleakClient`; connect through
+  `bleak-retry-connector` with a timeout of at least 10 s.  A held connection uses one of a proxy's few slots.

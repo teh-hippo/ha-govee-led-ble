@@ -46,9 +46,8 @@ Prefer LSP for symbols and `rg` for text.
 Use `make protocol` after schema changes and `make frontend` for packaged Studio assets.
 
 Use exploratory checks when they resolve uncertainty.  Add regression tests once the design settles.
-Check integrated work at meaningful milestones and run `make check` on the final code.
-After a failure, resume at the failed [stage](Makefile) if earlier results still apply.
-Report any gaps.  Hardware trials require [approval](AGENTS.md#devices).
+While working, resume a failed `make check` at the failed [stage](Makefile).
+After the last edit, run all of `make check` again before calling the work finished.  Report anything that failed or was skipped.  Hardware trials require [approval](AGENTS.md#devices).
 
 ## Code standards
 
