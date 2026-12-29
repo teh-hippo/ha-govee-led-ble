@@ -6,6 +6,7 @@ from unittest.mock import patch
 
 import pytest
 from homeassistant.const import STATE_ON
+from homeassistant.exceptions import ServiceValidationError
 
 from custom_components.ha_govee_led_ble.const import DOMAIN
 from custom_components.ha_govee_led_ble.models.product import Product
@@ -82,6 +83,22 @@ async def test_segment_colour_and_brightness_are_confirmed(hass, setup_entry, la
     state = await call(hass, ENTITY, "set_segment_brightness", domain=DOMAIN, segments=["2"], brightness=30)
     assert lamp.segments[1][0] == 30
     assert "unconfirmed_state_fields" not in state.attributes
+
+
+@LAMPS
+@pytest.mark.parametrize(
+    ("action", "given"),
+    [("set_segment_color", {"color": list(RED)}), ("set_segment_brightness", {"brightness": 30})],
+)
+async def test_a_section_the_lamp_does_not_have_sends_nothing(hass, setup_entry, lamp, action, given) -> None:
+    lamp.power = True
+    await setup_loaded(setup_entry, HPAGES)
+    lamp.written.clear()
+
+    with pytest.raises(ServiceValidationError):
+        await call(hass, ENTITY, action, domain=DOMAIN, segments=["57"], **given)
+
+    assert not lamp.written
 
 
 @pytest.mark.parametrize("lamp", [KELVIN_LAMP], indirect=True)

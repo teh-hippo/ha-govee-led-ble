@@ -222,7 +222,9 @@ def _music(model: Resolved) -> dict[str, Any] | None:
     return {
         "modes": [{"id": mode.slug, "label": mode.label} for mode in model.music.modes],
         "settings": {mode.slug: _music_settings(mode) for mode in model.music.modes},
-        "sensitivity_min": model.music.sensitivity_max if model.music.keeps_sensitivity else 0,
+        "sensitivity_min": model.music.sensitivity_max
+        if model.music.keeps_sensitivity
+        else model.music.sensitivity_min,
         "sensitivity_max": model.music.sensitivity_max,
     }
 
@@ -339,7 +341,7 @@ def _video_setting(video: Video, setting: VideoSetting) -> dict[str, Any]:
             "control": {"kind": "number", "min": minimum, "max": maximum, "default": default},
         }
 
-    def switch(key: str, label: str, section: str, *, default: bool = False) -> dict[str, Any]:
+    def switch(key: str, label: str, section: str, *, default: bool) -> dict[str, Any]:
         return {"key": key, "label": label, "section": section, "control": {"kind": "switch", "default": default}}
 
     if setting is VideoSetting.CAPTURE_REGION:
@@ -395,9 +397,11 @@ def _video_setting(video: Video, setting: VideoSetting) -> dict[str, Any]:
             partial=True,
         )
     if setting is VideoSetting.BLACK_BORDER:
+        border = video.black_border
+        assert border is not None
         return scalar(
             "Black bar elimination",
-            switch("black_border", "Black bar elimination", "image"),
+            switch("black_border", "Black bar elimination", "image", default=border.start),
         )
     if setting is VideoSetting.BLANK_SCREEN:
         blank = video.blank_screen
@@ -407,7 +411,7 @@ def _video_setting(video: Video, setting: VideoSetting) -> dict[str, Any]:
         if blank.delay is not None:
             return scalar(
                 "Blank screen",
-                switch("blank_screen", "Blank screen", "general"),
+                switch("blank_screen", "Blank screen", "general", default=blank.start),
                 {
                     "key": blank.delay.key,
                     "label": blank.delay.label,
@@ -418,7 +422,7 @@ def _video_setting(video: Video, setting: VideoSetting) -> dict[str, Any]:
             )
         return scalar(
             "Blank screen",
-            switch("blank_screen", "Blank screen", "general"),
+            switch("blank_screen", "Blank screen", "general", default=blank.start),
             policy={
                 "default_detection": policy.detection,
                 "default_low_brightness_seconds": policy.low_brightness_seconds,

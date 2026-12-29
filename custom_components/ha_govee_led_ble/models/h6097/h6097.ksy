@@ -541,8 +541,8 @@ types:
       - id: position
         type: u1
         valid:
-          min: video_settings::white_balance_position_limit::minimum.to_i
-          max: video_settings::white_balance_position_limit::maximum.to_i
+          min: 1
+          max: 100
   blank_screen:
     doc: Whether a blank screen turns the strip off, how blank is detected, and each detection's delay.
     seq:

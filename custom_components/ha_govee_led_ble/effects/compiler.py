@@ -288,8 +288,8 @@ def _music(content: Mapping[str, Any], model: Resolved) -> intents.MusicIntent:
     modes = [mode for menu in menus for mode in menu.modes if mode.slug == content.get("mode")]
     if not modes:
         raise EffectError(f"unknown music mode {content.get('mode')!r}")
-    sensitivity_max = max(menu.sensitivity_max for menu in menus)
-    sensitivity = integer(content, "sensitivity", 0, sensitivity_max)
+    lowest = min(menu.sensitivity_min for menu in menus)
+    sensitivity = integer(content, "sensitivity", lowest, max(menu.sensitivity_max for menu in menus))
     errors = []
     for mode in modes:
         try:

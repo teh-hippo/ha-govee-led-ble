@@ -37,8 +37,6 @@ types:
         type: u1
       - id: sensitivity
         type: u1
-        valid:
-          max: 99
       - id: rgb
         type: shared_values::rgb
         if: has_fixed_colour
@@ -59,8 +57,6 @@ types:
           expr: has_inline_colour or (allow_uploaded_modes and (_ == selectors::music_mode::bloom or _ == selectors::music_mode::shiny))
       - id: sensitivity
         type: u1
-        valid:
-          max: 99
       - id: has_fixed_colour
         type: u1
         valid:

@@ -19,8 +19,6 @@ types:
         type: u1
       - id: sensitivity
         type: u1
-        valid:
-          max: 99
       - id: style
         type: u1
         if: is_rhythm

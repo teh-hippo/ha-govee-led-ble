@@ -186,7 +186,7 @@ _GAINS = tuple(
         (21, 5),
     )
 )
-WHITE_BALANCE = WhiteBalanceSteps(_GAINS, adjustable=True)
+WHITE_BALANCE = WhiteBalanceSteps(_GAINS, adjustable=True, start=13)
 
 BLANK_SCREEN_TIMERS = BlankScreenTimerChoices(
     detections=(LOW_BRIGHTNESS_DETECTION, SAME_TONE_DETECTION),

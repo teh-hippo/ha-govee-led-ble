@@ -92,8 +92,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         edges=via.edge_levels(preserve_pair=False, editor=EDGE_LEVELS) if edges else None,
         whole_brightness=Slider(1, 100, 50) if whole else None,
         white_balance=WHITE_BALANCE,
-        blank_screen=via.blank_screen(10, 300, BLANK_SCREEN_TIMERS) if wifi.at_least("1.00.08") else None,
-        border=False,
+        blank_screen=via.blank_screen(10, 300, BLANK_SCREEN_TIMERS, start=False) if wifi.at_least("1.00.08") else None,
+        border=None,
     )
     if unit.protocol == "1/2":
         yield spec.sync(via.video_group, max_members=7, same_brightness=True)

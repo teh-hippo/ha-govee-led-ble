@@ -179,8 +179,8 @@ def _describe_video(
         edges=via.edge_levels(preserve_pair=True, editor=Slider(1, 100, 50)) if edges else None,
         whole_brightness=Slider(1, 100, 50) if whole else None,
         white_balance=white_balance(adjustable=balance and not protocol_1_1),
-        blank_screen=via.blank_screen(10, 300, BLANK_SCREEN_TIMERS) if edges else None,
-        border=False,
+        blank_screen=via.blank_screen(10, 300, BLANK_SCREEN_TIMERS, start=False) if edges else None,
+        border=None,
     )
 
 

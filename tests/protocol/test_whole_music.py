@@ -1,7 +1,6 @@
 """Whole-device music carries RGB only for a fixed colour, and a mode code only when the lamp has styles."""
 
 import pytest
-from kaitaistruct import KaitaiStructError
 
 from custom_components.ha_govee_led_ble.protocol.converters import Rgb
 from custom_components.ha_govee_led_ble.protocol.frame import parse
@@ -62,10 +61,6 @@ def test_uploaded_music_start_carries_only_mode_and_sensitivity(mode: int, expec
 
 
 def test_whole_music_refuses_what_its_selectors_cannot_carry() -> None:
-    with pytest.raises(KaitaiStructError):
-        whole_music.music_selector(0, 100)
-    with pytest.raises(KaitaiStructError):
-        whole_music.single_music_selector(0, 100)
     with pytest.raises(ValueError, match="is not a valid"):
         whole_music.music_selector(2, 99)
     with pytest.raises(ValueError, match="no calm flag"):

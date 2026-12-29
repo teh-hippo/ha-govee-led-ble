@@ -187,8 +187,8 @@ def describe(
         sound=expanded,
         edges=via.edge_levels(preserve_pair=False, editor=Slider(1, 100, 50)) if edges else None,
         white_balance=_WHITE_BALANCE if balance else None,
-        blank_screen=via.blank_screen(10, 120, BLANK_SCREEN_TIMERS) if edges else None,
-        border=False,
+        blank_screen=via.blank_screen(10, 120, BLANK_SCREEN_TIMERS, start=False) if edges else None,
+        border=None,
     )
     one_brightness = fw.at_least("1.09.00") and hw.at_least("3.02.01")
     yield spec.sync(via.separate_group, max_members=5, same_brightness=one_brightness)
@@ -226,8 +226,8 @@ def _picture(unit: Unit, spec: Specification, via: Operations, read: Reports, *,
     yield spec.video(
         ("movie", "game"),
         _CAMERA.contract,
-        border=border,
-        blank_screen=via.blank_screen(10, 120, BLANK_SCREEN_TIMERS) if border else None,
+        border=via.black_border(start=False) if border else None,
+        blank_screen=via.blank_screen(10, 120, BLANK_SCREEN_TIMERS, start=False) if border else None,
         white_balance=None if border else WhiteBalanceScale(scale=range(1, 101), adjustable=True),
         sound=False,
     )

@@ -84,7 +84,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         sound=True,
         edges=via.edge_levels(preserve_pair=True, editor=Slider(1, 100, 50)),
         blank_screen=BLANK_SCREEN,
-        border=True,
+        border=via.black_border(start=False),
         controls=controls(hdr=hdr),
     )
     yield OWN

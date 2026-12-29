@@ -76,7 +76,7 @@ from .status import (
     StandardStatus,
 )
 from .versions import ReportedVersion
-from .video import BlankScreenControl, VideoContract, VideoControl, WhiteBalance, timed_blank_screen
+from .video import BlackBorderControl, BlankScreenControl, VideoContract, VideoControl, WhiteBalance, timed_blank_screen
 from .video import Video as VideoOptions
 from .video_routes import bind_video
 from .vocab import (
@@ -392,7 +392,7 @@ class Video:
     modes: tuple[str, ...]
     contract: VideoContract
     blank_screen: BlankScreenControl | None = None
-    border: bool = field(kw_only=True)
+    border: BlackBorderControl | None = field(kw_only=True)
     whole_brightness: Slider | None = None  # the whole-strip level, on a lamp that has one
     controls: tuple[VideoControl, ...] = ()
     edges: EdgeLevels | None = None
@@ -568,6 +568,7 @@ class Operations(SceneRoutes):
 
     bar_switch = PartSwitch(parts.combined, combined=True)
 
+    black_border = BlackBorderControl
     blank_screen = staticmethod(timed_blank_screen)
 
     camera_position = Operation(

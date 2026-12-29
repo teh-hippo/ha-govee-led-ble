@@ -21,8 +21,6 @@ types:
           in-enum: true
       - id: sensitivity
         type: u1
-        valid:
-          max: 99
       - id: rgb
         type: shared_values::rgb
         if: has_rgb

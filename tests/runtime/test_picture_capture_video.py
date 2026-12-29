@@ -47,8 +47,8 @@ def _picture(unit, spec, via, read, *, settings=False):
         _FORGETFUL,
         sound=True,
         edges=via.edge_levels(preserve_pair=False, editor=Slider(1, 100, 50)) if settings else None,
-        blank_screen=via.blank_screen(10, 120, BLANK_SCREEN_TIMERS) if settings else None,
-        border=False,
+        blank_screen=via.blank_screen(10, 120, BLANK_SCREEN_TIMERS, start=False) if settings else None,
+        border=None,
     )
     yield spec.reports(read.mode, read.video)
 

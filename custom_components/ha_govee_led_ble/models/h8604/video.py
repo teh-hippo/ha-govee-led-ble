@@ -175,6 +175,7 @@ BLANK_SCREEN = BlankScreenControl(
     delay=VideoNumber("blank_screen_duration_seconds", "Delay (seconds)", 30, _DELAYS[0], _DELAYS[-1], _DELAYS),
     encode=_blank_screen,
     evidence=Read.BLANK_SCREEN,
+    start=False,
 )
 
 

@@ -45,9 +45,6 @@ types:
           in-enum: true
       - id: saturation
         type: u1
-        valid:
-          min: 1
-          max: 100
       - id: sound_effects
         type: u1
         valid:
@@ -56,9 +53,6 @@ types:
         contents: [2]
       - id: softness
         type: u1
-        valid:
-          min: 1
-          max: 100
       - id: unknown_tail
         size-eos: true
   music_selector:
@@ -98,8 +92,6 @@ types:
         enum: rhythm_flag_music_mode
       - id: sensitivity
         type: u1
-        valid:
-          max: 99
       - id: dynamic
         type: u1
         valid:

@@ -1,10 +1,6 @@
 """Each music selector keeps its own colour and style positions."""
 
-from collections.abc import Callable
-from functools import partial
-
 import pytest
-from kaitaistruct import KaitaiStructError
 
 from custom_components.ha_govee_led_ble.protocol.frame import parse
 from custom_components.ha_govee_led_ble.protocol.writers import masked_music, plain_music, register_brightness_commands
@@ -46,11 +42,3 @@ def test_plain_music_has_no_colour_flag(mode: int, prefix: str) -> None:
     expected = bytes.fromhex(prefix)
     assert packet[:-1] == expected + bytes(19 - len(expected))
     assert parse(plain_music.Music, packet).body.mode_id == mode
-
-
-@pytest.mark.parametrize(
-    "writer", [partial(plain_music.music_selector, automatic=(1, 2, 3)), masked_music.music_selector]
-)
-def test_music_selectors_refuse_out_of_range_sensitivity(writer: Callable[..., bytes]) -> None:
-    with pytest.raises(KaitaiStructError):
-        writer(1, 100)

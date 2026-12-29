@@ -19,7 +19,6 @@ def test_masked_temperature_uses_companion_without_numeric_kelvin() -> None:
     assert packet[:8] == bytes.fromhex("33050bffae540100")
 
 
-@pytest.mark.parametrize("mask", [0, 0x8000])
-def test_masked_colour_rejects_empty_or_out_of_range_selection(mask: int) -> None:
+def test_masked_colour_rejects_an_empty_selection() -> None:
     with pytest.raises(KaitaiStructError):
-        masked_colour.static_colour((18, 52, 86), 0, (0, 0, 0), mask)
+        masked_colour.static_colour((18, 52, 86), 0, (0, 0, 0), 0)

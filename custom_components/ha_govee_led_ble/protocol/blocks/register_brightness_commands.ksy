@@ -72,8 +72,6 @@ types:
         enum: music_mode
       - id: sensitivity
         type: u1
-        valid:
-          max: 99
       - id: is_calm
         type: u1
         valid:

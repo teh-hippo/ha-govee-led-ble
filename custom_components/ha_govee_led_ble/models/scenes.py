@@ -86,11 +86,7 @@ class Scenes(SceneRoute):
             return self.selects_every_scene or scene.scene_type is SceneType.PLAIN
         if self.operations is not None:
             return scene.operation in self.operations
-        if scene.scene_type is SceneType.PLAIN:
-            return scene.scene_format in {0, 1}
-        if scene.scene_type is SceneType.GRAFFITI:
-            return True
-        return scene.scene_format in (self.scene_formats if scene.scene_type is SceneType.LAYERED else {0})
+        return scene.scene_type is not SceneType.LAYERED or scene.scene_format in self.scene_formats
 
 
 @dataclass(frozen=True, slots=True)

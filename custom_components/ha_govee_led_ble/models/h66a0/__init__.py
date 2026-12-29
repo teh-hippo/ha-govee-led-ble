@@ -88,8 +88,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         VIDEO,
         sound=True,
         edges=via.edge_levels(preserve_pair=True, editor=Slider(1, 100, 50)),
-        blank_screen=via.blank_screen(10, 300, BLANK_SCREEN_TIMERS),
-        border=True,
+        blank_screen=via.blank_screen(10, 300, BLANK_SCREEN_TIMERS, start=False),
+        border=via.black_border(start=False),
         controls=(CONTRAST,),
     )
     yield OWN_WITH_CALIBRATION if wifi.at_least("1.01.16") else OWN

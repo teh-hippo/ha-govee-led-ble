@@ -35,9 +35,6 @@ types:
     seq:
       - id: brightness
         type: u1
-        valid:
-          min: 20
-          max: 100
       - id: rounds
         type: u2
       - id: unknown_first

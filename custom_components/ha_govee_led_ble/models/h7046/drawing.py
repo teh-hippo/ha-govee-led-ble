@@ -50,6 +50,7 @@ DRAWING = Drawing(
     Canvas(10, 6, 3, cells=55, speed_min=0),
     _body,
     duration=Slider(100, 30000, 2000),
+    start_action=0,
     actions={"all": tuple(range(9))},
     action_names=_ACTION_NAMES,
     slowest=0,

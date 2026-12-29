@@ -3,7 +3,6 @@
 from .. import music_labels
 from ..vocab import (
     MUSIC_PALETTE,
-    MUSIC_PALETTE_MAX,
     RED,
     FloorMusicCode,
     MusicMode,
@@ -83,7 +82,7 @@ def _uploaded(slug: str, label: str, *, fewest_colours: int = 1) -> MusicMode:
         slug,
         FloorMusicCode[slug],
         MusicPreset(MUSIC_PALETTE, {}),
-        palette_range=(fewest_colours, MUSIC_PALETTE_MAX),
+        palette_range=(fewest_colours, 8),
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,
@@ -103,7 +102,7 @@ def _separation(lights: int) -> MusicMode:
             "point": MusicParameterSpec("number", 2, 1, 3, counted=True),
             "gradient": MusicParameterSpec("switch", False, writes=gradient),
         },
-        palette_range=(2, MUSIC_PALETTE_MAX),
+        palette_range=(2, 8),
         colour_modes=(),
         default_colour_mode=None,
         supports_calm=False,

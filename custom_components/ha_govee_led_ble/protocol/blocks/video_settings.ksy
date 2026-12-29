@@ -44,9 +44,6 @@ enums:
   blank_screen_detection:
     0x01: low_brightness
     0x02: same_tone
-  white_balance_position_limit:
-    1: minimum
-    100: maximum
 types:
   display_setting:
     seq:
@@ -71,9 +68,6 @@ types:
     seq:
       - id: level
         type: u1
-        valid:
-          min: 1
-          max: 100
   white_balance:
     doc: >
       A position on the lamp's white-balance scale, sent as its red and blue gains. Not manual (0)
@@ -102,9 +96,6 @@ types:
     seq:
       - id: position
         type: u1
-        valid:
-          min: white_balance_position_limit::minimum.to_i
-          max: white_balance_position_limit::maximum.to_i
   black_border:
     doc: >
       Whether picture borders are ignored. The reply's preceding length byte is not

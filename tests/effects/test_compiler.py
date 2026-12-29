@@ -204,7 +204,7 @@ _CONTRAST = VideoControl(
 
 def test_hdr_positions_are_optional_and_independent_of_saturation() -> None:
     assert BORDER_VIDEO.video is not None
-    model = _video_model(BORDER_VIDEO, controls=(_CONTRAST,), border=False, blank_screen=None)
+    model = _video_model(BORDER_VIDEO, controls=(_CONTRAST,), border=None, blank_screen=None)
     template = video_template(model, "movie")
     assert template["hdr_contrast"] is None
     for position in range(1, 5):
@@ -247,7 +247,10 @@ def test_black_border_profile_is_optional_typed_and_admitted_by_wifi_firmware() 
     def describe(unit, spec, via, read):
         yield spec.light(power=via.power, confirm_rgb=None, confirm_white=None)
         yield spec.video(
-            ("movie", "game"), CAPTURE_REGION_VIDEO, border=unit.wifi_firmware.at_least("1.00.11"), sound=False
+            ("movie", "game"),
+            CAPTURE_REGION_VIDEO,
+            border=via.black_border(start=False) if unit.wifi_firmware.at_least("1.00.11") else None,
+            sound=False,
         )
         yield spec.reports(read.mode, read.video)
 
@@ -1411,7 +1414,12 @@ def test_reported_count_sets_music_and_segment_bounds(sections) -> None:
     reported = resolve_for(strip, lights=13)
 
     assert reported.music == Music(
-        strip_music(13), sensitivity_max=99, keeps_sensitivity=False, keeps_choices=False, keeps_colour=False
+        strip_music(13),
+        sensitivity_min=0,
+        sensitivity_max=99,
+        keeps_sensitivity=False,
+        keeps_choices=False,
+        keeps_colour=False,
     )
     assert reported.segments == (7 if isinstance(sections, SectionLayout) else sections)
     # At 13 lights day_and_night allows at most 6 segments, not 10.

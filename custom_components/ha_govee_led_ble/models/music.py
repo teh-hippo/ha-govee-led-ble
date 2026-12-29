@@ -39,8 +39,8 @@ RED, ORANGE, YELLOW, GREEN, BLUE, CYAN, VIOLET = (
 MUSIC_PALETTE: tuple[Rgb, ...] = (RED, ORANGE, YELLOW, GREEN, BLUE, CYAN, VIOLET)
 NO_MUSIC = 0  # the code for a part that stays dark
 NO_COLOUR: Rgb = (0x01, 0x01, 0x01)  # how a music preset says a setting carries no colour
-MUSIC_PALETTE_MAX = 8
 _CHANNEL_MAX = 0xFF
+_COUNT_MAX = 0xFF  # a palette's colour count travels as one byte
 _RGB_CHANNELS = 3
 
 
@@ -118,7 +118,7 @@ class MusicMode:
     def __post_init__(self) -> None:
         if (self.preset is None) is not (self.palette_range is None):
             raise ValueError("a music mode states a palette range when it has a preset, and only then")
-        if self.palette_range and not 1 <= self.palette_range[0] <= self.palette_range[1] <= MUSIC_PALETTE_MAX:
+        if self.palette_range and not 1 <= self.palette_range[0] <= self.palette_range[1] <= _COUNT_MAX:
             raise ValueError("invalid music palette range")
         if self.colour_targets and (
             self.preset is not None
@@ -184,6 +184,7 @@ class Music:
     """The effects a lamp plays at its light count."""
 
     modes: tuple[MusicMode, ...]
+    sensitivity_min: int
     sensitivity_max: int
     keeps_sensitivity: bool  # the lamp never takes a new one, so starting an effect repeats what it reported
     keeps_choices: bool  # an effect starts with the style, and colour, the lamp last reported
@@ -206,7 +207,7 @@ class Music:
     def effective_sensitivity(self, requested: int | None) -> int:
         if requested is None:
             return self.sensitivity_max
-        if requested < 0:
+        if requested < self.sensitivity_min:
             raise ValueError("music sensitivity is outside model limits")
         return min(requested, self.sensitivity_max)
 
@@ -227,6 +228,7 @@ def bind_music(model: Resolved, *, lights: int | None = None) -> Music | None:
         keeps_sensitivity=spec.keeps_sensitivity,
         keeps_choices=spec.keeps_choices,
         keeps_colour=spec.keeps_colour,
+        sensitivity_min=spec.sensitivity[0],
         sensitivity_max=spec.sensitivity[1],
     )
 

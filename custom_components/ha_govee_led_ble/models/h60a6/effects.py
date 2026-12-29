@@ -220,6 +220,7 @@ DRAWING = Drawing(
     _body,
     duration=Slider(100, 30000, 10000),
     durations=(*range(100, 1000, 100), *range(1000, 30001, 1000)),
+    start_action=1,
     actions={"all": tuple(_ACTIONS)},
     action_names=_ACTIONS,
     slowest=0,
