@@ -13,6 +13,8 @@ from .music import MUSIC
 from .presets import PRESETS
 from .scenes import SCENES
 
+DIY_SLOTS = (1, 240)
+
 protocols = ("1/1", "2/1", "2/2")
 name_chosen = False
 identity_reads = connect_reads(versions=("firmware", "hardware"))
@@ -43,9 +45,13 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         MUSIC, sensitivity=(0, 99), confirm=read.mode, keeps_sensitivity=False, keeps_choices=False, keeps_colour=False
     )
     yield spec.design(
-        unit.menu.drawing(editor=DRAWING), via.upload_then_start("a3", require=read.prefix_status), confirm=read.mode
+        unit.menu.drawing(editor=DRAWING),
+        via.upload_then_start("a3", require=read.prefix_status, slots=DIY_SLOTS),
+        confirm=read.mode,
     )
-    yield spec.design(unit.menu.palettes(PALETTE, combined=False), via.upload_then_start, confirm=read.mode)
+    yield spec.design(
+        unit.menu.palettes(PALETTE, combined=False), via.upload_then_start(slots=DIY_SLOTS), confirm=read.mode
+    )
 
     yield PRESETS
     for action in BREATHING:

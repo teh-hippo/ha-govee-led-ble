@@ -21,6 +21,8 @@ from .music import MUSIC, MUSIC_BELOW_1_00_25
 from .speaker import SPEAKER
 from .status import DISCONNECT_SPEAKER, FORGET_PHONE, KEPT_PALETTE, OWN_PROTOCOL, SWITCHES
 
+DIY_SLOTS = (1, 240)
+
 protocols = ("1/1", "1/2", "1/3")
 name_chosen = False
 identity_reads = connect_reads(versions=())
@@ -93,10 +95,12 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.sync(via.music_group, max_members=10, same_brightness=True)
     yield spec.design(
         unit.menu.drawing(editor=DRAWING),
-        via.upload_then_start("a4").with_before_write_interval(LARGE_PACKET_GAP),
+        via.upload_then_start("a4", slots=DIY_SLOTS).with_before_write_interval(LARGE_PACKET_GAP),
         confirm=read.mode,
     )
-    yield spec.design(unit.menu.spatial(NATIVE, editor=MOTION), via.upload_then_start("a3"), confirm=read.mode)
+    yield spec.design(
+        unit.menu.spatial(NATIVE, editor=MOTION), via.upload_then_start("a3", slots=DIY_SLOTS), confirm=read.mode
+    )
 
     yield spec.paged_presets(limit=9)
     yield spec.reports(

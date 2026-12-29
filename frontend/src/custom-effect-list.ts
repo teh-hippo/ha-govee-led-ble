@@ -47,7 +47,7 @@ export function buildCustomEffectEntries(context: CustomEffectListContext, categ
     { kind: "grouped", key: "draft:grouped", label: "Effect per bulb", category: "static" },
     { kind: "scene_groups", key: SCENE_GROUPS_ENTRY, label: "New scene composition", category: "multi-layer" },
     ...catalogue?.projection?.map(preset => ({
-      kind: "projection" as const, preset, label: projectionLabel(preset),
+      kind: "projection" as const, preset, label: projectionLabel(preset, catalogue.projection_controls!),
       key: preset.mode === "advanced" ? "draft:projection:advanced" : `draft:projection:${preset.motion}:${preset.layer}`,
       category: preset.mode === "advanced" ? "advanced" as const : "single-layer" as const,
     })) ?? [],
@@ -139,7 +139,7 @@ export function customEffectKindAvailable(context: CustomEffectListContext, kind
 
 /** A light that draws inside each bulb sets its still colours there too, so its Canvas edits bulbs rather than the whole string. */
 function drawsBulbs(context: CustomEffectListContext): boolean {
-  return typeof context.catalogue?.drawing?.cells === "number" && customEffectKindAvailable(context, "grouped");
+  return context.catalogue?.grouped_canvas === true && customEffectKindAvailable(context, "grouped");
 }
 
 export function newEffectKindForCategory(

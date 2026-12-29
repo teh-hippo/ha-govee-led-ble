@@ -6,6 +6,7 @@ from ...protocol.converters import RGB_WHITE, Rgb
 from ...protocol.frame import child, rgb_node, schema_root, serialize
 from ...protocol.writers.drawing import RGB_SIZE, Layer, png
 from ...protocol.writers.effect_bodies import Subtype
+from .. import action_labels
 from ..authoring import Slider
 from ..drawing import Canvas, Drawing
 from ..vocab import RED
@@ -16,6 +17,24 @@ _WIDTH, _HEIGHT = 21, 11
 _BASE = _WIDTH * (_HEIGHT - 1)  # the base is the last row
 _STILL = 11
 _LAMP_ACTIONS = (_STILL, *range(9))
+_ACTION_NAMES = {
+    **dict(
+        enumerate(
+            (
+                action_labels.FLASH,
+                action_labels.UP,
+                action_labels.DOWN,
+                action_labels.LEFT,
+                action_labels.RIGHT,
+                action_labels.UPPER_LEFT,
+                action_labels.UPPER_RIGHT,
+                action_labels.LOWER_LEFT,
+                action_labels.LOWER_RIGHT,
+            )
+        )
+    ),
+    _STILL: action_labels.NONE,
+}
 _WORD = 2
 _HEADER = 1 + RGB_SIZE + 2 + 3  # kind, background, brightness, mode, three counts
 _RECORD = 1 + _WORD + 8  # target, image length, animation
@@ -66,6 +85,7 @@ DRAWING = Drawing(
     actions={"all": _LAMP_ACTIONS, "lamp": _LAMP_ACTIONS, "base": (_STILL, 0, 3, 4)},
     targets={"lamp": (0, _BASE), "base": (_BASE, _WIDTH * _HEIGHT)},
     mixed={"background": _OUTER_CAPACITY, "frame": _LAYERS, "foreground": _OUTER_CAPACITY},
+    action_names=_ACTION_NAMES,
     speed=50,
     modes=("overlay", "animation", "mixed"),
     colour=RED,

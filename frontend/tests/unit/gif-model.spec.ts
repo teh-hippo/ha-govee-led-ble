@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { cropFrames, decodeGif, DEFAULT_CROP, fitFrames, pngFrame } from "../../src/gif-model";
 
-const curtain = { width: 20, height: 26, budget: 4908 };
+const curtain = { width: 20, height: 26, budget: 4908, bits: [5, 6, 5] as [number, number, number] };
 const pixels = (gif: ReturnType<typeof decodeGif>, crop = DEFAULT_CROP) =>
   cropFrames(gif, curtain, crop).map(frame => Array.from(frame.pixels, value => value.toString(16).padStart(2, "0")).join(""));
 const bytes = (base64: string) => Uint8Array.from(atob(base64), character => character.charCodeAt(0));
@@ -38,8 +38,15 @@ describe("GIF import", () => {
     expect(frame).toBe(hex("ff0000", 100) + hex("0000ff", 420));
   });
 
+  it("keeps only the colour depth the light states", async () => {
+    const png = await pngFrame(Uint8Array.of(0x9c, 0x9c, 0x9c), 1, [4, 5, 8]);
+    const compressed = png.subarray(41, 41 + new DataView(png.buffer).getUint32(33));
+    const rows = new Uint8Array(await new Response(new Blob([new Uint8Array(compressed)]).stream().pipeThrough(new DecompressionStream("deflate"))).arrayBuffer());
+    expect([...rows]).toStrictEqual([0, 0x99, 0x9c, 0x9c]);
+  });
+
   it("stores each frame as the light's RGB565 picture", async () => {
-    const png = await pngFrame(Uint8Array.from({ length: 1560 }, (_, index) => [0x9c, 0x9c, 0x9c][index % 3]), 20);
+    const png = await pngFrame(Uint8Array.from({ length: 1560 }, (_, index) => [0x9c, 0x9c, 0x9c][index % 3]), 20, curtain.bits);
     const view = new DataView(png.buffer);
     expect([view.getUint32(16), view.getUint32(20), ...png.subarray(24, 29)]).toStrictEqual([20, 26, 8, 2, 0, 0, 0]);
     const compressed = png.subarray(41, 41 + view.getUint32(33));

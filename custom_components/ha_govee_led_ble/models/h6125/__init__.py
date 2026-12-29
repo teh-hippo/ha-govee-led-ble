@@ -34,6 +34,8 @@ from .palette import PALETTE
 from .status import BRIGHTNESS_REPORTS_FLOOR_ZERO
 from .templates import templates
 
+DIY_SLOTS = (1, 240)
+
 # What its short list calls the scenes that the catalogue names with a variant letter.
 _SHORT_LIST_NAMES = ((8, "Twinkle"), (15, "Snow Flake"), (16, "Energetic"), (22, "Rainbow"))
 
@@ -101,6 +103,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.layout(lights=lights)
     yield spec.colour_pieces(15)
     yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3, blank=BLANK_LAYER)
+    yield spec.layer_fit(most_random=25, lights_per_segment=2, spare_lights=2)
     yield spec.light(
         power=via.power,
         brightness=brightness,
@@ -162,7 +165,7 @@ def _palettes_without_protocol(unit: Unit, spec: Specification, via: Operations,
     """The device page's palette list without a protocol ID, uploaded over A1 as on protocol 1/x."""
     return spec.design(
         unit.menu.palettes(PALETTE, combined=True),
-        via.counted_upload_then_start.with_before_write_interval(0.12),
+        via.counted_upload_then_start(slots=DIY_SLOTS).with_before_write_interval(0.12),
         confirm=read.ack,
     )
 
@@ -208,20 +211,24 @@ def _editors(
     if not ten:
         yield spec.design(
             unit.menu.palettes(PALETTE, combined=True),
-            via.counted_upload_then_start.with_before_write_interval(0.12),
+            via.counted_upload_then_start(slots=DIY_SLOTS).with_before_write_interval(0.12),
             confirm=confirm,
         )
     elif own:
-        yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.strip_palette_upload, confirm=Reports.mode)
+        yield spec.design(
+            unit.menu.palettes(PALETTE, combined=True), via.strip_palette_upload(slots=DIY_SLOTS), confirm=Reports.mode
+        )
     else:
-        yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start, confirm=Reports.mode)
+        yield spec.design(
+            unit.menu.palettes(PALETTE, combined=True), via.upload_then_start(slots=DIY_SLOTS), confirm=Reports.mode
+        )
     if own and pair != "10/3":
         return
     wait_on_1x = 0.12 if unit.hardware_1x else 0.0
     if levels:
         yield spec.design(
             unit.menu.paint(lights, PAINT),
-            via.upload_then_start.with_before_write_interval(wait_on_1x),
+            via.upload_then_start(slots=DIY_SLOTS).with_before_write_interval(wait_on_1x),
             confirm=Reports.mode,
         )
     if fw.at_least("1.04.00") or ten or pair == "1/2":

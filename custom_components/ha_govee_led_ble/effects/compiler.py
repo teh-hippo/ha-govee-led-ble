@@ -45,7 +45,6 @@ _DIY_CODE_MAX = 0xFFFF  # DIY codes travel as two bytes
 _BULB_COLOURS = 3
 _PALETTE_CONTENT = frozenset({"kind", "family", "style", "effects", "speed", "palette", "secondary"})
 _SECONDS_MAX = 0xFFFF  # blank-screen delays travel as two bytes
-_BLANK_DETECTIONS = (1, 2)  # low brightness, same tone
 _BLANK_POLICY = (
     "blank_screen_detection",
     "blank_screen_low_brightness_duration_seconds",
@@ -394,11 +393,14 @@ def _blank_policy(content: Mapping[str, Any], choices: BlankScreenTimerChoices |
     if choices is None:
         raise EffectError("this lamp has no blank-screen timers")
     detection, low, same = _BLANK_POLICY
+    codes = [offered.code for offered in choices.detections]
     policy = BlankScreenPolicy(
-        integer(content, detection, min(_BLANK_DETECTIONS), max(_BLANK_DETECTIONS)),
+        integer(content, detection, min(codes), max(codes)),
         integer(content, low, 0, _SECONDS_MAX),
         integer(content, same, 0, _SECONDS_MAX),
     )
+    if policy.detection not in codes:
+        raise EffectError(f"{detection} is not an offered detection")
     if policy.low_brightness_seconds not in choices.low_brightness:
         raise EffectError(f"{low} is not an offered duration")
     if policy.same_tone_seconds not in choices.same_tone:

@@ -11,13 +11,15 @@ from ...protocol.writers import standard_queries, video_settings
 from ..actions import Action
 from ..own_protocol import OwnProtocol
 from ..video import Captures, PictureSettings, PictureVideo, VideoContract, VideoControl, VideoNumber, observe_picture
-from ..vocab import BlankScreenTimerChoices, SensorSpec, VideoSettings
+from ..vocab import LOW_BRIGHTNESS_DETECTION, SAME_TONE_DETECTION, BlankScreenTimerChoices, SensorSpec, VideoSettings
 
 if TYPE_CHECKING:
     from ..product import Resolved
 
 BLANK_SCREEN_TIMERS = BlankScreenTimerChoices(
-    low_brightness=(*range(10, 60), *range(60, 301, 60)), same_tone=tuple(range(120, 1801, 60))
+    detections=(LOW_BRIGHTNESS_DETECTION, SAME_TONE_DETECTION),
+    low_brightness=(*range(10, 60), *range(60, 301, 60)),
+    same_tone=tuple(range(120, 1801, 60)),
 )
 _CONTRAST_POSITIONS = range(1, 5)
 _MODE_PADDING = 10  # zero bytes after the mode's settings

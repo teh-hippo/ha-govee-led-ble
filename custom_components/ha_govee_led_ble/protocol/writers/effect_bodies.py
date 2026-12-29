@@ -16,9 +16,6 @@ Subtype = EffectBodies.UploadSubtype
 
 FULL_WIDTH_TENTHS = 10  # an applied area this wide covers the whole strip
 FIXED_DIY_DESTINATION = EffectBodies.DiyDestination.fixed
-_SEGMENT_MIN_ICS = 2  # a segment selection needs this many ICs per segment
-_SPARE_ICS = 2  # a custom gap or a movement interval spans every IC but these
-_RANDOM_MAX = 25  # most ICs a random selection lights
 
 # Serialised sizes, needed before writing; each counts the schema fields named beside it.
 _RGB = 3
@@ -93,11 +90,21 @@ class SpeedPage:
     ripple_colour: tuple[int, ...] = ()
 
 
+@dataclass(frozen=True, kw_only=True)
+class LayerFit:
+    """How far a lamp's authored layers reach on the ICs it has installed."""
+
+    most_random: int  # most ICs a random selection lights
+    lights_per_segment: int  # a segment selection needs this many ICs per segment
+    spare_lights: int  # a custom gap or a movement interval spans every IC but these
+
+
 @dataclass(frozen=True)
 class SceneGeometry:
-    """Installed geometry an authored layered effect is fitted to."""
+    """Installed geometry an authored layered effect is fitted to, and the lamp's rules for fitting it."""
 
     physical_ic_count: int
+    fit: LayerFit
 
 
 def apply_speed(layers: list[Any], pages: Sequence[SpeedPage], index: int) -> None:
@@ -122,21 +129,21 @@ def _area_ics(layer: Any, ic: int) -> int:
     return ic if width == FULL_WIDTH_TENTHS else ic // FULL_WIDTH_TENTHS * width
 
 
-def _fit(layer: Any, ic: int) -> None:
+def _fit(layer: Any, ic: int, fit: LayerFit) -> None:
     """Clamp selections and movement to the installed ICs."""
     area_ic = max(0, _area_ics(layer, ic))
     params = layer.selection.parameters
     if isinstance(params, SharedValues.QuantitySelection):
-        limit = area_ic // _SEGMENT_MIN_ICS if layer.selection.select_type == SelectType.segment else area_ic
+        limit = area_ic // fit.lights_per_segment if layer.selection.select_type == SelectType.segment else area_ic
         params.quantity = min(params.quantity, limit)
-    elif isinstance(params, SharedValues.RandomSelection) and params.maximum > min(area_ic, _RANDOM_MAX):
-        params.maximum = min(area_ic, _RANDOM_MAX)
+    elif isinstance(params, SharedValues.RandomSelection) and params.maximum > min(area_ic, fit.most_random):
+        params.maximum = min(area_ic, fit.most_random)
         params.minimum = min(params.minimum, params.maximum)
     elif isinstance(params, SharedValues.CustomSelection):
         params.piece_ics = min(params.piece_ics, area_ic)
-        params.gap_ics = min(params.gap_ics, max(0, area_ic - _SPARE_ICS))
+        params.gap_ics = min(params.gap_ics, max(0, area_ic - fit.spare_lights))
     for movement in (layer.selected_area_movement, layer.overall_movement):
-        movement.interval = min(movement.interval, max(0, area_ic - _SPARE_ICS))
+        movement.interval = min(movement.interval, max(0, area_ic - fit.spare_lights))
 
 
 def layered_scene(
@@ -220,7 +227,7 @@ def layered_effect_body(layers: Sequence[Layer], geometry: SceneGeometry | None)
     root.padding = []
     if geometry is not None:
         for record in root.records:
-            _fit(record.body, geometry.physical_ic_count)
+            _fit(record.body, geometry.physical_ic_count, geometry.fit)
     return serialize(root, root.header_size + sum(record.encoded_size for record in root.records))
 
 

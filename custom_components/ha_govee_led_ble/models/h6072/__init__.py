@@ -22,6 +22,8 @@ from .low_blue_light import OWN as LOW_BLUE_LIGHT
 from .music import MUSIC, music_with_uploaded_palettes
 from .paint import PAINT
 
+DIY_SLOTS = (1, 240)
+
 protocols = ("1/1", "2/1")
 name_chosen = False
 identity_reads = connect_reads(versions=("firmware", "hardware"))
@@ -42,6 +44,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.layout(lights=lights)
     yield spec.colour_pieces(8)
     yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3, blank=BLANK_LAYER)
+    yield spec.layer_fit(most_random=25, lights_per_segment=2, spare_lights=2)
     swatches = via.kelvin(
         2000, 9000, direct_rgb=RGB_WHITE, palette_aliases=False
     ).kelvin  # the temperatures sent, which this lamp shows as 2200 to 6500
@@ -86,11 +89,13 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         keeps_colour=False,
     )
     yield spec.sync(via.music_group, max_members=5, same_brightness=True)
-    yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start, confirm=read.mode)
+    yield spec.design(
+        unit.menu.palettes(PALETTE, combined=True), via.upload_then_start(slots=DIY_SLOTS), confirm=read.mode
+    )
     if levels:
         yield spec.design(
             unit.menu.paint(lights, PAINT),
-            via.upload_then_start.with_before_write_interval(wait_on_1x),
+            via.upload_then_start(slots=DIY_SLOTS).with_before_write_interval(wait_on_1x),
             confirm=read.mode,
         )
     if levels and unit.firmware.at_least("1.01.00"):

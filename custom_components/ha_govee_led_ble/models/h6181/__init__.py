@@ -29,6 +29,8 @@ from ..vocab import (
 )
 from .menus import BLOOM, DYNAMIC_AND_SOFT, SHINY, WHOLE_BASIC_PALETTE
 
+DIY_SLOTS = (1, 240)
+
 protocols = ("10/1", "10/2")
 name_chosen = True
 identity_reads = connect_reads(versions=("firmware", "hardware"))
@@ -90,7 +92,11 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             keeps_colour=False,
         )
         yield spec.reports(read.music(style_by_code if palettes else style_by_flag))
-    upload = via.strip_palette_upload if type_ten else via.counted_upload_then_start.with_before_write_interval(0.12)
+    upload = (
+        via.strip_palette_upload(slots=DIY_SLOTS)
+        if type_ten
+        else via.counted_upload_then_start(slots=DIY_SLOTS).with_before_write_interval(0.12)
+    )
     yield spec.design(unit.menu.palettes(WHOLE_BASIC_PALETTE, combined=True), upload, confirm=read.mode)
 
     yield spec.reports(read.mode)

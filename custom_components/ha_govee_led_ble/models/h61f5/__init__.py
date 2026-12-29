@@ -20,6 +20,8 @@ from .paint import PAINT
 from .palette import PALETTE
 from .templates import templates
 
+DIY_SLOTS = (1, 240)
+
 protocols = ("2/2", "3/1", "4/1")
 name_chosen = False
 identity_reads = connect_reads(query="physical_ic_count", versions=("firmware", "hardware"))
@@ -43,6 +45,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.layout(lights=lights)
     yield spec.colour_pieces(-(-read.reported_lights // 5))
     yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3, blank=BLANK_LAYER)
+    yield spec.layer_fit(most_random=25, lights_per_segment=2, spare_lights=2)
     yield spec.light(
         power=via.power,
         brightness=via.percent(confirm=read.brightness),
@@ -79,9 +82,13 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
     yield spec.sync(via.music_group, max_members=10, same_brightness=True)
     yield spec.device_presets(limit=6)
-    yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start, confirm=read.mode)
     yield spec.design(
-        unit.menu.paint(lights, PAINT), via.upload_then_start.with_before_write_interval(wait_on_1x), confirm=read.mode
+        unit.menu.palettes(PALETTE, combined=True), via.upload_then_start(slots=DIY_SLOTS), confirm=read.mode
+    )
+    yield spec.design(
+        unit.menu.paint(lights, PAINT),
+        via.upload_then_start(slots=DIY_SLOTS).with_before_write_interval(wait_on_1x),
+        confirm=read.mode,
     )
     layers = via.upload_then_start_as_scene(fixed=402).with_before_write_interval(wait_on_1x)
     yield spec.design(unit.menu.layers(templates), layers, confirm=read.mode)

@@ -88,6 +88,10 @@ export function decodeModelEffectCatalogue(value: unknown, name = "model catalog
     ...(catalogue.grouped_positions === undefined ? {} : {
       grouped_positions: number(catalogue.grouped_positions, `${name}.grouped_positions`),
     }),
+    ...(catalogue.grouped_canvas === undefined ? {} : { grouped_canvas: boolean(catalogue.grouped_canvas, `${name}.grouped_canvas`) }),
+    ...(catalogue.grouped_starts === undefined ? {} : {
+      grouped_starts: decodeGroupedStarts(catalogue.grouped_starts, `${name}.grouped_starts`),
+    }),
     ...(catalogue.projection === undefined ? {} : {
       projection: array(catalogue.projection, "projection").map(decodeProjection),
       projection_controls: decodeProjectionControls(catalogue.projection_controls),
@@ -360,6 +364,7 @@ function decodeMusicSettings(value: unknown, name: string): void {
   for (const [key, item] of Object.entries(parameters)) {
     const parameter = record(item, `${name}.parameters.${key}`);
     const kind = choice(parameter.kind, ["number", "switch", "select", "colour"], `${name}.parameters.${key}.kind`);
+    string(parameter.label, `${name}.parameters.${key}.label`);
     if (kind === "colour") {
       if (parameter.default !== null) rgb(parameter.default, `${name}.parameters.${key}.default`);
       if (parameter.allow_none !== undefined) boolean(parameter.allow_none, `${name}.parameters.${key}.allow_none`);
@@ -373,7 +378,7 @@ function decodeMusicSettings(value: unknown, name: string): void {
     number(parameter.min, `${name}.parameters.${key}.min`);
     number(parameter.max, `${name}.parameters.${key}.max`);
     strings(parameter.options, `${name}.parameters.${key}.options`);
-    if (parameter.option_labels !== undefined) strings(parameter.option_labels, `${name}.parameters.${key}.option_labels`);
+    if (kind === "select") strings(parameter.option_labels, `${name}.parameters.${key}.option_labels`);
   }
 }
 
@@ -386,11 +391,30 @@ function decodeVideoCatalogue(value: unknown, name: string): NonNullable<DeviceC
   };
 }
 
+function decodeGroupedStarts(value: unknown, name: string): NonNullable<DeviceCatalogue["grouped_starts"]> {
+  const starts = record(value, name);
+  const colours = array(starts.colours, `${name}.colours`).map((colour, index) => rgb(colour, `${name}.colours[${index}]`));
+  if (colours.length !== 3) throw new Error(`Malformed Effect Studio server payload: ${name}.colours must contain three colours.`);
+  return { colours: colours as import("./types").BulbColours, background: rgb(starts.background, `${name}.background`) };
+}
+
 function decodeModeOptions(value: unknown, name: string): EffectStudioModeOption[] {
   return array(value, name).map((item, index) => {
     const mode = record(item, `${name}[${index}]`);
     return { id: string(mode.id, `${name}[${index}].id`), label: string(mode.label, `${name}[${index}].label`) };
   });
+}
+
+function decodeValueLabels(value: unknown, name: string): { value: number; label: string }[] {
+  return array(value, name).map((item, index) => {
+    const option = record(item, `${name}[${index}]`);
+    return { value: number(option.value, `${name}[${index}].value`), label: string(option.label, `${name}[${index}].label`) };
+  });
+}
+
+function decodeLineWidth(value: unknown, name: string): NonNullable<import("./types").DiyEffectFamily["line_width"]> {
+  const width = record(value, name);
+  return { options: decodeValueLabels(width.options, `${name}.options`), default: number(width.default, `${name}.default`) };
 }
 
 function decodeDiyEffectSetting(value: unknown, name: string): import("./types").DiyEffectSetting {
@@ -429,7 +453,8 @@ function decodeDiyEffectFamily(value: unknown, name: string): import("./types").
         number(style, `${name}.secondary_styles[${index}]`)),
     }),
     ...(effect.secondary_when === undefined ? {} : { secondary_when: decodeDiyEffectCondition(effect.secondary_when, `${name}.secondary_when`) }),
-    ...(effect.line_width === undefined ? {} : { line_width: boolean(effect.line_width, `${name}.line_width`) }),
+    ...(effect.line_width === undefined ? {} : { line_width: decodeLineWidth(effect.line_width, `${name}.line_width`) }),
+    ...(effect.style_label === undefined ? {} : { style_label: string(effect.style_label, `${name}.style_label`) }),
     ...(effect.settings === undefined ? {} : {
       settings: array(effect.settings, `${name}.settings`).map((item, index) => decodeDiyEffectSetting(item, `${name}.settings[${index}]`)),
     }),
@@ -461,6 +486,7 @@ function decodeDiyEffectFamily(value: unknown, name: string): import("./types").
         label: string(option.label, `${name}.styles[${index}].label`),
         style: number(option.style, `${name}.styles[${index}].style`),
         ...(option.palette_min === undefined ? {} : { palette_min: number(option.palette_min, `${name}.styles[${index}].palette_min`) }),
+        ...(option.motion === undefined ? {} : { motion: choice(option.motion, ["up", "down", "both"], `${name}.styles[${index}].motion`) }),
       };
     }),
   };
@@ -544,6 +570,7 @@ function decodeVideoBlankScreenPolicy(value: unknown, name: string): import("./t
       low_brightness: seconds(choices.low_brightness, `${name}.timer_choices.low_brightness`),
       same_tone: seconds(choices.same_tone, `${name}.timer_choices.same_tone`),
     },
+    detections: decodeValueLabels(policy.detections, `${name}.detections`),
     default_detection: number(policy.default_detection, `${name}.default_detection`),
     default_low_brightness_seconds: number(policy.default_low_brightness_seconds, `${name}.default_low_brightness_seconds`),
     default_same_tone_seconds: number(policy.default_same_tone_seconds, `${name}.default_same_tone_seconds`),

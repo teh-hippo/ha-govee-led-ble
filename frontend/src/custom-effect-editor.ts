@@ -288,9 +288,9 @@ export class GoveeCustomEffectEditor extends LitElement {
     }
     return html`
       <label class="field parameter-group">
-        <span class="parameter-label">${family?.line_width ? "Direction" : "Style"}</span>
+        <span class="parameter-label">${family?.style_label ?? "Style"}</span>
         <select
-          aria-label=${family?.line_width ? "Direction" : "Style"}
+          aria-label=${family?.style_label ?? "Style"}
           data-single-style
           ?disabled=${this.disabled}
           @change=${(event: Event) => {
@@ -324,8 +324,8 @@ export class GoveeCustomEffectEditor extends LitElement {
           <span class="parameter-label">Line width</span>
           <select aria-label="Line width" ?disabled=${this.disabled}
             @change=${(event: Event) => this.emitContent({ ...content, line_width: Number((event.target as HTMLSelectElement).value) })}>
-            ${["Narrow", "Medium", "Wide"].map((label, i) => html`
-              <option value=${i + 1} .selected=${(content.line_width ?? 2) === i + 1}>${label}</option>
+            ${family.line_width.options.map(({ value, label }) => html`
+              <option value=${value} .selected=${(content.line_width ?? family.line_width!.default) === value}>${label}</option>
             `)}
           </select>
         </label>

@@ -17,6 +17,8 @@ from ..vocab import (
     separation,
 )
 
+FOUNTAIN_DIRECTIONS = ("clockwise", "counterclockwise", "two_way")
+
 STANDARD_MUSIC = (
     MusicMode(
         "energetic",
@@ -148,20 +150,27 @@ RHYTHM_WITHOUT_STYLE_MUSIC = (
 
 def _piano_keys(lights: int) -> MusicMode:
     keys = Span(low=9, high=lights * 3 // 5, start=15)
-    return piano_keys(lights, keys=keys, gradient=False, speed=35, colours=(1, 8))
+    return piano_keys(lights, keys=keys, gradient=False, speed=35, palette=MUSIC_PALETTE, colours=(1, 8))
 
 
 def _day_and_night(lights: int) -> MusicMode:
     count = Span(low=1, high=lights // 5, start=7)
-    return day_and_night(7, count=count, speed=Span(1, 100, 20), gradient=False, colours=(1, 8))
+    return day_and_night(7, count=count, speed=Span(1, 100, 20), gradient=False, palette=MUSIC_PALETTE, colours=(1, 8))
 
 
 def uploaded_effects(lights: int) -> tuple[MusicMode, ...]:
     return sensitivity_alone(
-        separation(lights, point=Span(1, 5, 3), gradient=False, colours=(1, 8)),
-        hopping(lights, background=None, brightness=Span(0, 50, 25), colours=(1, 8)),
+        separation(lights, point=Span(1, 5, 3), gradient=False, palette=MUSIC_PALETTE, colours=(1, 8)),
+        hopping(lights, background=None, brightness=Span(0, 50, 25), palette=MUSIC_PALETTE, colours=(1, 8)),
         _piano_keys(lights),
-        fountain(lights, fewest_pieces=1, direction="two_way", colours=(1, 8)),
+        fountain(
+            lights,
+            fewest_pieces=1,
+            direction="two_way",
+            palette=MUSIC_PALETTE,
+            directions=FOUNTAIN_DIRECTIONS,
+            colours=(1, 8),
+        ),
         _day_and_night(lights),
         MusicMode(
             "bloom",

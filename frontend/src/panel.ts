@@ -1625,7 +1625,6 @@ export class GoveeLedEffectStudio extends LitElement {
       <govee-advanced-effect-editor
         .content=${advancedEditorContent(this.content)}
         .disabled=${this.editorDisabled}
-        .inheritExcess=${!this.model.modelCatalogue?.layered}
         .limits=${this.model.modelCatalogue?.layer_limits ?? undefined}
         .templates=${this.model.modelCatalogue?.layered?.templates ?? []}
         .segmentCount=${this.model.selectedDevice?.segment_count ?? 1}
@@ -1756,7 +1755,7 @@ export class GoveeLedEffectStudio extends LitElement {
             ${physical ? html`
               <govee-single-colour-field
                 label="Background colour"
-                .colour=${content.background ?? [255, 255, 255]}
+                .colour=${content.background ?? [0, 0, 0]}
                 .disabled=${this.editorDisabled}
                 @colour-changing=${(event: CustomEvent<{ colour: RGB }>) =>
                   this.editor.updatePaintedContent({ background: event.detail.colour }, "changing")}

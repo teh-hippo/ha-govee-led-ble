@@ -26,15 +26,18 @@ if TYPE_CHECKING:
 
 
 def _queries(model: Resolved, *, colour_only: bool) -> Queries:
-    from .product import ModeReport, Setting  # noqa: PLC0415 - product imports the report binder.
+    from .product import ModeReport  # noqa: PLC0415 - product imports the report binder.
 
-    own = {route.name: route.query for route in model.setting_operations if isinstance(route, Setting) and route.query}
+    def query(register: Register, shared: Callable[[], bytes]) -> Callable[[], bytes]:
+        setting = model.setting(register)
+        return setting.query if setting and setting.query else shared
+
     flagged = all(report.flagged for report in model.reports if isinstance(report, ModeReport))
     return Queries(
         colour_mode=standard_queries.flagged_colour_mode if flagged else standard_queries.colour_mode,
         segments=standard_queries.colour_segments if colour_only else standard_queries.segments,
-        gradual=own.get("gradual", standard_queries.gradual),
-        power_on_behaviour=own.get("power_on_behaviour", standard_queries.power_on_behaviour),
+        gradual=query(Register.GRADUAL, standard_queries.gradual),
+        power_on_behaviour=query(Register.POWER_ON_BEHAVIOUR, standard_queries.power_on_behaviour),
     )
 
 

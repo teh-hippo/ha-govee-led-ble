@@ -1,7 +1,7 @@
 """Video as the H6097 takes it."""
 
 from ..video import WhiteBalanceScale, capture_region_video
-from ..vocab import BlankScreenTimerChoices, VideoSettings
+from ..vocab import LOW_BRIGHTNESS_DETECTION, SAME_TONE_DETECTION, BlankScreenTimerChoices, VideoSettings
 
 VIDEO = capture_region_video(
     levels=(1, 100),
@@ -12,5 +12,7 @@ VIDEO = capture_region_video(
 )
 WHITE_BALANCE = WhiteBalanceScale(scale=range(1, 101), adjustable=True)
 BLANK_SCREEN_TIMERS = BlankScreenTimerChoices(
-    low_brightness=(*range(5, 60), *range(60, 301, 60)), same_tone=tuple(range(120, 1801, 60))
+    detections=(LOW_BRIGHTNESS_DETECTION, SAME_TONE_DETECTION),
+    low_brightness=(*range(5, 60), *range(60, 301, 60)),
+    same_tone=tuple(range(120, 1801, 60)),
 )

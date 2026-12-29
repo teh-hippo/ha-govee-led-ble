@@ -237,6 +237,7 @@ MUSIC = counted_palette(
         pole="hopping",
         base="rhythm",
         label=music_labels.CUSTOM,
+        palette=MUSIC_PALETTE,
         colours=(1, 8),
     ),
     *_PALETTE_MODES,

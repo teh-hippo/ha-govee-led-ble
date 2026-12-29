@@ -15,12 +15,11 @@ export function fadeCompanionOptions(side: FadePart, main: FadeTemplate | undefi
 
 export function fadeCompanion(side: FadePart, target: string, item: FadeTemplate | undefined): FadePart {
   const palette = side.palette.slice(0, item?.palette[1]);
-  const last: RGB = palette[palette.length - 1] ?? [255, 255, 255];
-  while (palette.length < (item?.palette[0] ?? 1)) palette.push([last[0], last[1], last[2]]);
+  while (item && palette.length < item.palette[0]) palette.push([...palette[palette.length - 1]] as RGB);
   return {
     target, speed: side.speed, palette,
     ...(item?.directions ? { direction: item.directions[0] } : {}),
     ...(item?.background ? { background: item.background } : {}),
-    ...(item?.colourful ? { colourful: false } : {}),
+    ...(item?.colourful === undefined ? {} : { colourful: item.colourful }),
   };
 }

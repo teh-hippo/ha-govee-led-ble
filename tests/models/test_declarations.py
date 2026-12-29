@@ -22,12 +22,13 @@ SHARED_FACTS: dict[tuple[str, str, str], str] = {
     # A step or bound that is not there unless a lamp states it.
     ("effects", "EffectRoute", "upload_destination"): "False",
     ("effects", "EffectRoute", "confirm_start"): "False",
-    ("geometry", "Geometry", "fit_layered"): "False",
     ("music", "MusicParameterSpec", "minimum"): "0",
     ("music", "MusicParameterSpec", "maximum"): "0",
     ("music", "MusicParameterSpec", "allow_none"): "False",
     ("product", "Upload.__call__", "numbered"): "False",
     ("product", "Upload.__call__", "confirm_start"): "False",
+    ("product", "SlotUpload.__call__", "numbered"): "False",
+    ("product", "SlotUpload.__call__", "confirm_start"): "False",
     # The wire form named by the route or mode; the few that differ have their own.
     ("effects", "EffectRoute", "upload_reply"): "'status'",
     ("music", "MusicMode", "upload"): "effect_bodies.music_body",

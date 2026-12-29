@@ -18,6 +18,8 @@ from ..vocab import (
     separation,
 )
 
+FOUNTAIN_DIRECTIONS = ("clockwise", "counterclockwise", "two_way")
+
 # The energetic editor chooses automatic or one colour, of which the lamp is sent only the low byte.
 _ENERGETIC_COLOUR = {
     "colour_mode": MusicParameterSpec(
@@ -37,7 +39,7 @@ def _piano_keys(lights: int) -> MusicMode:
     else:
         keys = Span(low=(lights + 1) // 2, high=lights, start=(lights * 3 + 3) // 4)
     speed = 35 if lights >= LONG_STRIP_LIGHTS else 10
-    return piano_keys(lights, keys=keys, gradient=False, speed=speed, colours=(1, 8))
+    return piano_keys(lights, keys=keys, gradient=False, speed=speed, palette=MUSIC_PALETTE, colours=(1, 8))
 
 
 def _day_and_night(lights: int) -> MusicMode:
@@ -46,7 +48,7 @@ def _day_and_night(lights: int) -> MusicMode:
     most = (lights + 4) // 5 if lights >= LONG_STRIP_LIGHTS else lights // 2
     fastest = min(max(1, most), 50)
     speed = Span(1, fastest, min(pieces, fastest))
-    return day_and_night(pieces, count=None, speed=speed, gradient=False, colours=(1, 8))
+    return day_and_night(pieces, count=None, speed=speed, gradient=False, palette=MUSIC_PALETTE, colours=(1, 8))
 
 
 def music(lights: int) -> tuple[MusicMode, ...]:
@@ -97,10 +99,17 @@ def music(lights: int) -> tuple[MusicMode, ...]:
             sensitivity_alone=False,
         ),
         *sensitivity_alone(
-            separation(lights, point=Span(1, 5, 3), gradient=False, colours=(1, 8)),
-            hopping(lights, background=None, brightness=Span(0, 50, 25), colours=(1, 8)),
+            separation(lights, point=Span(1, 5, 3), gradient=False, palette=MUSIC_PALETTE, colours=(1, 8)),
+            hopping(lights, background=None, brightness=Span(0, 50, 25), palette=MUSIC_PALETTE, colours=(1, 8)),
             _piano_keys(lights),
-            fountain(lights, fewest_pieces=0, direction="two_way", colours=(1, 8)),
+            fountain(
+                lights,
+                fewest_pieces=0,
+                direction="two_way",
+                palette=MUSIC_PALETTE,
+                directions=FOUNTAIN_DIRECTIONS,
+                colours=(1, 8),
+            ),
             _day_and_night(lights),
             MusicMode(
                 "bloom",

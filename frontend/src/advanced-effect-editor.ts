@@ -6,6 +6,7 @@ import {
   KNOWN_BRIGHTNESS_ORDERS,
   layerBrightnessType,
   withLayerBrightnessType,
+  priorityOptions,
 } from "./advanced-effect-model";
 import {
   AdvancedEffectEditorController,
@@ -40,7 +41,6 @@ import type {
 } from "./reorderable-strip";
 import type {
   SegmentedControlChange,
-  SegmentedControlOption,
 } from "./segmented-control";
 import "./segmented-control";
 import "./slider-control";
@@ -59,13 +59,6 @@ import type {
   TemplateSettingValue,
 } from "./types";
 
-const PRIORITY_OPTIONS = [
-  { value: 0, label: "-", ariaLabel: "No priority" },
-  ...[1, 2, 3, 4, 5].map((value) => ({
-    value,
-    label: String(value),
-  })),
-] satisfies readonly SegmentedControlOption<number>[];
 
 const BRIGHTNESS_LABELS: Record<BrightnessOrder, string> = {
   0: "Brightest to Darkest",
@@ -90,9 +83,6 @@ export class GoveeAdvancedEffectEditor extends LitElement {
 
   @property({ type: Number })
   public segmentCount = 1;
-
-  @property({ type: Boolean })
-  public inheritExcess = false;
 
   @property({ attribute: false })
   public limits?: LayerLimits;
@@ -651,7 +641,7 @@ export class GoveeAdvancedEffectEditor extends LitElement {
           <govee-segmented-control
             label="Priority"
             .value=${layer.priority}
-            .options=${PRIORITY_OPTIONS}
+            .options=${priorityOptions(this.limits?.layers ?? 0)}
             .disabled=${this.disabled}
             .hideLabel=${true}
             @value-changed=${(
@@ -685,7 +675,7 @@ export class GoveeAdvancedEffectEditor extends LitElement {
   }
 
   private addLayer(): void {
-    this.applyLayerChange(this.controller.addLayer(this.inheritExcess));
+    this.applyLayerChange(this.controller.addLayer());
   }
 
   private copyLayer(): void {

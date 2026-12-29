@@ -20,6 +20,8 @@ from ..vocab import (
     separation,
 )
 
+FOUNTAIN_DIRECTIONS = ("clockwise", "counterclockwise", "two_way")
+
 _LIVE = (
     MusicMode(
         "energetic",
@@ -100,7 +102,7 @@ def _day_and_night(lights: int) -> MusicMode:
     most = (lights + 4) // 5 if lights >= LONG_STRIP_LIGHTS else lights // 2
     count = Span(low=min(pieces, 1), high=most, start=min(pieces, most))
     speed = Span(1, 50, 20 if lights >= LONG_STRIP_LIGHTS else 10)
-    return day_and_night(pieces, count=count, speed=speed, gradient=False, colours=(1, 8))
+    return day_and_night(pieces, count=count, speed=speed, gradient=False, palette=MUSIC_PALETTE, colours=(1, 8))
 
 
 def _piano_keys(lights: int) -> MusicMode:
@@ -110,27 +112,34 @@ def _piano_keys(lights: int) -> MusicMode:
     else:
         keys = Span(low=(lights + 1) // 2, high=lights, start=(lights * 3 + 3) // 4)
     speed = 35 if lights >= LONG_STRIP_LIGHTS else 10
-    return piano_keys(lights, keys=keys, gradient=False, speed=speed, colours=(1, 8))
+    return piano_keys(lights, keys=keys, gradient=False, speed=speed, palette=MUSIC_PALETTE, colours=(1, 8))
 
 
 def music(lights: int) -> tuple[MusicMode, ...]:
     return (
         *_LIVE,
         *sensitivity_alone(
-            separation(lights, point=Span(1, 5, 3), gradient=False, colours=(1, 8)),
-            hopping(lights, background=None, brightness=Span(0, 50, 25), colours=(1, 8)),
+            separation(lights, point=Span(1, 5, 3), gradient=False, palette=MUSIC_PALETTE, colours=(1, 8)),
+            hopping(lights, background=None, brightness=Span(0, 50, 25), palette=MUSIC_PALETTE, colours=(1, 8)),
             replace(_piano_keys(lights), code=MusicCode.piano_keys_alternate),
-            fountain(lights, fewest_pieces=0, direction="two_way", colours=(1, 8)),
+            fountain(
+                lights,
+                fewest_pieces=0,
+                direction="two_way",
+                palette=MUSIC_PALETTE,
+                directions=FOUNTAIN_DIRECTIONS,
+                colours=(1, 8),
+            ),
             _day_and_night(lights),
             _BLOOM,
             _SHINY,
         ),
         *counted_palette(
-            panel_effect("splash", music_labels.SPLASH, colours=(1, 8)),
-            panel_effect("orbit", music_labels.ORBIT, colours=(1, 8)),
-            panel_effect("ripple", music_labels.UFO, colours=(1, 8)),
-            panel_effect("spring", music_labels.SPRING, colours=(2, 8)),
-            panel_effect("meteor", music_labels.LUMINOUS, colours=(4, 8)),
+            panel_effect("splash", music_labels.SPLASH, palette=MUSIC_PALETTE, colours=(1, 8)),
+            panel_effect("orbit", music_labels.ORBIT, palette=MUSIC_PALETTE, colours=(1, 8)),
+            panel_effect("ripple", music_labels.UFO, palette=MUSIC_PALETTE, colours=(1, 8)),
+            panel_effect("spring", music_labels.SPRING, palette=MUSIC_PALETTE, colours=(2, 8)),
+            panel_effect("meteor", music_labels.LUMINOUS, palette=MUSIC_PALETTE, colours=(4, 8)),
             upload=music_body,
             starts=selector,
         ),

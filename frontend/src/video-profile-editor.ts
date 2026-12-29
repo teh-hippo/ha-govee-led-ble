@@ -274,8 +274,8 @@ export class GoveeVideoProfileEditor extends LitElement {
             @change=${(event: Event) => this.updateContent(content => {
               content.blank_screen_detection = Number((event.target as HTMLSelectElement).value);
             })}>
-            <option value="1" .selected=${this.content.blank_screen_detection === 1}>Low brightness</option>
-            <option value="2" .selected=${this.content.blank_screen_detection === 2}>Same tone</option>
+            ${policy.detections.map(({ value, label }) => html`
+              <option value=${value} .selected=${this.content?.blank_screen_detection === value}>${label}</option>`)}
           </select>
         </label>
         ${(["blank_screen_low_brightness_duration_seconds", "blank_screen_same_tone_duration_seconds"] as const)

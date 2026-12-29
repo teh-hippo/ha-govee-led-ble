@@ -20,6 +20,8 @@ from .grouped import DRAWING_GROUPS, PALETTE_GROUPS
 from .music import MUSIC
 from .native import LARGE_PACKET_GAP, NATIVE
 
+DIY_SLOTS = (1, 240)
+
 protocols = ("1/1", "1/2", "1/3")
 name_chosen = False
 identity_reads = connect_reads(versions=())
@@ -75,16 +77,20 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.music(
         MUSIC, sensitivity=(0, 99), confirm=read.mode, keeps_sensitivity=False, keeps_choices=False, keeps_colour=False
     )
-    yield spec.design(unit.menu.palettes(PALETTE, combined=False), via.upload_then_start, confirm=read.mode)
+    yield spec.design(
+        unit.menu.palettes(PALETTE, combined=False), via.upload_then_start(slots=DIY_SLOTS), confirm=read.mode
+    )
     draws = unit.protocol in ("1/2", "1/3")
     groups = DRAWING_GROUPS if draws else PALETTE_GROUPS
     yield spec.design(
         unit.menu.grouped(NATIVE, editor=groups),
-        via.upload_then_start("a4").with_before_write_interval(LARGE_PACKET_GAP),
+        via.upload_then_start("a4", slots=DIY_SLOTS).with_before_write_interval(LARGE_PACKET_GAP),
         confirm=read.mode,
     )
     if draws:
-        yield spec.design(unit.menu.drawing(editor=DRAWING), via.upload_then_start("a3"), confirm=read.mode)
+        yield spec.design(
+            unit.menu.drawing(editor=DRAWING), via.upload_then_start("a3", slots=DIY_SLOTS), confirm=read.mode
+        )
     yield BULB_COLOURS
     yield spec.reports(read.mode, read.sections(1, combined=True, minimum_lights=55, colour_only=False, colour=None))
 

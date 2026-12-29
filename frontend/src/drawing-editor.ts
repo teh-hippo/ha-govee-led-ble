@@ -29,9 +29,6 @@ const tools = [
   ["erase", "Erase", "M3 14 14 3l7 7-10 11H9Zm5-5 7 7M10 21h11"],
 ] as const;
 const layerName = (role: Role) => role === "overlay" ? "layer" : role;
-const actionNames: Record<number, string> = {
-  0: "Flash", 1: "Up", 2: "Down", 3: "Left", 4: "Right", 5: "Upper left", 6: "Upper right", 7: "Lower left", 8: "Lower right", 9: "Clockwise", 10: "Anticlockwise", 11: "None",
-};
 
 export function renderDrawing(content: DrawingContent, catalogue: DrawingCatalogue, disabled: boolean, change: Change) {
   return html`<govee-drawing-editor .content=${content} .catalogue=${catalogue} .disabled=${disabled}
@@ -354,7 +351,7 @@ class DrawingEditor extends LitElement {
   }
 
   private actionName(action: number) {
-    return this.catalogue.action_names[String(action)] ?? actionNames[action];
+    return this.catalogue.action_names[String(action)];
   }
 
   private get frameDefault() {
@@ -453,7 +450,7 @@ class DrawingEditor extends LitElement {
               update({ value: input.value });
             }}>
         </label>
-        <p class="muted">English letters, digits and common punctuation. The grid does not show the text.</p>
+        <p class="muted">${rules.hint}. The grid does not show the text.</p>
         ${this.colour("Text colour", text.colour, colour => update({ colour }))}
         ${this.choices("Size", text.size, rules.sizes, size => update({ size }))}
         ${this.choices("Position", text.position, rules.positions, position => update({ position }))}

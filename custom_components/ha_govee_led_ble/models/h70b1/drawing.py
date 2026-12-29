@@ -7,6 +7,7 @@ from ...protocol.converters import RGB_WHITE, Rgb
 from ...protocol.frame import child, rgb_node, schema_root, serialize
 from ...protocol.writers.drawing import RGB_SIZE, Layer, png
 from ...protocol.writers.effect_bodies import Subtype
+from .. import action_labels
 from ..authoring import Slider
 from ..drawing import Canvas, Drawing, TextRules
 from ..vocab import RED
@@ -19,6 +20,21 @@ _TEXT = 3 + 2 * RGB_SIZE + 1 + 4 + _WORD  # kind, position, length, two colours,
 _LEFT, _RIGHT = 3, 4
 _POSITIONS = ("top", "middle", "bottom")
 _SIZES = ("small", "large")
+_ACTION_NAMES = dict(
+    enumerate(
+        (
+            action_labels.FLASH,
+            action_labels.UP,
+            action_labels.DOWN,
+            action_labels.LEFT,
+            action_labels.RIGHT,
+            action_labels.UPPER_LEFT,
+            action_labels.UPPER_RIGHT,
+            action_labels.LOWER_LEFT,
+            action_labels.LOWER_RIGHT,
+        )
+    )
+)
 
 
 def _controls(parent: Any, layer: Layer, ordinal: int) -> Any:
@@ -75,10 +91,12 @@ DRAWING = Drawing(
     speed=0,
     moving_speed=50,
     actions={"all": tuple(range(9))},
+    action_names=_ACTION_NAMES,
     modes=("overlay", "animation"),
     subtype=Subtype.curtain_picture,
     text=TextRules(
         characters=string.ascii_letters + string.digits + " #$_&-+()/*\"':;!?,.",
+        hint="English letters, digits and common punctuation",
         max_length=50,
         sizes=_SIZES,
         positions=_POSITIONS,

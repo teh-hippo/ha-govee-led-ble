@@ -17,6 +17,7 @@ from ..identity import (
 from ..product import ColourRead, Declaration, Lights, Observation, Operations, Reports, Specification, Unit, White
 from ..status import Clock, ColourMode, Connection, ConnectRead, Pacing, PolledRead, Read
 from ..vocab import (
+    RED,
     RGB_WHITE,
     StaticColour,
     calm_by_default,
@@ -35,6 +36,8 @@ from .paint import PAINT
 from .palette import PALETTE as DEVICE_PAGE_PALETTE
 from .status import BRIGHTNESS_REPORTS_FLOOR_ZERO
 from .templates import templates
+
+DIY_SLOTS = (1, 240)
 
 # What its short list calls the scenes that the catalogue names with a variant letter.
 _SHORT_LIST_NAMES = ((8, "Twinkle"), (15, "Snow Flake"), (16, "Energetic"), (22, "Rainbow"))
@@ -90,7 +93,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
     yield spec.layout(lights=Lights(lights, physical_limit=reported))
     yield spec.colour_pieces(15 if segmented else 1)
-    yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3, blank=BLANK_LAYER)
+    yield from _layer_rules(spec)
     yield spec.light(
         power=via.power,
         brightness=brightness,
@@ -175,7 +178,7 @@ def _own_editors(
     """The lamp's own music, with its own palettes, which combine from 1.01.20, or protocol 10/3's full editors."""
     yield spec.music(
         PLAIN_MUSIC,
-        via.plain_music,
+        via.plain_music(automatic=RED),
         sensitivity=(0, 99),
         confirm=confirm,
         keeps_sensitivity=False,
@@ -184,14 +187,18 @@ def _own_editors(
     )
     if full:
         yield spec.design(
-            unit.menu.palettes(DEVICE_PAGE_PALETTE, combined=True), via.upload_then_start, confirm=Reports.mode
+            unit.menu.palettes(DEVICE_PAGE_PALETTE, combined=True),
+            via.upload_then_start(slots=DIY_SLOTS),
+            confirm=Reports.mode,
         )
         yield _layers(unit, spec, via, levels=False)
         return
     palettes = unit.menu.palettes(PALETTE, combined=unit.firmware.at_least("1.01.20"))
     yield spec.design(
         palettes,
-        via.strip_palette_upload if ten else via.counted_upload_then_start.with_before_write_interval(0.12),
+        via.strip_palette_upload(slots=DIY_SLOTS)
+        if ten
+        else via.counted_upload_then_start(slots=DIY_SLOTS).with_before_write_interval(0.12),
         confirm=confirm,
     )
 
@@ -200,7 +207,7 @@ def _palettes_without_protocol(unit: Unit, spec: Specification, via: Operations,
     """The device page's palette list without a protocol ID, uploaded over A1 as on protocol 1/x."""
     return spec.design(
         unit.menu.palettes(DEVICE_PAGE_PALETTE, combined=True),
-        via.counted_upload_then_start.with_before_write_interval(0.12),
+        via.counted_upload_then_start(slots=DIY_SLOTS).with_before_write_interval(0.12),
         confirm=read.ack,
     )
 
@@ -233,7 +240,9 @@ def _editors(
     )
     yield spec.design(
         unit.menu.palettes(DEVICE_PAGE_PALETTE, combined=True),
-        via.upload_then_start if ten else via.counted_upload_then_start.with_before_write_interval(0.12),
+        via.upload_then_start(slots=DIY_SLOTS)
+        if ten
+        else via.counted_upload_then_start(slots=DIY_SLOTS).with_before_write_interval(0.12),
         confirm=Reports.mode,
     )
     if fw.at_least("1.04.00") or ten or pair == "1/2":
@@ -251,12 +260,17 @@ def _paint(
     unit: Unit, spec: Specification, via: Operations, *, any_slot: bool, lights: Lights, confirm: Observation
 ) -> Declaration:
     """The sketch tab always starts Paint as number 800; with section brightness the DIY page offers any slot."""
-    upload = via.upload_then_start if any_slot else via.upload_then_start(fixed=800)
+    upload = via.upload_then_start(slots=DIY_SLOTS) if any_slot else via.upload_then_start(fixed=800)
     return spec.design(
         unit.menu.paint(lights, PAINT),
         upload.with_before_write_interval(0.12 if unit.hardware_1x else 0.0),
         confirm=confirm,
     )
+
+
+def _layer_rules(spec: Specification) -> Iterator[Declaration]:
+    yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3, blank=BLANK_LAYER)
+    yield spec.layer_fit(most_random=25, lights_per_segment=2, spare_lights=2)
 
 
 def identify(evidence: Advertised) -> Decision:

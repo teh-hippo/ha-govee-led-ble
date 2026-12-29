@@ -21,6 +21,8 @@ _HEADER = 3  # reserved, group count and mask size
 _GROUP_HEADER = _MASK_SIZE + 5  # mode and effect length
 _CODE_MAX = 0xFF
 _SPEED_MAX = 100
+# Where a drawn look starts: its one or three colours, top first, and what lies behind them.
+_STARTS = {"colours": [[255, 159, 10], [255, 69, 58], [94, 92, 230]], "background": [0, 0, 0]}
 
 
 def grouped_body(assignments: Sequence[tuple[Sequence[int], bytes]]) -> bytes:
@@ -94,9 +96,12 @@ def _encode(content: Mapping[str, Any], *, effects: _Effects) -> bytes:
         raise EffectError(str(err)) from err
 
 
-def _groups(effects: _Effects) -> Editor:
-    return Editor(lambda: {"grouped_positions": _BULBS}, partial(_encode, effects=effects), Subtype.grouped_effect)
+def _groups(effects: _Effects, **studio: Any) -> Editor:
+    catalogue = {"grouped_positions": _BULBS, **studio}
+    return Editor(lambda: catalogue, partial(_encode, effects=effects), Subtype.grouped_effect)
 
 
 PALETTE_GROUPS = _groups({"palette": _palette_body})
-DRAWING_GROUPS = _groups({"palette": _palette_body, "drawing": _drawing_body})
+DRAWING_GROUPS = _groups(
+    {"palette": _palette_body, "drawing": _drawing_body}, grouped_starts=_STARTS, grouped_canvas=True
+)

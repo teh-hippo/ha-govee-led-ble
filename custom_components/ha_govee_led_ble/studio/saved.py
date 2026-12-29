@@ -34,21 +34,26 @@ def _design_ids(content: Mapping[str, Any]) -> list[str]:
     )
 
 
+def _warm_layer(layer: dict[str, Any]) -> dict[str, Any]:
+    pixels = [None if pixel is None else WARM_WHITE for pixel in layer["pixels"]]
+    text = {"text": {**layer["text"], "colour": WARM_WHITE}} if "text" in layer else {}
+    return {**layer, **text, "pixels": pixels}
+
+
 def _plain_design(group: dict[str, Any]) -> dict[str, Any]:
+    """The design as saved, with only its colours turned warm white."""
     child = group["child"]
     if child["kind"] == EffectKind.DRAWING:
-        layer = child["layers"][0]
-        pixels = [WARM_WHITE, *([None] * (len(layer["pixels"]) - 1))]
-        still = {**layer, "role": "overlay", "action": 0, "priority": 1, "pixels": pixels}
-        child = {**child, "mode": "overlay", "background": WARM_WHITE, "brightness": 100, "layers": [still]}
+        colours: dict[str, Any] = {"layers": [_warm_layer(layer) for layer in child["layers"]]}
     else:
         colours = {
             key: [WARM_WHITE for _ in child[key]]
             for key in ("palette", "secondary")
             if isinstance(child.get(key), list)
         }
-        child = {**child, **colours}
-    return {"bulbs": group["bulbs"], "name": "Warm white", "child": child}
+    if child.get("background") is not None:
+        colours["background"] = WARM_WHITE
+    return {"bulbs": group["bulbs"], "name": "Warm white", "child": {**child, **colours}}
 
 
 @dataclass(frozen=True)

@@ -5,12 +5,14 @@ from collections.abc import Iterator
 from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Clock, Connection, Pacing, PartStatus, PolledRead, Read
-from ..vocab import RGB_WHITE, bar_colours
+from ..vocab import RED, RGB_WHITE, BarColours
 from .bar_power import BAR_POWER
 from .blank_layer import BLANK_LAYER
 from .colour import colour_of
 from .effects import PALETTE
 from .music import MUSIC
+
+DIY_SLOTS = (1, 240)
 
 protocols = ("1/1", "2/1", "2/2")
 name_chosen = False
@@ -31,6 +33,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
     yield spec.colour_pieces(5)
     yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3, blank=BLANK_LAYER)
+    yield spec.layer_fit(most_random=25, lights_per_segment=2, spare_lights=2)
     yield spec.light(
         power=via.power,
         brightness=via.percent(confirm=read.brightness),
@@ -69,7 +72,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         keeps_sensitivity=False,
         keeps_choices=False,
     )
-    yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start, confirm=read.mode)
+    yield spec.design(
+        unit.menu.palettes(PALETTE, combined=True), via.upload_then_start(slots=DIY_SLOTS), confirm=read.mode
+    )
     yield spec.design(
         unit.menu.layers,
         via.upload_then_start_as_scene(default=402).with_before_write_interval(wait_on_1x_or_2_01),
@@ -80,7 +85,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         read.switch_mask,
         read.sections(4, colour_only=False, combined=False, colour=None),
         read.mode,
-        read.music(bar_colours),
+        read.music(BarColours(black_left=RED)),
         read.polled(
             PolledRead(Read.BRIGHTNESS, Clock.STATE),
             PolledRead(Read.COLOUR_MODE, Clock.STATE),

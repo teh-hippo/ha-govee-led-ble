@@ -32,6 +32,8 @@ from ..vocab import (
 )
 from .menus import BLOOM, DYNAMIC_AND_SOFT, SHINY, WHOLE_BASIC_PALETTE
 
+DIY_SLOTS = (1, 240)
+
 protocols = ("2/1",)
 name_chosen = True
 # The name-chosen controller may miss the first firmware request but answer once the hardware read has completed.
@@ -58,9 +60,9 @@ def _picker_palettes(unit: Unit) -> bool:
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     fw, listed = unit.firmware, not unit.name_chosen
     upload = (
-        via.counted_upload_then_start.with_before_write_interval(0.12)
+        via.counted_upload_then_start(slots=DIY_SLOTS).with_before_write_interval(0.12)
         if unit.hardware_1x and not listed
-        else via.strip_palette_upload
+        else via.strip_palette_upload(slots=DIY_SLOTS)
     )
     white = via.kelvin(2000, 9000, direct_rgb=RGB_WHITE, palette_aliases=False)
 

@@ -15,6 +15,7 @@ from ..editing import Editor, EffectError, integer
 _WIRE = schema_root("h70b1")
 _COLUMNS, _ROWS = 20, 26
 _BUDGET = 4908  # the frames' images together, without their heads, as the reference counts them
+_BITS = (5, 6, 5)  # of red, green and blue that the curtain keeps
 _FRAME_HEAD = 4  # duration and image length
 _MAX_FRAMES = 255
 _MAX_DURATION = 0xFFFF  # hundredths of a second
@@ -115,7 +116,7 @@ def encode(raw: Mapping[str, Any]) -> bytes:
 
 
 def studio() -> dict[str, Any]:
-    return {"gif": {"width": _COLUMNS, "height": _ROWS, "budget": _BUDGET}}
+    return {"gif": {"width": _COLUMNS, "height": _ROWS, "budget": _BUDGET, "bits": list(_BITS)}}
 
 
 GIF = Editor(studio, encode, Subtype.curtain_gif)

@@ -16,6 +16,7 @@ from custom_components.ha_govee_led_ble.models.scenes import SceneMenu
 from custom_components.ha_govee_led_ble.models.status import Connection, Pacing, Read
 from custom_components.ha_govee_led_ble.models.vocab import (
     LONG_STRIP_LIGHTS,
+    MUSIC_PALETTE,
     MusicMode,
     Span,
     day_and_night,
@@ -30,6 +31,10 @@ from tests.lamps import HRGBIC, choices
 from tests.lamps.colour import SECTIONED
 from tests.lamps.layered import BLANK_LAYER, twinkles
 from tests.lamps.music import BLOOM, ENERGETIC_WITH_PALETTE, SHINY, STANDARD_MUSIC_MODES, strip_music
+
+FOUNTAIN_DIRECTIONS = ("clockwise", "counterclockwise", "two_way")
+
+DIY_SLOTS = (1, 240)
 
 
 def _forest_menu() -> SceneMenu:
@@ -54,7 +59,7 @@ def _piano_keys(lights: int) -> MusicMode:
     else:
         keys = Span(low=(lights + 1) // 2, high=lights, start=lights * 3 // 4)
     speed = 35 if lights > LONG_STRIP_LIGHTS else 10
-    return piano_keys(lights, keys=keys, gradient=False, speed=speed, colours=(1, 8))
+    return piano_keys(lights, keys=keys, gradient=False, speed=speed, palette=MUSIC_PALETTE, colours=(1, 8))
 
 
 def _day_and_night(lights: int) -> MusicMode:
@@ -63,7 +68,7 @@ def _day_and_night(lights: int) -> MusicMode:
     most = (lights + 4) // 5 if lights >= LONG_STRIP_LIGHTS else lights // 2
     fastest = min(max(1, most), 50)
     speed = Span(1, fastest, min(pieces, fastest))
-    return day_and_night(pieces, count=None, speed=speed, gradient=False, colours=(1, 8))
+    return day_and_night(pieces, count=None, speed=speed, gradient=False, palette=MUSIC_PALETTE, colours=(1, 8))
 
 
 def _music_by_speed(lights: int) -> tuple[MusicMode, ...]:
@@ -72,10 +77,17 @@ def _music_by_speed(lights: int) -> tuple[MusicMode, ...]:
         *sensitivity_alone(ENERGETIC_WITH_PALETTE),
         *inline,
         *sensitivity_alone(
-            separation(lights, point=Span(1, 5, 3), gradient=False, colours=(1, 8)),
-            hopping(lights, background=None, brightness=Span(0, 50, 25), colours=(1, 8)),
+            separation(lights, point=Span(1, 5, 3), gradient=False, palette=MUSIC_PALETTE, colours=(1, 8)),
+            hopping(lights, background=None, brightness=Span(0, 50, 25), palette=MUSIC_PALETTE, colours=(1, 8)),
             _piano_keys(lights),
-            fountain(lights, fewest_pieces=1, direction="two_way", colours=(1, 8)),
+            fountain(
+                lights,
+                fewest_pieces=1,
+                direction="two_way",
+                palette=MUSIC_PALETTE,
+                directions=FOUNTAIN_DIRECTIONS,
+                colours=(1, 8),
+            ),
             _day_and_night(lights),
             BLOOM,
             SHINY,
@@ -116,9 +128,12 @@ def _studio(unit: Unit, spec: Specification, via: Operations, read: Reports) -> 
         keeps_choices=False,
         keeps_colour=False,
     )
-    yield spec.design(unit.menu.palettes(choices.PALETTE, combined=True), via.upload_then_start, confirm=read.mode)
+    yield spec.design(
+        unit.menu.palettes(choices.PALETTE, combined=True), via.upload_then_start(slots=DIY_SLOTS), confirm=read.mode
+    )
     yield spec.design(unit.menu.paint(15, choices.paint()), via.upload_then_start(fixed=800), confirm=read.mode)
     yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3, blank=BLANK_LAYER)
+    yield spec.layer_fit(most_random=25, lights_per_segment=2, spare_lights=2)
     yield spec.design(unit.menu.layers(twinkles), via.upload_then_start_as_scene(default=402), confirm=read.mode)
     yield spec.reports(read.mode, read.sections(3, colour_only=False, combined=False, colour=None))
 

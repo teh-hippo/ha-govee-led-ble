@@ -298,7 +298,7 @@ def _item(kind: _Kind, template: str, label: str, target: str) -> dict[str, Any]
     if _base(target) == "gleam":
         item["background"] = list(kind.gleam_background)
     if kind is _SECTION and target == "meteor":
-        item["colourful"] = True
+        item["colourful"] = False
     if target in _TOP:
         item["companions"] = list(kind.companions)
     return item

@@ -8,6 +8,7 @@ import {
   FILL_PATTERN_LABELS,
   fillPatternParameters,
 } from "../../src/advanced-effect-editor-model";
+import { priorityOptions } from "../../src/advanced-effect-model";
 
 test("fill pattern labels retain the wire selection mappings", () => {
   expect(FILL_PATTERN_LABELS).toEqual({
@@ -128,4 +129,8 @@ test("compact layer actions retain labels, tone, and authoring limits", () => {
     { kind: "renumber", disabled: false, visible: true },
     { kind: "delete", disabled: false, visible: true },
   ]);
+});
+
+test("layer priorities run to the lamp's own layer count", () => {
+  expect(priorityOptions(2).map(option => option.label)).toEqual(["-", "1", "2"]);
 });

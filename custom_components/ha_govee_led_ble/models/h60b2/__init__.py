@@ -19,6 +19,8 @@ from .effects import PALETTE
 from .music import MUSIC
 from .sections import WHITE_SECTIONS
 
+DIY_SLOTS = (1, 240)
+
 protocols = ("1/1",)
 name_chosen = False
 identity_reads = connect_reads(hardware_wait_seconds=6, versions=("firmware", "hardware"))
@@ -67,7 +69,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         MUSIC, sensitivity=(0, 99), confirm=read.mode, keeps_sensitivity=False, keeps_choices=False, keeps_colour=False
     )
     yield spec.sync(via.music_group, max_members=10, same_brightness=True)
-    yield spec.design(unit.menu.palettes(PALETTE, combined=False), via.upload_then_start, confirm=read.mode)
+    yield spec.design(
+        unit.menu.palettes(PALETTE, combined=False), via.upload_then_start(slots=DIY_SLOTS), confirm=read.mode
+    )
 
     yield INDIVIDUAL_SWITCHES
     yield spec.reports(

@@ -16,6 +16,8 @@ from .blank_layer import BLANK_LAYER
 from .effects import PALETTE
 from .music import music
 
+DIY_SLOTS = (1, 240)
+
 protocols = ("1/1",)
 name_chosen = False
 identity_reads = connect_reads(versions=(), query="configured_strings")
@@ -71,7 +73,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         keeps_choices=False,
         keeps_colour=False,
     )
-    yield spec.design(unit.menu.palettes(PALETTE, combined=True), via.upload_then_start, confirm=read.mode)
+    yield spec.design(
+        unit.menu.palettes(PALETTE, combined=True), via.upload_then_start(slots=DIY_SLOTS), confirm=read.mode
+    )
 
     yield spec.reports(read.mode, read.sections(4, colour_only=False, combined=False, colour=None))
 

@@ -33,6 +33,8 @@ from tests.lamps.layered import BLANK_LAYER
 from tests.lamps.music import STANDARD_MUSIC_MODES
 from tests.lamps.picture import BLANK_SCREEN_TIMERS
 
+DIY_SLOTS = (1, 240)
+
 _GRADIENT = Setting(
     "gradient",
     writer=standard_commands.gradual,
@@ -192,11 +194,14 @@ def describe(
     yield spec.sync(via.separate_group, max_members=5, same_brightness=one_brightness)
     yield spec.design(
         unit.menu.video_palettes(choices.PALETTE, combined=True),
-        via.counted_upload_then_start.with_before_write_interval(0.12) if protocol_1_1 else via.upload_then_start,
+        via.counted_upload_then_start(slots=DIY_SLOTS).with_before_write_interval(0.12)
+        if protocol_1_1
+        else via.upload_then_start(slots=DIY_SLOTS),
         confirm=read.mode,
     )
     if expanded:
         yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3, blank=BLANK_LAYER)
+        yield spec.layer_fit(most_random=25, lights_per_segment=2, spare_lights=2)
         yield spec.design(unit.menu.layers, via.upload_then_start_as_scene(default=402), confirm=read.mode)
     yield spec.reports(
         read.mode,

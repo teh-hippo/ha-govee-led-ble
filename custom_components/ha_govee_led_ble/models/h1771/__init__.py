@@ -18,6 +18,8 @@ from .music import MUSIC
 from .parts import OWN_PROTOCOL, PARTS
 from .sections import KELVIN
 
+DIY_SLOTS = (1, 240)
+
 protocols = ("1/1", "1/2")
 name_chosen = False
 identity_reads = connect_reads(versions=("firmware", "hardware"))
@@ -63,7 +65,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         MUSIC, sensitivity=(0, 99), confirm=read.mode, keeps_sensitivity=False, keeps_choices=False, keeps_colour=False
     )
     yield spec.sync(via.music_group, max_members=10, same_brightness=True)
-    yield spec.design(unit.menu.dual_section(NATIVE), via.upload_then_start, confirm=read.mode)
+    yield spec.design(unit.menu.dual_section(NATIVE), via.upload_then_start(slots=DIY_SLOTS), confirm=read.mode)
 
     yield PARTS
     yield OWN_PROTOCOL

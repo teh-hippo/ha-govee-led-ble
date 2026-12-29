@@ -28,6 +28,8 @@ from tests.lamps.video import BORDER_VIDEO as BORDER_VIDEO
 from tests.lamps.video import DIRECT_VIDEO as DIRECT_VIDEO
 from tests.lamps.video import HVIDEO
 
+DIY_SLOTS = (1, 240)
+
 
 def _load_schemas() -> None:
     package = "custom_components.ha_govee_led_ble.protocol.generated"
@@ -70,10 +72,13 @@ def _strip(unit: Unit, spec: Specification, via: Operations, read: Reports) -> I
         keeps_choices=False,
         keeps_colour=False,
     )
-    yield spec.design(unit.menu.palettes(choices.PALETTE, combined=True), via.upload_then_start, confirm=read.mode)
-    yield spec.design(unit.menu.paint(15, choices.paint()), via.upload_then_start, confirm=read.mode)
+    yield spec.design(
+        unit.menu.palettes(choices.PALETTE, combined=True), via.upload_then_start(slots=DIY_SLOTS), confirm=read.mode
+    )
+    yield spec.design(unit.menu.paint(15, choices.paint()), via.upload_then_start(slots=DIY_SLOTS), confirm=read.mode)
     yield spec.colour_pieces(15)
     yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3, blank=BLANK_LAYER)
+    yield spec.layer_fit(most_random=25, lights_per_segment=2, spare_lights=2)
     yield spec.design(unit.menu.layers(twinkles), via.upload_then_start_as_scene(default=402), confirm=read.mode)
     yield spec.reports(read.mode, read.sections(3, colour_only=False, combined=False, colour=None))
 

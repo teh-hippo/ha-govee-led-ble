@@ -5,12 +5,14 @@ from collections.abc import Iterator
 from ..identity import Advertised, Decision, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import Clock, Connection, Pacing, PartStatus, PolledRead, Read
-from ..vocab import RGB_WHITE, bar_colours, send_section_rgb_and_kelvin, white_by_bar
+from ..vocab import RED, RGB_WHITE, BarColours, send_section_rgb_and_kelvin, white_by_bar
 from .bar_power import BAR_POWER
 from .blank_layer import BLANK_LAYER
 from .colour import BARS
 from .effects import PALETTE
 from .music import music, protocol_1_1_selector
+
+DIY_SLOTS = (1, 240)
 
 protocols = ("1/1", "2/1")
 name_chosen = False
@@ -38,6 +40,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     six_pieces = not protocol_1_1 or split
     yield spec.colour_pieces(6 if six_pieces else 1)
     yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3, blank=BLANK_LAYER)
+    yield spec.layer_fit(most_random=25, lights_per_segment=2, spare_lights=2)
     yield spec.light(
         power=via.power,
         brightness=via.scaled(20, 254, confirm=read.brightness)
@@ -85,7 +88,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.sync(via.music_group, max_members=5, same_brightness=True)
     yield spec.design(
         unit.menu.palettes(PALETTE, combined=True),
-        via.counted_upload_then_start.with_before_write_interval(0.12) if protocol_1_1 else via.upload_then_start,
+        via.counted_upload_then_start(slots=DIY_SLOTS).with_before_write_interval(0.12)
+        if protocol_1_1
+        else via.upload_then_start(slots=DIY_SLOTS),
         confirm=read.mode,
     )
     if unit.hardware.at_least("0.00.01") and unit.firmware.at_least("1.01.00"):
@@ -99,7 +104,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.reports(
         read.switch_mask,
         read.mode,
-        read.music(bar_colours),
+        read.music(BarColours(black_left=RED)),
         read.polled(PolledRead(Read.BRIGHTNESS, Clock.STATE), PolledRead(Read.COLOUR_MODE, Clock.STATE), *pages),
     )
     if split:

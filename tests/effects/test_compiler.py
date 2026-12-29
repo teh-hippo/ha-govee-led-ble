@@ -40,6 +40,7 @@ from custom_components.ha_govee_led_ble.models.video import (
 )
 from custom_components.ha_govee_led_ble.models.vocab import (
     LONG_STRIP_LIGHTS,
+    SAME_TONE_DETECTION,
     BlankScreenPolicy,
     CountedPaletteMusic,
     EffectKind,
@@ -77,6 +78,10 @@ from tests.lamps.layered import BLANK_LAYER, twinkles
 from tests.lamps.music import STANDARD_MUSIC_MODES, strip_music
 from tests.lamps.picture import CAPTURE_REGION_VIDEO
 
+FOUNTAIN_DIRECTIONS = ("clockwise", "counterclockwise", "two_way")
+
+DIY_SLOTS = (1, 240)
+
 type Menu = tuple[MusicMode, ...] | Callable[[int], tuple[MusicMode, ...]]
 
 
@@ -102,6 +107,7 @@ def _music_product(
             yield spec.layout(lights=read.installed_lights(nominal=lights))
         yield spec.sections(sections, rgb=SECTIONED, confirm=Read.SEGMENTS, confirm_brightness=None)
         yield spec.layer_limits(layers=5, colours=6, brightness_patterns=3, blank=BLANK_LAYER)
+        yield spec.layer_fit(most_random=25, lights_per_segment=2, spare_lights=2)
         yield spec.design(
             unit.menu.layers(twinkles),
             via.upload_then_start_as_scene(default=402),
@@ -612,6 +618,25 @@ def test_explicit_blank_screen_timer_choices(low: int, same: int, offered: bool)
             compile_content(model, content)
 
 
+def test_only_the_lamps_blank_screen_detections_compile() -> None:
+    video = BORDER_VIDEO.video_spec
+    assert video and video.blank_screen and video.blank_screen.timers
+    timers = video.blank_screen.timers._replace(detections=(SAME_TONE_DETECTION,))
+    offered = replace(video, blank_screen=replace(video.blank_screen, timers=timers))
+    declarations = tuple(offered if each is video else each for each in BORDER_VIDEO.declarations)
+    model = replace(BORDER_VIDEO, declarations=declarations)
+    content = {
+        **MOVIE,
+        "blank_screen": True,
+        "blank_screen_detection": 2,
+        "blank_screen_low_brightness_duration_seconds": timers.low_brightness[0],
+        "blank_screen_same_tone_duration_seconds": timers.same_tone[0],
+    }
+    assert isinstance(compile_content(model, content).intent, VideoIntent)
+    with pytest.raises(EffectError, match="blank_screen_detection"):
+        compile_content(model, {**content, "blank_screen_detection": 1})
+
+
 def test_a_route_that_fixes_its_start_code_is_what_the_record_expects() -> None:
     protocol_1_1 = resolve_for(
         lamps.HVIDEO,
@@ -726,7 +751,9 @@ def test_palette_admission_rejects_invalid_raw_profiles(palette: PaletteSpec, me
 
 def test_combined_palettes_are_offered_only_where_the_lamp_lists_them() -> None:
     single = Specification.design(
-        Menus.palettes(STRIP_PALETTE, combined=False), Operations.counted_upload_then_start, confirm=Reports.mode
+        Menus.palettes(STRIP_PALETTE, combined=False),
+        Operations.counted_upload_then_start(slots=DIY_SLOTS),
+        confirm=Reports.mode,
     )
     model = replace(MODEL, declarations=(MODEL.light, single))
     assert model.effects[EffectKind.PALETTE].transfer is Transfer.COUNTED
@@ -749,7 +776,7 @@ def test_firmware_decides_combined_palettes_without_changing_music(firmware: str
         )
         yield spec.design(
             unit.menu.palettes(STRIP_PALETTE, combined=unit.firmware.at_least("1.02.03")),
-            via.upload_then_start,
+            via.upload_then_start(slots=DIY_SLOTS),
             confirm=read.mode,
         )
 
@@ -1123,7 +1150,7 @@ def _day_and_night(lights: int) -> MusicMode:
     most = (lights + 4) // 5 if lights >= LONG_STRIP_LIGHTS else lights // 2
     count = Span(low=min(pieces, 1), high=most, start=min(pieces, most))
     speed = Span(1, 50, 20 if lights >= LONG_STRIP_LIGHTS else 10)
-    return day_and_night(pieces, count=count, speed=speed, gradient=False, colours=(1, 8))
+    return day_and_night(pieces, count=count, speed=speed, gradient=False, palette=MUSIC_PALETTE, colours=(1, 8))
 
 
 def _piano_keys(lights: int) -> MusicMode:
@@ -1133,7 +1160,7 @@ def _piano_keys(lights: int) -> MusicMode:
     else:
         keys = Span(low=(lights + 1) // 2, high=lights, start=(lights * 3 + 3) // 4)
     speed = 35 if lights >= LONG_STRIP_LIGHTS else 10
-    return piano_keys(lights, keys=keys, gradient=False, speed=speed, colours=(1, 8))
+    return piano_keys(lights, keys=keys, gradient=False, speed=speed, palette=MUSIC_PALETTE, colours=(1, 8))
 
 
 def test_long_strips_can_scale_their_piano_keys_and_day_and_night() -> None:
@@ -1171,7 +1198,7 @@ def _strip_piano_keys(lights: int) -> MusicMode:
     else:
         keys = Span(low=(lights + 1) // 2, high=lights, start=lights * 3 // 4)
     speed = 35 if lights > LONG_STRIP_LIGHTS else 10
-    return piano_keys(lights, keys=keys, gradient=False, speed=speed, colours=(1, 8))
+    return piano_keys(lights, keys=keys, gradient=False, speed=speed, palette=MUSIC_PALETTE, colours=(1, 8))
 
 
 def test_a_one_light_strip_starts_its_piano_at_no_keys_but_only_offers_one() -> None:
@@ -1192,7 +1219,7 @@ def _strip_day_and_night(lights: int) -> MusicMode:
     most = (lights + 4) // 5 if lights >= LONG_STRIP_LIGHTS else lights // 2
     fastest = min(max(1, most), 50)
     speed = Span(1, fastest, min(pieces, fastest))
-    return day_and_night(pieces, count=None, speed=speed, gradient=False, colours=(1, 8))
+    return day_and_night(pieces, count=None, speed=speed, gradient=False, palette=MUSIC_PALETTE, colours=(1, 8))
 
 
 @pytest.mark.parametrize(("lights", "pieces", "speed"), [(29, 14, 14), (30, 5, 5), (60, 9, 9), (300, 42, 42)])
@@ -1299,7 +1326,19 @@ def test_piano_key_edit_keeps_the_speed_for_the_light_count(lights: int, speed: 
 
 
 def test_only_a_fountain_direction_edit_recalculates_its_pieces() -> None:
-    model = _music_model((fountain(30, fewest_pieces=1, direction="two_way", colours=(1, 8)),), lights=30)
+    model = _music_model(
+        (
+            fountain(
+                30,
+                fewest_pieces=1,
+                direction="two_way",
+                palette=MUSIC_PALETTE,
+                directions=FOUNTAIN_DIRECTIONS,
+                colours=(1, 8),
+            ),
+        ),
+        lights=30,
+    )
     recoloured = MusicIntent("fountain", palette=((1, 2, 3), (4, 5, 6)))
     assert bytes((1, 2, 3, 85)) in b"".join(frames(model, recoloured))
     direction = MusicIntent("fountain", parameters=(("direction", "clockwise"),))

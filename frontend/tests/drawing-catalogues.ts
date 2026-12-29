@@ -1,8 +1,10 @@
 import type { DrawingCatalogue, DrawingContent } from "../src/drawing-model";
 
 const directions = [0, 1, 2, 3, 4, 5, 6, 7, 8];
+const names = Object.fromEntries(["Flash", "Up", "Down", "Left", "Right", "Upper left", "Upper right", "Lower left", "Lower right",
+  "Clockwise", "Anticlockwise", "None"].map((name, action) => [action, name]));
 const plain = {
-  speed_min: 1, moving_speed: null, brightness_min: 1, cells: null, rows: null, modes: ["overlay", "animation", "mixed"], roles: {}, actions: { all: directions }, action_names: {},
+  speed_min: 1, moving_speed: null, brightness_min: 1, cells: null, rows: null, modes: ["overlay", "animation", "mixed"], roles: {}, actions: { all: directions }, action_names: names,
   layer_brightness: false, targets: {}, single_actions: [], ordered: [], duration_min: 100, duration_max: 30000, durations: null, text: null, pictures: false,
 } satisfies Partial<DrawingCatalogue>;
 
@@ -22,6 +24,6 @@ export const bulb = (content: DrawingContent): DrawingCatalogue => ({
   actions: { all: [0, 1, 2, 3, 4, 5, 6] }, ordered: [["animation", "frame"]], content,
 });
 export const words = {
-  characters: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ !", max_length: 50,
+  characters: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ !", hint: "English letters and spaces", max_length: 50,
   sizes: ["small", "large"], positions: ["top", "middle", "bottom"], actions: [3, 4], action: 3, colour: [255, 0, 0],
 } satisfies DrawingCatalogue["text"];

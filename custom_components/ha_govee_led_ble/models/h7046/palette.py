@@ -13,6 +13,7 @@ _WIRE = schema_root("h7046")
 Effect = _WIRE.Effect
 _RGB_SIZE = 3
 _HEAD_SIZE = 3  # effect, speed and colour count
+_LINE_WIDTHS = {1: "Narrow", 2: "Medium", 3: "Wide"}
 
 
 @dataclass(frozen=True, kw_only=True)
@@ -34,7 +35,17 @@ class ChromaticFamily(OwnPaletteFamily):
             "grouped": self.grouped,
             "rate_default": self.speed_default,
             **({"switch_label": self.switch, "switch_default": self.enabled} if self.switch else {}),
-            **({"line_width": True} if self.adjustable_width else {}),
+            **(
+                {
+                    "style_label": "Direction",  # its styles are ways the smudge travels
+                    "line_width": {
+                        "options": [{"value": value, "label": label} for value, label in _LINE_WIDTHS.items()],
+                        "default": self.width,
+                    },
+                }
+                if self.adjustable_width
+                else {}
+            ),
         }
 
     def body(self, substyle: int, speed: int, palette: tuple[Rgb, ...], content: Mapping[str, Any]) -> bytes:
@@ -78,7 +89,11 @@ class ChromaticFamily(OwnPaletteFamily):
         background = content.get("secondary", [self.secondary_default or BLUE])
         if not isinstance(background, list) or len(background) != 1:
             raise EffectError("this bulb effect requires one background colour")
-        width = integer(content, "line_width", 1, 3) if "line_width" in content else self.width
+        width = (
+            integer(content, "line_width", min(_LINE_WIDTHS), max(_LINE_WIDTHS))
+            if "line_width" in content
+            else self.width
+        )
         return enabled, width, rgb(background[0], "secondary")
 
 
