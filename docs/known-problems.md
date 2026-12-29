@@ -6,8 +6,6 @@ For changes to existing installations, see [upgrade compatibility](compatibility
 
 - **H70B1:** Studio supports a single curtain.  Joining or separating curtains is a network service that Home Assistant does not offer.
   A drawing's upload can be at most 97 Bluetooth packets.  If one is too large, reduce its colours or layers.
-- **H1A42:** Illumination and White Light can be refused on firmware 1.01.07
-  ([#769](https://github.com/teh-hippo/ha-govee-led-ble/issues/769)).  We have not found the fault yet.
 - **H61E5:** Individual segments do not support Kelvin control.  Use RGB instead.
 - **H6093:** Protocols 1/2 and 2/1 do not report their appearance, so changes made elsewhere are not seen.
   Edits [start from the last look edited in Home Assistant](effect-studio.md#star-light-projector-h6093).
