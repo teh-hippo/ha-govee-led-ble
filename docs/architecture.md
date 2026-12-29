@@ -511,8 +511,8 @@ Shared Python in `models/` says how to author for each kind a route declares: th
 table and colour limits, and layer fields by name. They attach to the route automatically, and a model overrides single
 fields where the reference differs. Paint has no shared choice: each lamp declares its background, styles
 in order, starting style, speed and brightness sliders, any background brightness slider, its wire positions and any
-upload of its own. A model repeats nothing shared. There are no starter drafts: Studio offers what the
-reference offers that lamp, nothing invented.
+upload of its own. A model repeats nothing shared. There are no starter drafts.  Studio offers what the
+reference offers that lamp, and more choices only where the [agent rules](../AGENTS.md#models-and-shared-code) allow them.
 
 **Effect operations are separate facts per device.** Playing a built-in scene, editing a palette scene, uploading a
 painted effect, a single or multi DIY, an authored layered effect, and a model's own effect bodies are each a separate
