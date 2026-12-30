@@ -2,9 +2,12 @@
 
 import asyncio
 from dataclasses import replace
+from types import SimpleNamespace
+from typing import cast
 from unittest.mock import patch
 
 import pytest
+from homeassistant.config_entries import ConfigEntry
 
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.status import Read
@@ -28,6 +31,7 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     SetRegister,
     frames,
 )
+from custom_components.ha_govee_led_ble.studio.websocket import scene_catalogue
 from tests.conftest import call
 from tests.fake_lamp import ADDRESS, heard, lamp_for
 from tests.frames import frame
@@ -487,6 +491,7 @@ def test_protocol_editors_start_music_in_the_soft_style(sku, protocol, firmware,
         ("H6125", "1/1", "1.02.00"),
         ("H6127", "1/1", "1.03.01"),
         ("H6144", "1/1", "1.03.00"),
+        ("H6199", "2/1", "1.05.00"),
     ],
 )
 def test_short_scene_lists_use_their_own_names(sku, protocol, firmware) -> None:
@@ -496,6 +501,16 @@ def test_short_scene_lists_use_their_own_names(sku, protocol, firmware) -> None:
     expected = {8: "Twinkle", 15: "Snow Flake", 16: "Energetic", 22: "Rainbow"}
     assert {code: names[code] for code in expected if code in names}.items() <= expected.items()
     assert frames(model, Scene("twinkle")) == [frame(0x33, 5, 4, 8, 0)]
+
+
+def test_h6053_short_scene_list_uses_its_own_names() -> None:
+    model = resolve_for(MODELS["H6053"], firmware="1.00.09", hardware="1.00.01")
+    assert model.scenes is not None
+    names = {scene.code: scene.label for scene in model.scenes.by_name.values() if model.scenes.accepts(scene)}
+    assert (names[7], names[15], names[30]) == ("Romantic", "Snow Flake", "Bloom")
+    entry = cast(ConfigEntry, SimpleNamespace(runtime_data=SimpleNamespace(resolved=model)))
+    shown = [scene["display_name"] for scene in scene_catalogue(entry)["scenes"]]
+    assert sorted(shown) == sorted(names.values()), "Studio lists the same scenes"
 
 
 @pytest.mark.parametrize("sku", ["H6125", "H6127"])
