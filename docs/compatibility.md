@@ -475,6 +475,8 @@ are available but hidden.  **Disconnect speaker** is shown and works only while 
 Shield mode needs firmware 1.00.36, hardware 3.06.02, Wi-Fi firmware 1.02.21 and Wi-Fi hardware 1.05.04 or later.
 Switching the speaker on also starts pairing.
 H6020 now offers its speaker's **White noise** sounds, a **White noise enabled** switch and **Speaker volume**.
+Its sound choices are now the 25 its scenes use, named after those scenes.  Automations that choose a sound need checking: some names are gone,
+and others, such as Aurora, now play a different sound.
 H6020 scenes now start with the sound the reference links to them, as with Forest and Christmas, and a scene kept on its button keeps that sound.
 H7029 now reads the colour temperature the lamp is showing from its mode reply.
 H6102, H6117, H6125, H6127, H612A, H6144, H617A, H617C, H617E, H617F, H618A, H619A, H6199, H61E5, H61F5, H1A42 and H1A43 list

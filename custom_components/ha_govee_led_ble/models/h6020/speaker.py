@@ -10,31 +10,33 @@ from ..vocab import NumberSpec, SelectSpec, SwitchSpec
 _WIRE = schema_root("h6020")
 _OFF = 0
 _PLAY = 1
+# The sounds its scenes start with, named after those scenes.
 _SOUNDS = (
-    ("sand_grains", 507),
-    ("aurora", 512),
-    ("bubble", 514),
-    ("water_drop", 515),
-    ("river", 516),
-    ("beach_waves", 517),
-    ("chirp", 3),
-    ("bird_chirp", 2),
-    ("space_journey", 503),
-    ("universe", 504),
-    ("raindrops_in_mountains", 506),
-    ("thunderstorm", 508),
-    ("spring_wind", 510),
-    ("moonlight", 511),
-    ("sprinkle", 5),
-    ("soft_music", 6),
-    ("pitter_patter", 523),
-    ("halloween", 501),
-    ("christmas", 502),
-    ("little_train", 505),
-    ("wind_bell", 509),
-    ("happy_tune", 1),
-    ("fireworks", 518),
-    ("bonfire", 4),
+    ("forest", 1),
+    ("ocean", 2),
+    ("wave", 3),
+    ("rainbow", 4),
+    ("fire", 5),
+    ("starry_sky", 6),
+    ("halloween", 663),
+    ("christmas", 665),
+    ("christmas_bell", 666),
+    ("interstellar_voyage", 667),
+    ("train", 669),
+    ("sunny_rain", 670),
+    ("spring_wind", 673),
+    ("moonlight", 675),
+    ("aurora", 676),
+    ("karst_cave", 680),
+    ("desert", 681),
+    ("waterfall", 682),
+    ("beach", 684),
+    ("fireworks", 685),
+    ("sprinkle", 687),
+    ("firefly", 688),
+    ("thunderstorm", 691),
+    ("cradle", 742),
+    ("umbrella", 750),
 )
 
 
@@ -69,6 +71,10 @@ def _enable(enabled: int) -> bytes:
     return serialize_frame(root)
 
 
+def _unlisted(code: int) -> str:
+    return f"Sound {code}"
+
+
 def _choose(code: int, fresh: Mapping[Any, object]) -> Prepared | None:
     if fresh.get("phone_connected"):
         raise ValueError("Bluetooth speaker playback is active")
@@ -93,6 +99,7 @@ SPEAKER = (
             "white_noise",
             (("off", _OFF), *_SOUNDS),
             title="white_noise",
+            unlisted=_unlisted,
             reported_in="device_settings",
             visible_default=True,
             enabled_default=True,
