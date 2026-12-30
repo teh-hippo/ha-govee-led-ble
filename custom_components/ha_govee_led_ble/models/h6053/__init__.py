@@ -163,7 +163,10 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         )
     else:
         yield spec.scenes(
-            unit.menu.scenes.only(4, 7, 9, 10, 13, 15, 16, 21, 22, 24, 29, 30),
+            unit.menu.scenes.only(
+                *(4, 7, 9, 10, 13, 15, 16, 21, 22, 24, 29, 30),
+                names=((7, "Romantic"), (15, "Snow Flake"), (30, "Bloom")),
+            ),
             via.scenes_by_code(
                 operations=frozenset({SceneOperation.PLAIN}),
                 scene_formats=frozenset(),

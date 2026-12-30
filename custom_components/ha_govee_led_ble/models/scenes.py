@@ -107,12 +107,13 @@ class Scenes(SceneOffer):
         if not self.names:
             return catalogue
         called = {code: name for code, name in self.names if code in self.selector_codes}
+        taken = {name.casefold() for name in called.values()}
         listed: dict[str, Scene] = {}
         for key, scene in catalogue.items():
-            if (name := called.get(scene.code)) is None:
-                listed[key] = scene
-            else:
+            if (name := called.get(scene.code)) is not None:
                 listed[name.casefold()] = replace(scene, label=name)
+            else:
+                listed[f"{key} [{scene.code}]" if key in taken else key] = scene
         return listed
 
     def check_speed_names(self) -> None:
