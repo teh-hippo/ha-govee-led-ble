@@ -15,6 +15,7 @@ GRADIENT = Setting(
     spec=SelectSpec(
         Register.GRADUAL,
         (("off", 0), ("on", 1)),
+        title="gradient",
         enabled_default=False,
         visible_default=True,
         reported_in=Register.GRADUAL,
@@ -31,6 +32,7 @@ STRIP_DIRECTION = Setting(
     spec=SelectSpec(
         Register.STRIP_DIRECTION,
         (("clockwise", 0), ("anticlockwise", 1)),
+        title="strip_direction",
         enabled_default=False,
         visible_default=True,
         reported_in=Register.STRIP_DIRECTION,

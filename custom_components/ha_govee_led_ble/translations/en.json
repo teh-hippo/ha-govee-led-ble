@@ -586,8 +586,17 @@
           "left": "Left"
         }
       },
+      "strip_calibration": {
+        "name": "Strip Calibration",
+        "state": {
+          "diagram_1": "Installation diagram 1",
+          "diagram_2": "Installation diagram 2",
+          "diagram_3": "Installation diagram 3",
+          "diagram_4": "Installation diagram 4"
+        }
+      },
       "strip_direction": {
-        "name": "Strip direction",
+        "name": "Light strip installation direction",
         "state": {
           "clockwise": "Clockwise",
           "anticlockwise": "Counterclockwise",

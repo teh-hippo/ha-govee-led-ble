@@ -143,9 +143,9 @@ def templates(lights: int) -> tuple[LayeredPreset, ...]:
         _SPARKLE,
         _edit_sparkle,
         (
-            Colours("Colours", 1, 8, start=MUSIC_PALETTE),
-            Colours("Background", 1, 1, start=(BLUE,)),
-            Level("Speed", 180, 255, start=200),
+            Colours("Colours", "Embellishment color", 1, 8, start=MUSIC_PALETTE),
+            Colours("Background", "Background color", 1, 1, start=(BLUE,)),
+            Level("Speed", "Speed", 180, 255, start=200),
         ),
     )
     shower = TemplateEditor(
@@ -164,15 +164,15 @@ def templates(lights: int) -> tuple[LayeredPreset, ...]:
         ),
         _edit_shower,
         (
-            Colours("Colours", 5, 8, start=MUSIC_PALETTE),
-            Level("Speed", 200, 255, start=252),
-            Choice("Direction", _TURNS, start=_CLOCKWISE),
+            Colours("Colours", "Colours", 5, 8, start=MUSIC_PALETTE),
+            Level("Speed", "Speed", 200, 255, start=252),
+            Choice("Direction", "Direction", _TURNS, start=_CLOCKWISE),
         ),
     )
     spin = TemplateEditor(
         _SPIN,
         edit_spin,
-        (Colours("Colours", 2, 8, start=MUSIC_PALETTE), Level("Speed", 200, 255, start=252)),
+        (Colours("Colours", "Colours", 2, 8, start=MUSIC_PALETTE), Level("Speed", "Speed", 200, 255, start=252)),
     )
     return (
         LayeredPreset(15, "Sparkle", "advanced", sparkle, 505, editor_scene_code=STARTED_WHILE_EDITING),

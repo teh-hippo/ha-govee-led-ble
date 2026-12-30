@@ -36,6 +36,7 @@ POWER_ON_CONTROL = SelectSpec(
         ("on", 1),
         ("off", 2),
     ),
+    title="power_on_behaviour",
     visible_default=False,
     enabled_default=True,
     reported_in=Register.POWER_ON_BEHAVIOUR,

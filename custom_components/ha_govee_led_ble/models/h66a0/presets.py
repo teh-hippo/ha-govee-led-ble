@@ -165,18 +165,18 @@ def layers(lights: int) -> tuple[LayeredPreset, ...]:
     bloom, bloom_reverse, bloom_out = _blooms(lights, sweep=sweep)
     stack, stack_reverse = _stacks(sweep=sweep)
 
-    meteor_speed = Level("Speed", 200, 255, start=253)
-    meteor_settings = (Colours("Colours", 1, 8, start=MUSIC_PALETTE), meteor_speed)
-    shower_settings = (Colours("Colours", 3, 8, start=MUSIC_PALETTE), meteor_speed)
+    meteor_speed = Level("Speed", "Speed", 200, 255, start=253)
+    meteor_settings = (Colours("Colours", "Colours", 1, 8, start=MUSIC_PALETTE), meteor_speed)
+    shower_settings = (Colours("Colours", "Colours", 3, 8, start=MUSIC_PALETTE), meteor_speed)
     bloom_settings = (
-        Colours("Bloom colours", 2, 8, start=MUSIC_PALETTE),
-        Colours("Moving colours", 2, 8, start=sweep),
-        Level("Brightness", 50, 255, start=255),
+        Colours("Bloom colours", "Bloom color", 2, 8, start=MUSIC_PALETTE),
+        Colours("Moving colours", "Moving color", 2, 8, start=sweep),
+        Level("Brightness", "Relative brightness", 50, 255, start=255),
     )
     stack_settings = (
-        Colours("Stack colours", 1, 8, start=MUSIC_PALETTE),
-        Colours("Moving colours", 1, 8, start=sweep),
-        Level("Brightness", 25, 255, start=140),
+        Colours("Stack colours", "Stack colors", 1, 8, start=MUSIC_PALETTE),
+        Colours("Moving colours", "Moving color", 1, 8, start=sweep),
+        Level("Brightness", "Relative brightness", 25, 255, start=140),
     )
     return tuple(
         LayeredPreset(identifier, name, "advanced", editor, scene, editor_scene_code=STARTED_WHILE_EDITING)

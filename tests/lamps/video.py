@@ -53,6 +53,7 @@ _MODE_SETTINGS = frozenset({VideoSetting.CAPTURE_REGION, VideoSetting.SATURATION
 _CAMERA_POSITION = SelectSpec(
     Register.CAMERA_POSITION,
     (("top", 0), ("bottom", 1)),
+    title="camera_position",
     enabled_default=False,
     visible_default=True,
     reported_in=Register.CAMERA_POSITION,
@@ -60,6 +61,7 @@ _CAMERA_POSITION = SelectSpec(
 _DIAGRAMS = SelectSpec(
     Register.STRIP_DIRECTION,
     (("diagram_1", 3), ("diagram_2", 4), ("diagram_3", 2), ("diagram_4", 5)),
+    title="strip_direction",
     enabled_default=False,
     visible_default=True,
     reported_in=Register.STRIP_DIRECTION,
@@ -73,6 +75,7 @@ _GRADIENT = Setting(
     spec=SelectSpec(
         Register.GRADUAL,
         (("off", 0), ("on", 1)),
+        title="gradient",
         enabled_default=False,
         visible_default=True,
         reported_in=Register.GRADUAL,
@@ -90,6 +93,7 @@ _STRIP_DIRECTION = Setting(
     spec=SelectSpec(
         Register.STRIP_DIRECTION,
         (("clockwise", 0), ("anticlockwise", 1)),
+        title="strip_direction",
         enabled_default=False,
         visible_default=True,
         reported_in=Register.STRIP_DIRECTION,

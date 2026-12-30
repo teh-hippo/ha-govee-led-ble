@@ -4,6 +4,7 @@ from collections import Counter
 
 import pytest
 from homeassistant.config_entries import ConfigEntryState
+from homeassistant.helpers import entity_registry as er
 
 from custom_components.ha_govee_led_ble.const import CONF_CONNECTION_MODE, CONNECTION_MODE_HOLD
 from custom_components.ha_govee_led_ble.models.registry import MODELS
@@ -57,6 +58,17 @@ async def test_only_a_held_link_asks_again_for_a_silent_setting(
     await setup_entry("H6099", options=options)
 
     assert lamp.written.count(query) == times
+
+
+@pytest.mark.parametrize(
+    ("lamp", "title"),
+    [("H6099", "Light strip installation direction"), ("H8604", "Strip Calibration")],
+    indirect=["lamp"],
+)
+async def test_installation_direction_shows_the_title_its_lamp_states(hass, lamp, title, setup_entry) -> None:
+    entry = await setup_entry(lamp.speaks.model.sku)
+    rows = er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
+    assert [row.original_name for row in rows if row.unique_id.endswith("_strip_direction")] == [title]
 
 
 @pytest.mark.parametrize("lamp", ["H6097", "H6099", "H66A0", "H8604"], indirect=True)

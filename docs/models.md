@@ -89,7 +89,8 @@ and `read` for what it reports.
 - State what confirms each video setting, the lowest section brightness on sections with that control, and the scene kinds
   a scene group takes as an upload.
 - State what your own paint or palette body travels as (`own_subtype`), and the sound a preset keeps with a scene.
-- State every setting a layer template offers in the lamp's `TemplateEditor`.
+- State every setting a layer template offers in the lamp's `TemplateEditor`, with the key saved in effects and the title
+  Studio shows.  A title may change; a key stays.
 - State the name of everything Studio shows for the lamp, such as scene speeds, music and video settings, drawing choices
   and motion controls.  A missing name is refused, never made up.
 - State `odd_count` on a lamp that reports a light count: what zero, too many or an unreadable count becomes.

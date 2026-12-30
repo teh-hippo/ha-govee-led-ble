@@ -92,6 +92,7 @@ SPEAKER = (
         spec=SelectSpec(
             "white_noise",
             (("off", _OFF), *_SOUNDS),
+            title="white_noise",
             reported_in="device_settings",
             visible_default=True,
             enabled_default=True,

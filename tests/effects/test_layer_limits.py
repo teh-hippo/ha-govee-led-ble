@@ -109,7 +109,7 @@ def test_every_template_plays_previewed_and_saved_at_its_fullest_settings() -> N
         for model in product.variants:
             for preset in model.layered_presets:
                 content = layered_template(model, preset.preset_id)
-                content["template"]["settings"] = {item.label: _fullest(item) for item in preset.editor.settings}
+                content["template"]["settings"] = {item.key: _fullest(item) for item in preset.editor.settings}
                 preview, saved = (compile_content(model, content, diy_code=37, draft=draft) for draft in (True, False))
                 assert frames(model, preview.intent)[:-1] == frames(model, saved.intent)[:-1]
                 checked += 1
@@ -129,4 +129,4 @@ def test_a_template_is_refused_with_layers_or_under_another_name() -> None:
 @pytest.mark.parametrize("value", [[1], [30, 20], [0, 256], 5])
 def test_an_interval_needs_a_low_and_a_high_number_in_order(value) -> None:
     with pytest.raises(EffectError):
-        Interval("Brightness", 0, 255, start=(0, 255)).read({"Brightness": value})
+        Interval("Brightness", "Brightness", 0, 255, start=(0, 255)).read({"Brightness": value})

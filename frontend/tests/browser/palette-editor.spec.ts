@@ -423,10 +423,10 @@ test("a layer template shows only its light's settings and sends each change", a
     target.templates = [{
       id: "template:native-diy:27", label: "Sparkle", category: "effects",
       settings: [
-        { type: "colours", label: "Colours", minimum: 1, maximum: 8 },
-        { type: "level", label: "Speed", minimum: 200, maximum: 245 },
-        { type: "interval", label: "Brightness", minimum: 0, maximum: 255 },
-        { type: "choice", label: "Direction", options: [{ value: "Clockwise", label: "Clockwise" }, { value: "Anticlockwise", label: "Counterclockwise" }] },
+        { type: "colours", key: "Colours", label: "Embellishment color", minimum: 1, maximum: 8 },
+        { type: "level", key: "Speed", label: "Speed", minimum: 200, maximum: 245 },
+        { type: "interval", key: "Brightness", label: "Relative brightness interval", minimum: 0, maximum: 255 },
+        { type: "choice", key: "Direction", label: "Direction", options: [{ value: "Clockwise", label: "Clockwise" }, { value: "Anticlockwise", label: "Counterclockwise" }] },
       ],
     }];
     target.addEventListener("content-changed", event => {
@@ -438,7 +438,7 @@ test("a layer template shows only its light's settings and sends each change", a
       template: { name: "Sparkle", settings: { Colours: [[255, 0, 0]], Speed: 240, Brightness: [0, 255], Direction: "Clockwise" } },
     };
   });
-  await expect(editor.getByRole("heading", { level: 3 })).toHaveText(["Colours", "Brightness", "Direction"]);
+  await expect(editor.getByRole("heading", { level: 3 })).toHaveText(["Embellishment color", "Relative brightness interval", "Direction"]);
   for (const [label, value] of [["Speed", "210"], ["Lowest", "20"], ["Highest", "90"]]) {
     const field = editor.getByRole("spinbutton", { name: label });
     await field.fill(value);

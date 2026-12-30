@@ -44,7 +44,7 @@ class GoveeRegisterSelect(GoveeEntity, SelectEntity):
         self._register = spec.register
         self._to_option = {wire: name for name, wire in spec.options}
         self._to_wire = dict(spec.options)
-        self._attr_translation_key = control
+        self._attr_translation_key = spec.title
         self._attr_unique_id = f"{self.addr}_{control}"
         self._attr_options = [name for name, _ in spec.options]
         self._attr_entity_registry_visible_default = spec.visible_default
@@ -71,6 +71,7 @@ class GoveeRegisterSelect(GoveeEntity, SelectEntity):
 class GoveeAppearanceSelect(GoveeAppearanceControl, SelectEntity):
     def __init__(self, coordinator: GoveeCoordinator, name: str, control: AppearanceControl, spec: SelectSpec) -> None:
         super().__init__(coordinator, name, control)
+        self._attr_translation_key = spec.title
         self._to_option = {wire: option for option, wire in spec.options}
         self._to_wire = dict(spec.options)
         self._attr_options = [option for option, _ in spec.options]

@@ -108,8 +108,8 @@ export class GoveeAdvancedEffectEditor extends LitElement {
       id === `template:native-diy:${this.content!.preset_id}` && label === template.name);
     if (!offered) return html`<p class="read-only-copy">This light has no ${template.name} template.</p>`;
     return html`<section class="card">
-      ${offered.settings.map(setting => this.renderSetting(setting, template.settings[setting.label], value =>
-        this.applyContentChange({ ...this.content!, template: { ...template, settings: { ...template.settings, [setting.label]: value } } })))}
+      ${offered.settings.map(setting => this.renderSetting(setting, template.settings[setting.key], value =>
+        this.applyContentChange({ ...this.content!, template: { ...template, settings: { ...template.settings, [setting.key]: value } } })))}
     </section>`;
   }
 

@@ -341,8 +341,8 @@ export interface EffectLayer {
   excess: string;
 }
 export type TemplateSetting =
-  | { type: "colours" | "level" | "interval"; label: string; minimum: number; maximum: number }
-  | { type: "choice"; label: string; options: { value: string; label: string }[] };
+  | { type: "colours" | "level" | "interval"; key: string; label: string; minimum: number; maximum: number }
+  | { type: "choice"; key: string; label: string; options: { value: string; label: string }[] };
 export type TemplateSettingValue = RGB[] | number | [number, number] | string;
 export interface LayerTemplate extends CatalogueTemplate { settings: TemplateSetting[] }
 

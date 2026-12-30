@@ -179,12 +179,20 @@ def _control_translations() -> list[str]:
         offered |= {name: {} for variant in product.variants for name in variant.listed_controls if name not in offered}
     for product in MODELS.values():
         for kind, platforms in _PLATFORMS.items():
-            for control, spec in product.control_specs(kind):
+            stored = (
+                (name, control.spec)
+                for variant in product.variants
+                if variant.appearance
+                for name, control in variant.appearance.controls.items()
+                if isinstance(control.spec, kind)
+            )
+            for control, spec in (*product.control_specs(kind), *stored):
                 for platform in platforms:
                     names = {
                         name if isinstance(name, str) else name[0] for name in getattr(spec, "options", ())
                     } or None
-                    known = offered[control].setdefault(platform, names)
+                    shown = getattr(spec, "title", control)
+                    known = offered.setdefault(shown, {}).setdefault(platform, names)
                     if known is not None and names is not None:
                         known |= names
     errors = [f"no lamp offers {control}" for control, entries in offered.items() if not entries]

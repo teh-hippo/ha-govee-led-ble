@@ -162,9 +162,9 @@ PALETTE = PaletteSpec(
     start_effect=0,
     combined_families=SAME_FAMILIES,
 )
-_COLOURS = Colours("Colours", 1, 8, start=MUSIC_PALETTE)
-_SPIN = (_COLOURS, Level("Speed", 150, 250, start=248))
-_RIBBON = (_COLOURS, Level("Speed", 150, 253, start=202))
+_COLOURS = Colours("Colours", "Colours", 1, 8, start=MUSIC_PALETTE)
+_SPIN = (_COLOURS, Level("Speed", "Speed", 150, 250, start=248))
+_RIBBON = (_COLOURS, Level("Speed", "Speed", 150, 253, start=202))
 _STILL = LayeredMovementSpec(0, 0, False, False, 128)
 _RIBBON_LAYERS = (
     LayeredLayerSpec(

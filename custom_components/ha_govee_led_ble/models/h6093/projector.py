@@ -76,6 +76,7 @@ CONTROLS = {
         SelectSpec(
             "aurora_change_type",
             tuple((name, Wire.LightPattern[name].value) for name in ("gradient", "breathe", "rainbow", "twinkle")),
+            title="aurora_change_type",
             visible_default=True,
             enabled_default=True,
             reported_in="aurora_change_type",
@@ -89,6 +90,7 @@ CHANNEL_CONTROL = {
         SelectSpec(
             _SPLIT,
             (("unified", 0), ("split", 1)),
+            title=_SPLIT,
             visible_default=True,
             enabled_default=True,
             reported_in=_SPLIT,

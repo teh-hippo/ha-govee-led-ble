@@ -49,7 +49,12 @@ SETTING = Setting(
     "strip_direction",
     writer=_write,
     spec=SelectSpec(
-        Register.STRIP_DIRECTION, _DIAGRAMS, enabled_default=False, reported_in=_READ, visible_default=True
+        Register.STRIP_DIRECTION,
+        _DIAGRAMS,
+        title="strip_direction",
+        enabled_default=False,
+        reported_in=_READ,
+        visible_default=True,
     ),
     recover=True,
     readable=True,

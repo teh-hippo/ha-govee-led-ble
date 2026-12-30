@@ -9,7 +9,7 @@ from custom_components.ha_govee_led_ble.models.drawing import Canvas, Drawing, G
 from custom_components.ha_govee_led_ble.models.h60a6 import spatial as h60a6_spatial
 from custom_components.ha_govee_led_ble.models.h1771.effects import NATIVE
 from custom_components.ha_govee_led_ble.models.h6020 import motion as h6020_motion
-from custom_components.ha_govee_led_ble.models.layered_presets import Choice
+from custom_components.ha_govee_led_ble.models.layered_presets import Choice, Level, TemplateEditor
 from custom_components.ha_govee_led_ble.models.music import MusicParameterSpec
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.video import AreaNames, capture_region_video
@@ -92,9 +92,16 @@ def test_a_single_secondary_colour_states_where_it_starts() -> None:
 
 def test_a_named_choice_starts_where_the_lamp_states() -> None:
     options = (("one", "First"), ("two", "Second"))
-    assert Choice("Direction", options, start="two").read({"Direction": "one"}) == "one"
+    assert Choice("Direction", "Direction", options, start="two").read({"Direction": "one"}) == "one"
     with pytest.raises(ValueError, match="not offered"):
-        Choice("Direction", options, start="three")
+        Choice("Direction", "Direction", options, start="three")
+
+
+@pytest.mark.parametrize(("key", "label"), [("Speed", "Pace"), ("Pace", "Speed")])
+def test_two_template_settings_may_not_share_a_key_or_a_title(key: str, label: str) -> None:
+    speed = Level("Speed", "Speed", 0, 1, start=0)
+    with pytest.raises(ValueError, match="share a"):
+        TemplateEditor((), lambda layers: layers, (speed, Level(key, label, 0, 1, start=0)))
 
 
 @pytest.mark.parametrize("field", ["size", "position"])

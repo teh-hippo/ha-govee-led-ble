@@ -73,6 +73,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         reported=range(2, 128),
         physical_limit=56,
         odd_count=None,
+        title="bulb_count",
         visible_default=True,
         enabled_default=True,
         reported_in=Read.CONFIGURED_STRINGS,

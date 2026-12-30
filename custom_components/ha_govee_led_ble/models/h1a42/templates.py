@@ -304,37 +304,39 @@ def templates(lights: int) -> tuple[LayeredPreset, ...]:
     stack, stack_reverse = _stacks(sweep=sweep)
     brilliant, brilliant_sharp = _brilliant(gradual=True), _brilliant(gradual=False)
 
-    background = Colours("Background", 1, 1, start=(BLUE,))
+    background = Colours("Background", "Background color", 1, 1, start=(BLUE,))
     brilliant_settings = (
-        Colours("Colours", 4, 8, start=MUSIC_PALETTE),
+        Colours("Colours", "Embellishment color", 4, 8, start=MUSIC_PALETTE),
         background,
-        Level("Speed", 1, 255, start=250),
-        Interval("Brightness", 0, 255, start=(25, 255)),
+        Level("Speed", "Speed", 1, 255, start=250),
+        Interval("Brightness", "Relative brightness interval", 0, 255, start=(25, 255)),
     )
     sky_settings = (
-        Colours("Colours", 2, 8, start=MUSIC_PALETTE),
-        Interval("Star size", 1, max(1, min(25, lights * 4 // 5)), start=(1, max(1, min(25, lights * 2 // 5)))),
-        Level("Speed", 150, 255, start=200),
-        Level("Brightness", 50, 255, start=255),
+        Colours("Colours", "Colours", 2, 8, start=MUSIC_PALETTE),
+        Interval(
+            "Star size", "Star size", 1, max(1, min(25, lights * 4 // 5)), start=(1, max(1, min(25, lights * 2 // 5)))
+        ),
+        Level("Speed", "Speed", 150, 255, start=200),
+        Level("Brightness", "Relative brightness", 50, 255, start=255),
     )
-    meteor_speed = Level("Speed", 200, 255, start=253)
-    meteor_settings = (Colours("Colours", 1, 8, start=MUSIC_PALETTE), meteor_speed)
-    shower_settings = (Colours("Colours", 3, 8, start=MUSIC_PALETTE), meteor_speed)
+    meteor_speed = Level("Speed", "Speed", 200, 255, start=253)
+    meteor_settings = (Colours("Colours", "Colours", 1, 8, start=MUSIC_PALETTE), meteor_speed)
+    shower_settings = (Colours("Colours", "Colours", 3, 8, start=MUSIC_PALETTE), meteor_speed)
     sparkle_settings = (
-        Colours("Colours", 1, 8, start=MUSIC_PALETTE),
+        Colours("Colours", "Embellishment color", 1, 8, start=MUSIC_PALETTE),
         background,
-        Level("Speed", 200, 245, start=240),
-        Interval("Brightness", 0, 255, start=(0, 255)),
+        Level("Speed", "Speed", 200, 245, start=240),
+        Interval("Brightness", "Relative brightness interval", 0, 255, start=(0, 255)),
     )
     bloom_settings = (
-        Colours("Bloom colours", 2, 8, start=MUSIC_PALETTE),
-        Colours("Moving colours", 2, 8, start=sweep),
-        Level("Brightness", 50, 255, start=152),
+        Colours("Bloom colours", "Bloom color", 2, 8, start=MUSIC_PALETTE),
+        Colours("Moving colours", "Moving color", 2, 8, start=sweep),
+        Level("Brightness", "Relative brightness", 50, 255, start=152),
     )
     stack_settings = (
-        Colours("Stack colours", 1, 8, start=MUSIC_PALETTE),
-        Colours("Moving colours", 1, 8, start=sweep),
-        Level("Brightness", 25, 255, start=140),
+        Colours("Stack colours", "Stack colors", 1, 8, start=MUSIC_PALETTE),
+        Colours("Moving colours", "Moving color", 1, 8, start=sweep),
+        Level("Brightness", "Relative brightness", 25, 255, start=140),
     )
     return tuple(
         LayeredPreset(

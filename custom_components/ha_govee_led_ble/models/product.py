@@ -742,6 +742,7 @@ class Operations(SceneRoutes):
         reported: range,
         physical_limit: int,
         odd_count: CountRule | None,
+        title: str,
         visible_default: bool,
         enabled_default: bool,
         reported_in: ReadName,
@@ -760,6 +761,7 @@ class Operations(SceneRoutes):
         spec = SelectSpec(
             Register.CONFIGURED_STRINGS,
             lights.strings.options,
+            title=title,
             visible_default=visible_default,
             enabled_default=enabled_default,
             reported_in=reported_in,

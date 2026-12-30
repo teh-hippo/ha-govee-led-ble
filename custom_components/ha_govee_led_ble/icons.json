@@ -104,6 +104,9 @@
       "curtain_direction": {
         "default": "mdi:swap-horizontal"
       },
+      "strip_calibration": {
+        "default": "mdi:sign-direction"
+      },
       "strip_direction": {
         "default": "mdi:sign-direction"
       },

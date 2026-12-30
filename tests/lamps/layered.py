@@ -24,7 +24,7 @@ _STILL = LayeredMovementSpec(0, 0, False, False, 0)
 
 
 def twinkles(lights: int) -> tuple[LayeredPreset, ...]:
-    colours = (Colours("Colours", 1, 8, start=(RED, (255, 255, 0))),)
+    colours = (Colours("Colours", "Colours", 1, 8, start=(RED, (255, 255, 0))),)
     return (LayeredPreset(501, "Drifting sparks", "advanced", TemplateEditor(_twinkle(lights), _recolour, colours)),)
 
 
