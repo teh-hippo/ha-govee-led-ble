@@ -529,3 +529,17 @@ def test_the_bluetooth_names_are_asked_for_and_read_over_several_frames() -> Non
     reply = decode(model, frame(0xAC, 0xFF, names[12:]), bulk)
     assert isinstance(reply, Reply)
     assert reply.fields == {"speaker_names": ("ihoment_20", "my phone")}
+
+
+def test_a_scene_starts_with_its_sound_and_keeps_it_on_the_button() -> None:
+    model = resolve_for(MODEL)
+    assert model.scenes is not None and model.device_presets is not None
+    starts = {scene.code: intents.frames(model, intents.Scene(key))[-1] for key, scene in model.scenes.by_name.items()}
+    assert starts[44] == frame(0x33, 5, 4, 44, 0, 1)
+    assert starts[18768] == frame(0x33, 5, 4, 0x50, 0x49, 0x99, 0x02)
+    assert starts[99] == frame(0x33, 5, 4, 99)
+    assert sum(any(sent[5:7]) for sent in starts.values()) == 36
+
+    christmas = next(key for key, scene in model.scenes.by_name.items() if scene.code == 18768)
+    (record,), _sent = model.device_presets.add((), intents.preset_scene(model, christmas))
+    assert record.description == {"type": "scene", "scene_code": 18768, "music_code": 665}

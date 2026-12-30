@@ -475,6 +475,7 @@ H6020 now offers its speaker's **White noise** sounds, a **White noise enabled**
 H7029 now reads the colour temperature the lamp is showing from its mode reply.
 H6102, H6117, H6125, H6127, H612A, H6144, H617A, H617C, H617E, H617F, H618A, H619A, H6199, H61E5, H61F5, H1A42 and H1A43 list
 music palettes last, and a new Crossing starts with red, green and blue at speed 100.
+H6020 scenes now start with the sound the reference links to them, as with Forest and Christmas, and a scene kept on its button keeps that sound.
 H6127 below firmware 1.01.20 offers eight colours a palette, the Rhythm style and the Snow Flake scene, as from 1.01.20.
 H61F5 Paint covers every light the lamp reports, up to 280.
 H6020 now shows **Battery** and **Temperature** sensors from the combined reply and the lamp's battery reports.
