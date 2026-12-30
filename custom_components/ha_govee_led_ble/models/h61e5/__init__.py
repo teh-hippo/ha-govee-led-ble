@@ -5,7 +5,7 @@ from collections.abc import Iterator
 from ...protocol.writers.effect_bodies import composed_scene
 from ...protocol.writers.recolour import LAYERED_SCENE
 from ..catalogue import SceneType
-from ..geometry import capped_or_normal
+from ..geometry import capped_or_none
 from ..identity import Advertised, Decision, as_reported, connect_reads, listed_rules
 from ..layered_presets import LayerCounts
 from ..music_replies import described_music
@@ -90,7 +90,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         36,
         nominal=36,
         physical_limit=36,
-        odd_count=capped_or_normal,
+        odd_count=capped_or_none,
         spec=LIGHT_COUNT_CONTROL,
         confirm=Read.PHYSICAL_IC_COUNT,
         reread=(Read.POWER, Read.COLOUR_MODE, Read.SEGMENTS),
@@ -98,8 +98,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.settings(installation)
     lights = installation.lights
     white = via.kelvin(2700, 6500, direct_rgb=NO_DIRECT_COLOUR, palette_aliases=True)
-    sections = lights.groups(3, limit=12, round_up=True)
-    colour = colour_of(white.kelvin, sections.count(lights.count or 1))
+    sections = lights.groups(3, limit=12, round_up=True, fewest=0)
+    colour = colour_of(white.kelvin, sections.count(lights.count or 0))
 
     yield spec.layout(lights=lights)
     yield spec.colour_pieces(-(-read.reported_lights // 3))

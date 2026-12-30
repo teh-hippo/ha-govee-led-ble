@@ -1684,8 +1684,8 @@ def test_paint_and_layers_wait_before_each_packet_on_hardware_1x(sku: str, hardw
         assert before_write_interval(model, compile_content(model, content, diy_code=24).intent) == wait
 
 
-@pytest.mark.parametrize(("lights", "offered"), [(None, False), (0, False), (-1, False), (1, True)])
-def test_layer_menu_needs_a_positive_light_count(lights, offered) -> None:
+@pytest.mark.parametrize(("lights", "offered"), [(None, False), (0, True), (1, True)])
+def test_layer_menu_needs_a_known_light_count(lights, offered) -> None:
     model = resolve_for(HRGBIC)
     presets = replace(
         model,
@@ -2437,7 +2437,7 @@ def test_configured_strings_resolves_the_layout_without_a_physical_count(variabl
         )
         yield spec.brush(RED)
         yield spec.sections(
-            installation.lights if variable else 14,
+            installation.lights.groups(1, limit=30, round_up=True, fewest=0) if variable else 14,
             confirm=Read.SEGMENTS,
             confirm_brightness=None,
             white_reach=as_picked,

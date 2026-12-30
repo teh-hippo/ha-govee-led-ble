@@ -73,7 +73,7 @@ def _counted(
         power_is_on=exactly_one,
     )
     yield spec.sections(
-        installation.lights.groups(4, limit=56, round_up=round_up),
+        installation.lights.groups(4, limit=56, round_up=round_up, fewest=1),
         rgb=SECTIONED,
         white=white,
         brightness=via.set_section_levels,

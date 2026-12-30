@@ -417,9 +417,12 @@ class Commands:
     ) -> tuple[Resolved, bool, int]:
         """The rules to build with, whether the steps must be rebuilt, and the choice of rules they belong to."""
         current = self.identity.current
-        if isinstance(
-            intent, intents.SegmentColour | intents.SegmentColourTemp | intents.SegmentBrightness | intents.PutBack
-        ) and self._no_complete_sections(current):
+        if (
+            isinstance(
+                intent, intents.SegmentColour | intents.SegmentColourTemp | intents.SegmentBrightness | intents.PutBack
+            )
+            and not current.segments
+        ):
             raise ValueError("installed lights do not form a complete section")
         if submission is not None:
             submission.check(current)
@@ -767,12 +770,6 @@ class Commands:
             due.add(Clock.SEGMENTS)
         return [query for step in m.status.polled if step.clock in due for query in self._queries(m, step.read)]
 
-    def _no_complete_sections(self, m: Resolved) -> bool:
-        if (minimum := m.status.minimum_page_lights) is None:
-            return False
-        reported = self.state.field(Read.PHYSICAL_IC_COUNT.value).observed
-        return isinstance(reported, int) and reported < minimum
-
     def _query_frames(self, query: Query) -> list[bytes]:
         if query.read in SCHEMA_READS:
             return [intents.schema_query(self.model.schema, query.read)]
@@ -780,8 +777,6 @@ class Commands:
 
     def _queries(self, m: Resolved, read: ReadName) -> list[Query]:
         if read == Read.SEGMENTS and Read.SEGMENTS not in m.status.bulk:
-            if self._no_complete_sections(m):
-                return []
             count = self.read_sections or m.segments
             return [Query(Read.SEGMENTS, group) for group in operations.segment_pages(m, range(1, count + 1))]
         return [Query(read)]

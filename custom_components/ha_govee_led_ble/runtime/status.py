@@ -7,6 +7,7 @@ from typing import Any
 from kaitaistruct import KaitaiStructError
 
 from ..models.dreamview import DreamView
+from ..models.geometry import SectionLayout
 from ..models.music_replies import InlineMusicObservation
 from ..models.part_status import packed_switches
 from ..models.product import Resolved
@@ -208,10 +209,10 @@ def _installed_lights(geometry: Geometry, data: Any, key: ReplyKey) -> Reply | N
             return None
         return Reply(key, identity={COUNT_FALLBACK: str(odd_count(None, limit, geometry.lights or 0))})
     count: int = data.count
-    if key[0] != REPORT:  # setup waits for an answer it asked for
-        count = odd_count(count, limit, geometry.lights or 0)
-    if not 1 <= count <= limit:
+    usable = odd_count(count, limit, geometry.lights or 0)
+    if key[0] == REPORT and usable not in (0, count):  # only setup waits for an answer
         return None
+    count = usable
     domain = Read.PHYSICAL_IC_COUNT.value
     # Observed stays what the lamp said, so an adjusted count never confirms a calibration.
     counts: dict[FieldKey, object] = {domain: data.count}
@@ -564,10 +565,14 @@ def _bulk_fields(model: Resolved, name: str | None, body: Any) -> dict[FieldKey,
     return None
 
 
-def _bulk_records(model: Resolved, records: list[Any]) -> Iterable[Any]:
-    minimum = model.status.minimum_page_lights
-    if minimum is not None and any(
-        getattr(record.domain, "name", None) == Read.PHYSICAL_IC_COUNT and record.body.count < minimum
+def _bulk_records(geometry: Geometry, records: list[Any]) -> Iterable[Any]:
+    """The records, less the section pages where the same reply's light count leaves no sections."""
+    count = Read.PHYSICAL_IC_COUNT.value
+    if isinstance(layout := geometry.sections, SectionLayout) and any(
+        getattr(record.domain, "name", None) == count
+        and (installed := _installed_lights(geometry, record.body, (count, 0)))
+        and count in installed.identity
+        and not layout.count(int(installed.identity[count]))
         for record in records
     ):
         return (record for record in records if getattr(record.domain, "name", None) != Read.SEGMENTS)
@@ -580,10 +585,10 @@ def _bulk_reply(model: Resolved, payload: Any, factory_geometry: Callable[[], Ge
     seen: set[tuple[int, int]] = set()
     corrected: dict[FieldKey, object] = {}
     music = None
-    for record in _bulk_records(model, payload.records):
+    geometry = factory_geometry() if factory_geometry is not None else model.geometry
+    for record in _bulk_records(geometry, payload.records):
         name, body = getattr(record.domain, "name", None), record.body
         if name == Read.PHYSICAL_IC_COUNT and name in model.status.bulk_connect:
-            geometry = factory_geometry() if factory_geometry is not None else model.geometry
             if installed := _installed_lights(geometry, body, (name, 0)):
                 fields.update(installed.fields)
                 identity.update(installed.identity)

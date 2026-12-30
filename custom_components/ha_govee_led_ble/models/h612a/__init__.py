@@ -4,7 +4,6 @@ from collections.abc import Iterator
 
 from ...protocol.writers.recolour import LAYERED_SCENE, PALETTE_SCENE
 from ..catalogue import SceneType
-from ..geometry import capped_or_normal
 from ..identity import Advertised, Decision, as_reported, connect_reads, listed_rules
 from ..layered_presets import LayerCounts
 from ..music_replies import described_music
@@ -26,7 +25,7 @@ from ..vocab import (
 )
 from .blank_layer import BLANK_LAYER, FILL_PATTERNS, MOVE_DISTANCE
 from .music import music
-from .outputs import SECTIONS_TO_READ
+from .outputs import SECTIONS_TO_READ, usable_count
 from .paint import PAINT
 from .palette import PALETTE
 from .templates import templates
@@ -89,8 +88,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         1,
         20,
         nominal=20,
-        physical_limit=2 * 0xFFF,
-        odd_count=capped_or_normal,  # two outputs
+        physical_limit=2 * 0xFFF,  # two outputs
+        odd_count=usable_count,
         spec=LIGHT_COUNT_CONTROL,
         confirm=Read.PHYSICAL_IC_COUNT,
         reread=(Read.POWER, Read.COLOUR_MODE, Read.SEGMENTS),
@@ -140,7 +139,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         power_is_on=read.exactly_one,
     )
     yield spec.sections(
-        lights.groups(2, limit=10, round_up=True),
+        lights.groups(2, limit=10, round_up=True, fewest=1),
         rgb=colour,
         brightness=via.set_section_levels,
         lowest_brightness=0,

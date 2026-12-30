@@ -270,7 +270,7 @@ def _counted(unit, spec, via, read, *, fixed=False, capacity=20):
     )
     yield spec.brush(RED)
     yield spec.sections(
-        14 if fixed else lights.groups(2, limit=10, round_up=True),
+        14 if fixed else lights.groups(2, limit=10, round_up=True, fewest=1),
         rgb=SECTIONED,
         white=white,
         brightness=via.set_section_levels,

@@ -5,7 +5,7 @@ from collections.abc import Iterator
 from ...protocol.writers.effect_bodies import composed_scene
 from ...protocol.writers.recolour import LAYERED_SCENE
 from ..catalogue import SceneType
-from ..geometry import capped_or_normal
+from ..geometry import capped_or_none
 from ..identity import Advertised, Decision, as_reported, connect_reads, listed_rules
 from ..layered_presets import LayerCounts
 from ..music_replies import described_music
@@ -85,7 +85,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.upload_answered_after_last_packet(seconds=6.0, packets=100)
     yield spec.brush(RED)
     wait_on_1x_or_2_01 = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
-    lights = read.installed_lights(nominal=1100, physical_limit=0xFFF, odd_count=capped_or_normal)
+    lights = read.installed_lights(nominal=1100, physical_limit=0xFFF, odd_count=capped_or_none)
 
     white = (
         via.kelvin(1000, 10000, direct_rgb=RGB_WHITE, palette_aliases=False)
@@ -111,7 +111,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         fill_patterns=FILL_PATTERNS,
         move_distance=MOVE_DISTANCE,
         # 20 until the lamp reports its own count.
-        editor_lights=read.installed_lights(nominal=20, physical_limit=0xFFF, odd_count=capped_or_normal).count,
+        editor_lights=read.installed_lights(nominal=20, physical_limit=0xFFF, odd_count=capped_or_none).count,
         brightness_orders=(
             "Brightest-Darkest",
             "Brightest-Darkest-Brightest",
@@ -139,7 +139,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         combined_power_is_on=read.not_zero,
     )
     yield spec.sections(
-        lights.groups(55, limit=20, round_up=False),
+        lights.groups(55, limit=20, round_up=False, fewest=0),
         rgb=colour,
         white=white,
         brightness=via.set_section_levels,
@@ -237,7 +237,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.reports(
         read.mode,
         read.bulk(Read.SEGMENTS, partial=False),
-        read.sections(1, minimum_lights=55, colour_only=False, colour=None),
+        read.sections(1, colour_only=False, colour=None),
     )
     yield spec.reports(
         read.on_connect(),

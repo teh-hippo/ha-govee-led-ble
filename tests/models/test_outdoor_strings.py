@@ -125,7 +125,7 @@ async def test_rejected_manual_count_does_not_replace_geometry(setup_entry, lamp
 async def test_only_complete_sections_request_pages(setup_entry, lamp, count) -> None:
     lamp.versions[Domain.physical_ic_count] = count.to_bytes(2)
     entry = await setup_entry(lamp.speaks.model.sku, options={CONF_CONNECTION_MODE: CONNECTION_MODE_HOLD})
-    assert entry.runtime_data.resolved.lights == (count or lamp.speaks.lights)
+    assert entry.runtime_data.resolved.lights == count
     assert [packet[2] for packet in lamp.written if packet[:2] == b"\xaa\xa5"] == ([1] if count == 4 else [])
     if count < 4:
         mark = len(lamp.written)

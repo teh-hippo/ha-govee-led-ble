@@ -255,7 +255,7 @@ def as_picked(picked: tuple[int, ...], _shown: Callable[[int], object]) -> tuple
 
 @dataclass(frozen=True, slots=True)
 class Sections:
-    count: int | Lights | SectionLayout
+    count: int | SectionLayout
     rgb: StaticColour | None = None
     white: White | None = None
     brightness: Levels | None = None
@@ -450,8 +450,8 @@ class Lights:
         if self.odd_count is not None and self.physical_limit is None:
             raise ValueError("a rule for an unusable light count needs the most the lamp takes")
 
-    def groups(self, size: int, *, limit: int, round_up: bool) -> SectionLayout:
-        return SectionLayout(size, limit, round_up)
+    def groups(self, size: int, *, limit: int, round_up: bool, fewest: int) -> SectionLayout:
+        return SectionLayout(size, limit, round_up, fewest)
 
 
 @dataclass(frozen=True, slots=True)
@@ -493,7 +493,6 @@ class BulkReport(Observation):
 class SectionReport(Observation):
     name: str = "sections"
     size: int
-    minimum_lights: int | None = None
     colour_only: bool
     colour: SectionColour | None  # None: the pages are always right
     shown: SectionsShown | None = None
@@ -575,14 +574,12 @@ class Reports:
     def sections(
         size: int,
         *,
-        minimum_lights: int | None = None,
         colour_only: bool,
         colour: SectionColour | None,
         shown: SectionsShown | None = None,
     ) -> SectionReport:
         return SectionReport(
             size=size,
-            minimum_lights=minimum_lights,
             colour_only=colour_only,
             colour=colour,
             shown=shown,
@@ -598,10 +595,9 @@ class Reports:
         return self.physical or 0
 
     def installed_lights(self, *, nominal: int, physical_limit: int, odd_count: CountRule | None) -> Lights:
-        value = nominal
-        if self.physical is not None and odd_count is not None:
-            value = odd_count(self.physical, physical_limit, nominal)
-        return Lights(value, physical_limit=physical_limit, odd_count=odd_count)
+        # The rule was applied to the count as it arrived.
+        counted = self.physical is not None and odd_count is not None
+        return Lights(self.physical if counted else nominal, physical_limit=physical_limit, odd_count=odd_count)
 
     def strings(
         self,
@@ -841,7 +837,7 @@ class Menus:
     @staticmethod
     def paint(lights: Lights | int, choices: PaintSpec) -> Menu:
         count = lights.count if isinstance(lights, Lights) else lights
-        if count is None or count < 1:
+        if count is None:
             raise ValueError("Paint requires a known light count")
         return Menu("paint", paint_count=count, choices=choices)
 
@@ -1296,8 +1292,6 @@ class Resolved:
     def geometry(self) -> Geometry:
         layout = self.layout
         count = self.sections.count if self.sections else _WHOLE_LAMP
-        if isinstance(count, Lights):
-            count = count.groups(1, limit=count.physical_limit or _known(count.count), round_up=True)
         if layout is None:
             return Geometry(count)
         return Geometry(count, layout.count, layout.strings, layout.physical_limit, layout.odd_count)

@@ -269,7 +269,7 @@ class GoveeLight(_Whites, GoveeEntity, RestoreEntity, LightEntity):
         if self._effect_active:  # colour attributes are hidden while an effect runs
             return ColorMode.BRIGHTNESS if self.effect not in (None, EFFECT_OFF) else ColorMode.UNKNOWN
         colours = self._colours()
-        if None in colours:
+        if not colours or None in colours:
             return ColorMode.UNKNOWN
         first = colours[0]
         if colours.count(first) == len(colours) and (
@@ -280,9 +280,10 @@ class GoveeLight(_Whites, GoveeEntity, RestoreEntity, LightEntity):
 
     @property
     def rgb_color(self) -> Rgb | None:
-        colours = self._colours()
-        uniform = colours[0] if colours.count(colours[0]) == len(colours) else None
-        return uniform if self.color_mode == ColorMode.RGB and isinstance(uniform, tuple) else None
+        if self.color_mode != ColorMode.RGB:
+            return None
+        first, *rest = self._colours()
+        return first if isinstance(first, tuple) and rest.count(first) == len(rest) else None
 
     def _command_kelvin(self) -> int | None:
         if self.color_mode != ColorMode.COLOR_TEMP:

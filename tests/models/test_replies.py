@@ -1486,14 +1486,15 @@ def test_an_unreadable_combined_record_is_named() -> None:
     assert found is not None and (found.message, found.reportable) == ("mode 0x04", True)
 
 
-@pytest.mark.parametrize(("count", "accepted"), [(72, True), (0, False), (-1, False), (0x7FFF, False)])
-def test_only_a_usable_count_the_lamp_was_not_asked_for_is_accepted(count: int, accepted: bool) -> None:
+@pytest.mark.parametrize(("count", "accepted"), [(72, 72), (0, 0), (-1, 0), (0x7FFF, None)])
+def test_only_a_usable_count_the_lamp_was_not_asked_for_is_accepted(count: int, accepted: int | None) -> None:
     model = resolve_for(MODELS["H705A"], firmware="9.99.99", hardware="9.99.99", protocol=str(ProtocolId(1, 1)))
     event = decode(model, frame(0xEE, 0x21, *count.to_bytes(2, signed=True)))
-    if not accepted:
+    if accepted is None:
         assert event is None
         return
     assert isinstance(event, Reply) and event.fields["physical_ic_count"] == count
+    assert event.identity["physical_ic_count"] == str(accepted)
 
 
 @pytest.mark.parametrize("sku", ["H6042", "H6046", "H6053"])

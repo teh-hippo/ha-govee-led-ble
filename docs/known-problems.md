@@ -14,8 +14,11 @@ For changes to existing installations, see [upgrade compatibility](compatibility
 
 ## Brightness and segment controls
 
-- **Invalid installed length:** If the lamp reports zero or fewer lights, Home Assistant uses the model's normal count.
-  Segment controls may not match the strip.
+- **No lights reported:** When H1A42, H1A43, H1AB2, H61E5, H61F5, H7046, H705A or H705F reports zero or fewer lights,
+  there are no sections to colour and Paint is hidden, so a steady colour and the **Off** effect are refused.
+  Power, scenes and music still work.
+- **Invalid installed length:** H605C, H6099, H66A0 and H8604 use their normal count when they report zero or fewer lights, as does
+  H612A at zero, so segment controls may not match the strip.
 - **H6125:** Before firmware 1.03.01 or when firmware is unknown, only protocol 10/3 reads back segment colours.
   Other controllers cannot recover a palette changed outside Home Assistant.
 

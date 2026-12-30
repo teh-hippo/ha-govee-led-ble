@@ -139,7 +139,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         combined_power_is_on=read.not_zero,
     )
     yield spec.sections(
-        bulbs,
+        bulbs.groups(1, limit=56, round_up=True, fewest=0),
         rgb=colour,
         white=white,
         brightness=via.set_section_levels,
