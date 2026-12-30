@@ -71,6 +71,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         agrees=white_or_its_reported_rgb,
     )
     lights = 15
+    four_per_page = unit.protocol == "3/1" and unit.hardware.one_of("3.08.01") and unit.firmware.one_of("1.00.11")
 
     yield spec.layout(lights=lights)
     yield spec.colour_pieces(15)
@@ -190,7 +191,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.reports(
         read.mode,
         read.sections(
-            3,
+            4 if four_per_page else 3,
             colour=read.sections_show_white_rgb,
             colour_only=False,
         ),
