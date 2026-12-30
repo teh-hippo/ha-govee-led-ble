@@ -76,7 +76,6 @@ from custom_components.ha_govee_led_ble.models.vocab import (
     ProtocolId,
     Read,
     Register,
-    Scenes,
     SectionLayout,
     Transfer,
     VideoSetting,
@@ -129,7 +128,7 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
 )
 from custom_components.ha_govee_led_ble.studio import projection
 from tests.fake_lamp import bulk_frames, frame, mode_colours
-from tests.identified import before_write_interval, protocol_ids, resolve_for
+from tests.identified import before_write_interval, protocol_ids, resolve_for, with_scenes_of
 from tests.lamps import DIRECT_VIDEO, HPAGES, HRGBIC, INDEXED_PARTS, PARTS
 from tests.lamps.layered import BLANK_LAYER
 from tests.lamps.music import ENERGETIC_WITH_PALETTE, strip_music
@@ -199,7 +198,7 @@ def test_scene_operation_admission(kind: SceneType, version: int, operation: int
     )
     assert (
         bind_scenes(
-            SceneMenu("test"),
+            SceneMenu(),
             plain,
             confirm=Reports.mode,
             speed_names=(),
@@ -209,7 +208,7 @@ def test_scene_operation_admission(kind: SceneType, version: int, operation: int
         is default
     )
     axis = bind_scenes(
-        SceneMenu("test"),
+        SceneMenu(),
         SceneRoutes.scenes_by_upload(
             operations=frozenset({operation}),
             scene_formats=ANY_FORMAT,
@@ -562,10 +561,7 @@ def test_h6046_music_mode_identity_ignores_ambiguous_style_layout(payload: str) 
 def test_h6046_accepts_a_palette_scene_upload_and_its_acknowledgement() -> None:
     model = resolve_for(registry.MODELS["H6046"], protocol="1/1")
     assert model.scenes is not None
-    model = replace(
-        model,
-        declarations=tuple(replace(d, catalogue="h600a") if isinstance(d, Scenes) else d for d in model.declarations),
-    )
+    model = replace(model, product=with_scenes_of(model.product, "h600a"))
     assert model.scenes is not None
     key, scene = next((key, scene) for key, scene in model.scenes.by_name.items() if scene.template == (1172, 1234))
 

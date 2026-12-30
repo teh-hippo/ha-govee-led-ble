@@ -13,7 +13,13 @@ from custom_components.ha_govee_led_ble.models.product import (
     as_picked,
 )
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.scenes import EVERY_SCENE_OPERATION, SceneMenu, SceneRoutes, bind_scenes
+from custom_components.ha_govee_led_ble.models.scenes import (
+    EVERY_SCENE_OPERATION,
+    SceneMenu,
+    SceneOffer,
+    SceneRoutes,
+    bind_scenes,
+)
 from custom_components.ha_govee_led_ble.models.status import Read
 from custom_components.ha_govee_led_ble.protocol.advertisement import ProtocolId
 from custom_components.ha_govee_led_ble.runtime.identity import Identity
@@ -119,10 +125,23 @@ def test_installed_geometry_does_not_change_factory_geometry_or_require_an_unuse
     assert identity.current.segments == 6
 
 
+def test_every_lamp_plays_only_the_scenes_in_its_own_folder() -> None:
+    for product in MODELS.values():
+        assert {variant.scenes.catalogue for variant in product.variants if variant.scenes} <= {product.folder}
+
+
+def test_a_lamp_that_names_another_folder_still_plays_its_own_scenes() -> None:
+    model = resolve_for(MODELS["H6199"])
+    [offered] = [each for each in model.declarations if isinstance(each, SceneOffer)]
+    others = tuple(offered.from_folder("h617a") if each is offered else each for each in model.declarations)
+    borrowing = replace(model, declarations=others).scenes
+    assert borrowing is not None and borrowing.catalogue == "h6199"
+
+
 def test_scenes_confirmed_by_an_observation_stay_hashable() -> None:
-    def listed(sku, confirm):
+    def listed(confirm):
         return bind_scenes(
-            SceneMenu(sku),
+            SceneMenu(),
             SceneRoutes.scenes_by_code(
                 operations=EVERY_SCENE_OPERATION,
                 scene_formats=frozenset(),
@@ -135,7 +154,7 @@ def test_scenes_confirmed_by_an_observation_stay_hashable() -> None:
             edited_start=None,
         )
 
-    assert hash(listed("H6102", Reports.ack)) == hash(listed("H6102", Reports.ack))
+    assert hash(listed(Reports.ack)) == hash(listed(Reports.ack))
     flagged = replace(Reports.mode, flagged=False)
-    assert hash(listed("H6127", flagged)) == hash(listed("H6127", replace(Reports.mode, flagged=False)))
+    assert hash(listed(flagged)) == hash(listed(replace(Reports.mode, flagged=False)))
     assert not flagged.flagged

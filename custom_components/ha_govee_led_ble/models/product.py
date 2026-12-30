@@ -58,7 +58,7 @@ from .own_protocol import OwnProtocol
 from .preset_list import paged_presets, preset_list
 from .report_routes import bind_reports
 from .scene_groups import SceneGrouping
-from .scenes import SceneMenu, SceneRoutes, Scenes, bind_scenes
+from .scenes import SceneMenu, SceneOffer, SceneRoutes, Scenes, bind_scenes
 from .section_colour import SectionColour, SectionsShown
 from .static_colour import StaticColour
 from .status import (
@@ -791,7 +791,7 @@ class Menus:
         return PaletteMenu(choices=choices, combined=combined, listed_families=None)
 
     projection = Menu("projection")
-    scenes: SceneMenu
+    scenes = SceneMenu()
     spatial = Menu("spatial")
 
     @staticmethod
@@ -837,7 +837,7 @@ type Declaration = (
     | SceneGrouping
     | Observations
     | Design
-    | Scenes
+    | SceneOffer
     | Music
     | Video
     | DreamView
@@ -1022,6 +1022,11 @@ class Product:
         return self.folder
 
     @property
+    def scene_folder(self) -> str:
+        """A lamp plays only its own scenes."""
+        return self.folder
+
+    @property
     def variants(self) -> tuple[Resolved, ...]:
         return self._inventory[0]
 
@@ -1045,9 +1050,7 @@ class Product:
                     fw, hw, wifi_fw, wifi_hw = (
                         ReportedVersion(value, bounds) for value, bounds in zip(values, points, strict=True)
                     )
-                    unit = Unit(
-                        self.sku, protocol, fw, hw, wifi_fw, wifi_hw, Menus(SceneMenu(self.folder)), dependencies
-                    )
+                    unit = Unit(self.sku, protocol, fw, hw, wifi_fw, wifi_hw, Menus(), dependencies)
                     variant = self._describe(unit, Reports(None, None), ())
                     if variant not in found:
                         found.append(variant)
@@ -1072,7 +1075,7 @@ class Product:
             ReportedVersion(self.hardware(firmware, hardware)),
             ReportedVersion(wifi_firmware),
             ReportedVersion(wifi_hardware),
-            Menus(SceneMenu(self.folder)),
+            Menus(),
         )
         return self._describe(unit, Reports(lights, configured_strings), scene_groups)
 
@@ -1328,9 +1331,10 @@ class Resolved:
                 routes[kind] = design.route
         return MappingProxyType(routes)
 
-    @property
+    @cached_property
     def scenes(self) -> Scenes | None:
-        return self._one(Scenes)
+        offered = self._one(SceneOffer)
+        return None if offered is None else offered.from_folder(self.product.scene_folder)
 
     @property
     def music_spec(self) -> Music | None:

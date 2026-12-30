@@ -38,7 +38,7 @@ A refactor preserves observable behaviour; it does not prove the old behaviour w
 | `models/<sku>/music.py`, `effects.py`, `video.py` | Its choices, passed directly to its declaration. |
 | `models/<sku>/drawing.py` and similar | An editor only it has: an `Editor` with its starting values and the body it writes. |
 | `models/<sku>/<what it holds>.py` | [Commands, replies, scene uploads and effect formats](#what-only-one-lamp-does) only it has. |
-| `models/<sku>/scenes.json` | Its scene catalogue, or none: `Scenes.catalogue` may name a model it shares one with. |
+| `models/<sku>/scenes.json` | Its scene catalogue, or none.  A model plays only its own: its declaration cannot name another's. |
 | `manifest.json` | Its Bluetooth name matchers. The discovery test in [`tests/models/test_models.py`](../tests/models/test_models.py) prints the exact lines. |
 | `README.md` | Its SKU in the matching device-support group, added by hand when the model ships. |
 
@@ -63,8 +63,9 @@ It writes `models/<sku>/scenes.json` and keeps the raw response in `.build/scene
 Read-only downloads directly from Govee for model work are pre-approved for all SKUs.
 
 - Never edit the generated JSON or copy it from another branch.  The [generation rules](../tools/scene_catalogue/rules.py) decide it.
-- The tool writes nothing when a scene disappears or an entry with `shared_identity` or `music_code` changes, until a
-  reviewer passes `--allow-removals` or `--allow-override-loss`.
+- The tool writes nothing when a scene disappears or an entry with `shared_identity` or `music_code` changes
+  in more than its name, until a reviewer passes `--allow-removals` or `--allow-override-loss`.
+- The download gives each scene its final name.  Only a lamp's own short list may call a scene something else.
 - Review the diff.  A catalogue proves which scenes exist, not how they are sent, started or read back.
 
 The weekly [workflow](../.github/workflows/scene-catalogues.yml) refreshes every committed catalogue.  One failure blocks the whole proposal.

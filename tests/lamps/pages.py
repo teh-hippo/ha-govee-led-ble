@@ -20,12 +20,11 @@ from custom_components.ha_govee_led_ble.models.scenes import (
     ALL_LAYERED_OPERATIONS,
     ANY_FORMAT,
     FORMAT_ZERO_LAYERED_OPERATIONS,
-    SceneMenu,
 )
 from custom_components.ha_govee_led_ble.models.status import Read
 from custom_components.ha_govee_led_ble.models.vocab import RED
 from custom_components.ha_govee_led_ble.protocol.converters import RGB_WHITE
-from tests.identified import synthetic
+from tests.identified import synthetic, with_scenes_of
 from tests.lamps import choices
 from tests.lamps.colour import SECTIONED
 from tests.lamps.connection import PLAIN
@@ -35,16 +34,13 @@ from tests.lamps.music import strip_music
 DIY_SLOTS = (1, 240)
 
 
-def _scene_menu() -> SceneMenu:
+def _scene_folder() -> str:
     models = Path(__file__).parents[2] / "custom_components" / "ha_govee_led_ble" / "models"
     for path in sorted(models.glob("*/scenes.json")):
         scenes = json.loads(path.read_text(encoding="utf-8"))["effects"]
         if any(scene.get("scene_id") == 1013 and scene.get("effect_id") == 12747 for scene in scenes):
-            return SceneMenu(path.parent.name)
+            return path.parent.name
     raise RuntimeError("Missing segment test catalogue")
-
-
-_SCENES = _scene_menu()
 
 
 def describe(
@@ -82,7 +78,7 @@ def describe(
         brightness_reach=as_picked,
     )
     yield spec.scenes(
-        _SCENES,
+        unit.menu.scenes,
         via.scenes_by_upload(
             operations=ALL_LAYERED_OPERATIONS if versioned else FORMAT_ZERO_LAYERED_OPERATIONS,
             scene_formats=ANY_FORMAT,
@@ -172,9 +168,12 @@ def describe(
     )
 
 
-HPAGES = synthetic(
-    "HPAGES",
-    describe,
-    replace(PLAIN, section_pages_report_static_appearance_in_any_mode=True),
-    protocols=("2/1", "3/1"),
+HPAGES = with_scenes_of(
+    synthetic(
+        "HPAGES",
+        describe,
+        replace(PLAIN, section_pages_report_static_appearance_in_any_mode=True),
+        protocols=("2/1", "3/1"),
+    ),
+    _scene_folder(),
 )

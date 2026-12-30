@@ -26,7 +26,7 @@ from custom_components.ha_govee_led_ble.models.music_replies import described_mu
 from custom_components.ha_govee_led_ble.models.product import Music as MusicDeclaration
 from custom_components.ha_govee_led_ble.models.product import Observations, Sections, Video, as_picked
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.scenes import EVERY_SCENE_OPERATION, Scenes
+from custom_components.ha_govee_led_ble.models.scenes import EVERY_SCENE_OPERATION, SceneOffer
 from custom_components.ha_govee_led_ble.models.static_colour import send_section_rgb_and_kelvin, white_by_bar
 from custom_components.ha_govee_led_ble.models.status import NO_PART_STATUS, READ_BY_NAME
 from custom_components.ha_govee_led_ble.models.vocab import (
@@ -1712,7 +1712,7 @@ async def test_a_music_interval_precedes_every_write_of_the_request(hass, lamp, 
 async def test_a_scene_interval_precedes_every_write_of_a_scene_upload(hass, lamp, monkeypatch) -> None:
     def scene_interval(unit, spec, via, read):
         for item in MODEL.describe(unit, spec, via, read):
-            yield replace(item, before_write_interval=0.02) if isinstance(item, Scenes) else item
+            yield replace(item, before_write_interval=0.02) if isinstance(item, SceneOffer) else item
 
     device = heard(Device(hass, ADDRESS, replace(FAST, describe=scene_interval)))
     scene = CatalogueScene("Test", 23, SceneType.GRAFFITI, bytes.fromhex("01000000000000000100000000"))
@@ -1731,7 +1731,7 @@ async def test_a_scene_interval_precedes_every_write_of_a_scene_upload(hass, lam
 async def test_a_scene_confirmed_by_its_ack_reads_nothing_back(hass, lamp, monkeypatch) -> None:
     def scenes_confirmed_by_ack(unit, spec, via, read):
         for item in MODEL.describe(unit, spec, via, read):
-            yield replace(item, confirm=read.ack) if isinstance(item, Scenes) else item
+            yield replace(item, confirm=read.ack) if isinstance(item, SceneOffer) else item
 
     device = heard(Device(hass, ADDRESS, replace(FAST, describe=scenes_confirmed_by_ack)))
     scenes = {"402": CatalogueScene("402", 402, SceneType.PLAIN, b"")}

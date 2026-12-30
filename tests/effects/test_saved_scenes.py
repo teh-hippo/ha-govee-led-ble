@@ -91,7 +91,7 @@ async def test_native_scene_speed_sets_every_layer_and_starts_at_its_default(has
                 confirm_white=Reports.ack,
             ),
             Specification.scenes(
-                SceneMenu(LISTED_CEILING_MODEL.scenes.catalogue),
+                SceneMenu(),
                 SceneRoute(
                     scene_formats=frozenset(),
                     uploads=True,

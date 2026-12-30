@@ -1,7 +1,7 @@
 """Catalogue scene selection and upload support."""
 
 from collections.abc import Callable, Mapping, Sequence
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field, fields, replace
 from typing import TYPE_CHECKING, Any, Final, Literal
 
 from ..protocol.transport import Upload
@@ -55,8 +55,9 @@ class SceneRoute:
 
 
 @dataclass(frozen=True)
-class Scenes(SceneRoute):
-    catalogue: str
+class SceneOffer(SceneRoute):
+    """What a lamp declares about its scenes; it cannot say whose they are."""
+
     selector_codes: frozenset[int] = frozenset()
     confirm: Observation = field(kw_only=True)
     names: tuple[tuple[int, str], ...] = ()  # what a short list calls the scenes it lists
@@ -74,20 +75,6 @@ class Scenes(SceneRoute):
         """The lamp's names for that many speeds; speeds it does not name are numbered."""
         named = next((names for names in self.speed_names if len(names) == count), None)
         return list(named) if named else [f"Speed {index}" for index in range(1, count + 1)]
-
-    @property
-    def by_name(self) -> Mapping[str, Scene]:
-        catalogue = scenes(self.catalogue)
-        if not self.names:
-            return catalogue
-        called = {code: name for code, name in self.names if code in self.selector_codes}
-        listed: dict[str, Scene] = {}
-        for key, scene in catalogue.items():
-            if (name := called.get(scene.code)) is None:
-                listed[key] = scene
-            else:
-                listed[name.casefold()] = replace(scene, label=name)
-        return listed
 
     def by_selector(self, scene: Scene) -> bool:
         return self.selects_every_scene or scene.scene_type is SceneType.PLAIN or scene.code in self.selector_codes
@@ -110,10 +97,33 @@ class Scenes(SceneRoute):
         formats = self.scene_formats
         return scene.scene_type is not SceneType.LAYERED or formats == ANY_FORMAT or scene.scene_format in formats
 
+    def from_folder(self, folder: str) -> Scenes:
+        return Scenes(**{each.name: getattr(self, each.name) for each in fields(SceneOffer)}, catalogue=folder)
+
+
+@dataclass(frozen=True)
+class Scenes(SceneOffer):
+    """A lamp's offer on the scenes in its own folder."""
+
+    catalogue: str = field(kw_only=True)
+
+    @property
+    def by_name(self) -> Mapping[str, Scene]:
+        catalogue = scenes(self.catalogue)
+        if not self.names:
+            return catalogue
+        called = {code: name for code, name in self.names if code in self.selector_codes}
+        listed: dict[str, Scene] = {}
+        for key, scene in catalogue.items():
+            if (name := called.get(scene.code)) is None:
+                listed[key] = scene
+            else:
+                listed[name.casefold()] = replace(scene, label=name)
+        return listed
+
 
 @dataclass(frozen=True, slots=True)
 class SceneMenu:
-    catalogue: str
     codes: frozenset[int] = frozenset()
     names: tuple[tuple[int, str], ...] = ()
 
@@ -176,9 +186,8 @@ def bind_scenes(
     confirm: Observation,
     start: Callable[[int], bytes],
     edited_start: Callable[[int], bytes] | None,
-) -> Scenes:
-    return Scenes(
-        menu.catalogue,
+) -> SceneOffer:
+    return SceneOffer(
         menu.codes or frozenset(local),
         menu.names,
         confirm=confirm,

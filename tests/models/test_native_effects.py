@@ -21,8 +21,8 @@ from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.scenes import (
     EVERY_SCENE_OPERATION,
     SceneMenu,
+    SceneOffer,
     SceneRoutes,
-    Scenes,
     bind_scenes,
 )
 from custom_components.ha_govee_led_ble.protocol.frame import parse, schema_root
@@ -368,8 +368,8 @@ def test_invalid_diy_layer_values_are_refused(field, value) -> None:
         native.decode(NATIVE, content)
 
 
-def test_type_five_scenes_keep_their_explicit_family_and_selector(tmp_path, monkeypatch) -> None:
-    folder = tmp_path / NATIVE.product.folder
+def test_type_five_scenes_keep_their_explicit_family_and_selector(tmp_path, monkeypatch, request) -> None:
+    folder = tmp_path / NATIVE.product.scene_folder
     folder.mkdir()
     effects = []
     for i, content in enumerate((DIY, PAINT), 1):
@@ -393,18 +393,21 @@ def test_type_five_scenes_keep_their_explicit_family_and_selector(tmp_path, monk
         json.dumps(
             {
                 "schema_version": 1,
-                "sku": NATIVE.product.folder.upper(),
+                "sku": NATIVE.product.scene_folder.upper(),
                 "categories": [{"id": 1, "name": "Scenes"}],
                 "effects": effects,
             }
         )
     )
     monkeypatch.setattr(catalogue, "MODELS_DIR", tmp_path)
+    for cached in (catalogue.scenes, catalogue.raw_catalogue):
+        cached.cache_clear()
+        request.addfinalizer(cached.cache_clear)
     model = replace(
         NATIVE,
         declarations=tuple(
             bind_scenes(
-                SceneMenu(NATIVE.product.folder),
+                SceneMenu(),
                 SceneRoutes.scenes_by_upload(
                     operations=EVERY_SCENE_OPERATION,
                     scene_formats=frozenset({0, 1}),
@@ -419,7 +422,7 @@ def test_type_five_scenes_keep_their_explicit_family_and_selector(tmp_path, monk
                 start=Operations.scene_selector,
                 edited_start=None,
             )
-            if isinstance(item, Scenes)
+            if isinstance(item, SceneOffer)
             else item
             for item in NATIVE.declarations
         ),
@@ -450,8 +453,6 @@ def test_type_five_scenes_keep_their_explicit_family_and_selector(tmp_path, monk
             [(_end, envelope)] = uploads(frames(model, compiler.compile_content(model, content).intent))
             tree = parse(schema_root(model.schema).UploadBody, envelope)
             assert _layers(tree.body).payload.layers[0].body.speed == 65
-    catalogue.scenes.cache_clear()
-    catalogue.raw_catalogue.cache_clear()
 
 
 def test_a_lamp_plays_its_native_scenes_without_taking_authored_content() -> None:

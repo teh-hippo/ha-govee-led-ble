@@ -17,7 +17,7 @@ from custom_components.ha_govee_led_ble.models.scenes import (
 @pytest.mark.parametrize("versioned", [False, True])
 def test_layered_groups_require_an_allowed_operation_and_a_selector_or_body(versioned: bool) -> None:
     scenes = bind_scenes(
-        SceneMenu("test").only(1),
+        SceneMenu().only(1),
         SceneRoutes.scenes_by_upload(
             operations=ALL_LAYERED_OPERATIONS if versioned else FORMAT_ZERO_LAYERED_OPERATIONS,
             scene_formats=ANY_FORMAT,

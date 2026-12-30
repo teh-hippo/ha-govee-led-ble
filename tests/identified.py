@@ -1,7 +1,7 @@
 """Advertisements that make a product choose given rules, for tests that resolve a product directly."""
 
 from collections.abc import Callable, Iterable, Iterator
-from dataclasses import replace
+from dataclasses import dataclass, fields, replace
 from functools import partial
 from typing import Any
 
@@ -82,6 +82,21 @@ def synthetic(
         identity_reads=reads,
         hardware=as_reported,
     )
+
+
+@dataclass(frozen=True, kw_only=True)
+class ScenedProduct(Product):
+    """A made-up lamp has no folder of scenes, so a test names a real one's."""
+
+    scenes_of: str
+
+    @property
+    def scene_folder(self) -> str:
+        return self.scenes_of
+
+
+def with_scenes_of(product: Product, folder: str) -> ScenedProduct:
+    return ScenedProduct(**{each.name: getattr(product, each.name) for each in fields(product)}, scenes_of=folder)
 
 
 def protocol_ids(product: Product) -> frozenset[ProtocolId]:

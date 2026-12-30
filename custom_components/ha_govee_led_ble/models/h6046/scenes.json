@@ -43,7 +43,7 @@
     {"category_id":190,"scene_id":1735,"effect_id":1841,"name":"Reading","code":13,"scene_type":0},
     {"category_id":190,"scene_id":1736,"effect_id":1842,"name":"Movie","code":4,"scene_type":0},
     {"category_id":190,"scene_id":1737,"effect_id":1843,"name":"Candlelight","code":9,"scene_type":0},
-    {"category_id":190,"scene_id":1738,"effect_id":1844,"name":"Romantic","code":7,"scene_type":0},
+    {"category_id":190,"scene_id":1738,"effect_id":1844,"name":"Romantic [Life]","code":7,"scene_type":0},
     {"category_id":190,"scene_id":1739,"effect_id":1845,"name":"Breathe","code":10,"scene_type":0},
     {"category_id":190,"scene_id":1740,"effect_id":1846,"name":"Energetic","code":16,"scene_type":0},
     {"category_id":190,"scene_id":1741,"effect_id":1847,"name":"Party","code":2442,"scene_type":2,"param":"ASMAAgoFAgH/KADZAAAC+goE/wAA/zwHiwD//wZ+AACAAAAAAA=="},
@@ -84,7 +84,7 @@
     {"category_id":2560,"scene_id":31063,"effect_id":43235,"name":"Tenderness","code":33097,"scene_type":2,"command_version":1,"param":"ASMAAAAEAAHn5wCAFBQDDxQE/2xu/4Zz6Ym1/16TEADdAACAAA=="},
     {"category_id":2560,"scene_id":31064,"effect_id":43236,"name":"Mild","code":33098,"scene_type":2,"command_version":1,"param":"ASYAAAADAgH//wGAFBQD3BQF70Ci3/XR5kr+/27d/1hpEACqAACAAA=="},
     {"category_id":2560,"scene_id":31065,"effect_id":43237,"name":"Meditation","code":33099,"scene_type":2,"command_version":1,"param":"AiBwAAACAgH/cgGAFBQDzRQD8/VezvVU02bXAADyAACAACBkAAACAgH/cgGAFBQD2hQD9vxiOfjw+XqsAADyAACAAA=="},
-    {"category_id":2560,"scene_id":31066,"effect_id":43238,"name":"Romantic","code":33100,"scene_type":2,"command_version":1,"param":"AiNiAAABAgHJUQPRFBQD+RQEiwD//xw1/45x/xxwAAD8AwD8ACAAAAABAgH/cwHMFBQD1hQD/0OX6lr+/zhCAADWAACAAA=="},
+    {"category_id":2560,"scene_id":31066,"effect_id":43238,"name":"Romantic [Soothing]","code":33100,"scene_type":2,"command_version":1,"param":"AiNiAAABAgHJUQPRFBQD+RQEiwD//xw1/45x/xxwAAD8AwD8ACAAAAABAgH/cwHMFBQD1hQD/0OX6lr+/zhCAADWAACAAA=="},
     {"category_id":2560,"scene_id":31067,"effect_id":43239,"name":"Soothing","code":33101,"scene_type":2,"command_version":1,"param":"ASYAAAADAgH/mQPRFDqDohQFtI/Z2IVesGRG8r5cUtnZEADjAAD3AA=="}
   ]
 }

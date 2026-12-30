@@ -31,6 +31,7 @@ Changing one model must not change another, even where two are identical today.
 | Bluetooth, framing, checksum, encryption and splitting uploads | Every message it sends or reads, and what each field means |
 | Connection, scheduling, confirmation and state | Which modes it has and how it treats an unknown one |
 | Units, such as RGB or a percentage, and plain arithmetic | Limits, starting values, presets, menus, labels and version rules |
+| Effects [the reference lists once for many lamps](../AGENTS.md#models-and-shared-code), with their names and styles | Which effects and styles it offers, and any effect of its own |
 | Home Assistant entities and Studio | Code for an ability no other lamp has |
 
 The [agent rules](../AGENTS.md#models-and-shared-code) say what models own and what a shared verb may do.  In practice:
