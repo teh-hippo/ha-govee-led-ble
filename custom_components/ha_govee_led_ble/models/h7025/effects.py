@@ -118,7 +118,10 @@ def _family(
 
 
 _DIRECTION = {"direction": _Setting("Direction", 1, 1, 2, ("Clockwise", "Counterclockwise"))}
-_SPRAY = {"spray_width": _Setting("Amount of spots", 3, 1, 5), "spray_gap": _Setting("Spot interval", 3, 2, 5)}
+_SPRAY = {
+    "spray_width": _Setting("Lights per interval", 3, 1, 5),
+    "spray_gap": _Setting("Number of intervals", 3, 2, 5),
+}
 
 PALETTE = PaletteSpec(
     own_subtype=Subtype.native_layers,
@@ -198,7 +201,7 @@ PALETTE = PaletteSpec(
             "Reverse",
             5,
             substyle_setting="quantity",
-            settings={"quantity": _Setting("Quantity", 5, 1, 10)},
+            settings={"quantity": _Setting("Amount", 5, 1, 10)},
         ),
         _family(13, "spray", "Vibrate", 1, 2, settings=_SPRAY),
         _family(14, "streamer", "Flowing Light", 0, 1, second_min=2, settings=_DIRECTION),
@@ -208,13 +211,13 @@ PALETTE = PaletteSpec(
             "Gleam",
             1,
             substyle_setting="density",
-            settings={"density": _Setting("Density", 1, 0, 2, ("Small", "Medium", "Big"))},
+            settings={"density": _Setting("Density", 1, 0, 2, ("Small", "Medium", "Large"))},
         ),
         replace(
             _family(16, "star_flash", "Star", 3),
             secondary_bounds=(1, 1),
             secondary_default=BLUE,
-            secondary_label="Background",
+            secondary_label="Background color",
         ),
         _family(17, "pile_up", "Stacking", 0, 1, second_min=2, settings=_DIRECTION),
     ),

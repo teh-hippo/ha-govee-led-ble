@@ -285,7 +285,6 @@ def test_h6102_current_limit_follows_hardware_1_00_02(firmware: str, hardware: s
 @pytest.mark.parametrize(
     ("slug", "count", "parameters", "body"),
     [
-        ("rhythm", 1, (("soft", True),), "030101010203"),
         ("flowing_light", 2, (("direction", "up"),), "89020102030405060200"),
         ("flow", 1, (("groups", 3), ("direction", "reverse")), "5901010203010305"),
         ("light_waves", 1, (("sync", True),), "630101020301"),
@@ -302,6 +301,14 @@ def test_h7046_music_companions_and_sensitivity(
     selector = frame(0x33, 0x05, 0x13, data[0], 90)
     assert frames(model, intent) == [*fragment_byte_indexed(0x41, data), selector]
     assert frames(model, MusicIntent(slug, 90, sensitivity_only=True)) == [selector]
+
+
+@pytest.mark.parametrize(("calm", "body"), [(None, "030001010203"), (True, "030101010203")])
+def test_h7046_rhythm_sends_its_style_with_the_colours(calm: bool | None, body: str) -> None:
+    model = resolve_for(registry.MODELS["H7046"], protocol="1/1")
+    intent = MusicIntent("rhythm", 90, calm=calm, palette=((1, 2, 3),))
+    upload = fragment_byte_indexed(0x41, bytes.fromhex(body))
+    assert frames(model, intent) == [*upload, frame(0x33, 0x05, 0x13, 0x03, 90)]
 
 
 @pytest.mark.parametrize("protocol", [ProtocolId(1, 1), ProtocolId(2, 1)])

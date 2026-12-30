@@ -87,7 +87,7 @@ def _write_body(code: int, palette: Sequence[Rgb], settings: Mapping[str, int | 
     return music_body(code, palette, {}, leading=settings)
 
 
-MUSIC = counted_palette(
+_BEFORE_RHYTHM = counted_palette(
     MusicMode(
         "cover",
         _WIRE.ModeCode.cover,
@@ -120,7 +120,28 @@ MUSIC = counted_palette(
     ),
     _switched("light_waves", music_labels.LIGHT_WAVES, "sync", "Lighting Effect Sync"),
     _vertical("smudge", "Smudge"),
-    _switched("rhythm", music_labels.RHYTHM, "soft", "Soft"),
+    upload=_write_body,
+    starts=selector,
+)
+
+# Its style travels in the upload, so it stands outside counted_palette, whose start command cannot carry one.
+_RHYTHM = MusicMode(
+    "rhythm",
+    _WIRE.ModeCode.rhythm,
+    MusicPreset(MUSIC_PALETTE, {"soft": 0}),
+    style_labels=("Dynamic", "Soft"),
+    calm_settings={True: {"soft": 1}, False: {"soft": 0}},
+    colour_modes=(),
+    default_colour_mode=None,
+    label=music_labels.RHYTHM,
+    palette_range=(1, 8),
+    default_calm=False,
+    sensitivity_alone=True,
+    upload=_write_body,
+    starts=selector,
+)
+
+_AFTER_RHYTHM = counted_palette(
     MusicMode(
         "sway",
         _WIRE.ModeCode.sway,
@@ -231,3 +252,5 @@ MUSIC = counted_palette(
     upload=_write_body,
     starts=selector,
 )
+
+MUSIC = (*_BEFORE_RHYTHM, _RHYTHM, *_AFTER_RHYTHM)

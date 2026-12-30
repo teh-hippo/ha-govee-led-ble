@@ -550,10 +550,10 @@
         }
       },
       "brightness_mode": {
-        "name": "Brightness mode",
+        "name": "Splicing brightness settings",
         "state": {
-          "fixed": "Fixed",
-          "smart": "Smart"
+          "fixed": "Fixed brightness",
+          "smart": "Smart brightness"
         }
       },
       "bulb_count": {

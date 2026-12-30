@@ -89,7 +89,7 @@ Studio now uses the reference's names for some settings.  Saved effects and prof
 - The music style Calm is now Soft.
 - Music: Point is now Separation point, Key count is Number of keys, Segment count and Groups are Number of segments (Pieces
   on H7025, Groups on H7046), Base colour is Background colour, and names no longer end in an added "colour".  Also H607C
-  Pole is Light Body; H60B0 Top is Ripple Light or Nebula Light and Side is Sidelight; H66A0 Colour change is Colour switching
+  Pole is Light Body; H60B0 Top is Ripple Light or Nebula Light and Side is Sidelight; H66A0 Colour change is Color switching
   mode; H7025 Groups is Group Number; H70B1 Ball colour is Dot Colours and Position is Effect Center Point; H70C2 Start point
   is Direction; H7046 Scatter is Disperse Effect and Sync is Lighting Effect Sync; H6022 and H6020 name their gradient
   switches by effect.
@@ -117,6 +117,16 @@ Studio now uses the reference's names for some settings.  Saved effects and prof
 - H60A6 motions: Points is now Dot Number, Laps is Diffusion Circles or Gathering Circles, Lights is Lamp bead number,
   Trail length is Trailing Length, the block ranges are Colour block number, Angle is Angle Level and
   Anticlockwise is Counterclockwise.
+- More words: H1AB2 Stacking directions are Clockwise and Counterclockwise; H6020 motions are Alternate1, Alternate2,
+  Stacking1 and Stacking2; H66A0 music choices are Single color switching, Multi-color dazzling, Centre Point, Leftward
+  and Rightward; H60B0 Turn back is Reverse.  H7025 spray settings are Lights per interval and Number of intervals,
+  Reverse has Amount, and Gleam has Large.  On H7046, Star 1 has Density with Small and Large, Spread is Diffuse, Both
+  directions is Two-way, the switches are Progressive Brightness, Sync and Colorful, and palettes show Background color.
+  H705F Brightness mode is Splicing brightness settings, with Fixed brightness and Smart brightness; existing entity IDs
+  and option values stay.
+- Two saved choices do not carry over.  H7020 and H7029 layered Ribbon is now Colorful, and effects saved from it no
+  longer apply; choose Colorful and save again.  H7046 music Rhythm now offers Dynamic and Soft in place of a Soft
+  switch; save Rhythm effects again, and use `calm` instead of the `soft` parameter.
 
 Studio no longer saves edits automatically.  Use Save to keep a draft and Apply to change the light.
 Turning Live off leaves the light and draft unchanged.
@@ -407,7 +417,7 @@ H60B0 combined scenes still start at scene 510.
 H60B0 whites picked for the top or side light now keep their temperature, and ripple scene speeds match the reference.
 H60B0 top light, and side light when all eight sections match, that report a colour temperature's tint now show that temperature.  Otherwise each side section shows its reported colour.
 H60B0 Studio now offers each of the lamp's Basic effects as a fade, and new fade templates replace the old whole and side fade templates.
-On protocol 1/3, H60B0 Studio also offers the top Fade, Breathe, Rainbow, Twinkle and Jump with their flow rate and Clockwise, Anticlockwise or Turn back direction; the old Top fade template is replaced.
+On protocol 1/3, H60B0 Studio also offers the top Fade, Breathe, Rainbow, Twinkle and Jump with their flow rate and Clockwise, Counterclockwise or Reverse direction; the old Top fade template is replaced.
 Each top effect also has a template that plays a side effect at the same time, and only that combined side Meteor offers Colourful.
 Change saved fades that target `whole` on protocols 1/1 and 1/2, or `side` on protocol 1/3, to target `fade`.
 On protocols 1/1 and 1/2, H60B0 Studio now offers the top Fade, Breathe, Rainbow, Twinkle and Jump with their flow rate and direction,

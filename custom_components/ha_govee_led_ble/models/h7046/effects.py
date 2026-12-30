@@ -16,7 +16,7 @@ _DOWN = PaletteSubstyle(4, "down", "Down", motion="down")
 
 _CYCLE = PaletteSubstyle(9, "cycle", "Cycle")
 
-_SPREAD = PaletteSubstyle(7, "spread", "Spread")
+_SPREAD = PaletteSubstyle(7, "spread", "Diffuse")
 
 _GATHER = PaletteSubstyle(8, "gather", "Gather")
 
@@ -39,6 +39,7 @@ def _palette(
     switch: str | None = None,
     enabled: bool = False,
     width: int | None = None,
+    style_label: str = "Style",
 ) -> ChromaticFamily:
     return ChromaticFamily(
         code,
@@ -61,9 +62,9 @@ def _palette(
         palette_max=bounds[1],
         secondary_bounds=(1, 1) if background else None,
         secondary_default=BLUE if background else None,
-        secondary_label="Background" if background else None,
+        secondary_label="Background color" if background else None,
         supports_multi=False,
-        style_label="Direction" if effect == Effect.dyeing and width is None else "Style",
+        style_label=style_label,
     )
 
 
@@ -104,7 +105,8 @@ PALETTE = PaletteSpec(
             "Star 1",
             Effect.star_flash,
             1,
-            substyles=(_MEDIUM, PaletteSubstyle(1, "low", "Low"), PaletteSubstyle(3, "high", "High")),
+            substyles=(_MEDIUM, PaletteSubstyle(1, "low", "Small"), PaletteSubstyle(3, "high", "Large")),
+            style_label="Density",
             bounds=(1, 8),
             speed_min=1,
             background=True,
@@ -133,7 +135,7 @@ PALETTE = PaletteSpec(
             "Graffiti",
             Effect.colour_wall,
             substyles=(
-                PaletteSubstyle(5, "both", "Both directions", motion="both"),
+                PaletteSubstyle(5, "both", "Two-way", motion="both"),
                 _UP,
                 _DOWN,
                 PaletteSubstyle(6, "random", "Random"),
@@ -164,7 +166,7 @@ PALETTE = PaletteSpec(
             substyles=(_SPREAD, _GATHER, PaletteSubstyle(10, "left", "Left"), PaletteSubstyle(11, "right", "Right")),
             bounds=(1, 8),
             speed_min=1,
-            switch="Brightness change",
+            switch="Progressive Brightness",
             enabled=True,
         ),
         _palette(
@@ -173,12 +175,14 @@ PALETTE = PaletteSpec(
             "Flowing Light",
             Effect.flowing,
             substyles=(_DOWN, _UP, _CYCLE),
-            switch="Colourful",
+            switch="Colorful",
             enabled=True,
         ),
-        _palette(10, "dyeing", "Smudge", Effect.dyeing, substyles=(_UP, _DOWN, _CYCLE), speed_min=1),
         _palette(
-            53, "mist", "Floating Mist (advanced)", Effect.mist, bounds=(1, 8), switch="Colourful", background=True
+            10, "dyeing", "Smudge", Effect.dyeing, substyles=(_UP, _DOWN, _CYCLE), speed_min=1, style_label="Direction"
+        ),
+        _palette(
+            53, "mist", "Floating Mist (advanced)", Effect.mist, bounds=(1, 8), switch="Colorful", background=True
         ),
         _palette(
             54,
@@ -187,7 +191,7 @@ PALETTE = PaletteSpec(
             Effect.twinkle,
             substyles=(_UP, _DOWN),
             bounds=(1, 8),
-            switch="Synchronise",
+            switch="Sync",
             background=True,
         ),
     ),
