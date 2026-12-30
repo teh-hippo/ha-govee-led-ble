@@ -91,7 +91,6 @@ def bind_reports(model: Resolved) -> StandardStatus:
         read_music=music.read if music else None,
         brightness_reply=light.brightness.scale.from_wire,
         segment_group_size=pages.size if pages else None,
-        minimum_page_lights=pages.minimum_lights if pages else None,
         connect=reads,
         polled=polled,
         power_refresh=power_refresh,

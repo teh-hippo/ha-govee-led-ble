@@ -290,8 +290,8 @@ def bind_music(model: Resolved, *, lights: int | None = None) -> Music | None:
         return None
     modes = spec.programmes
     if not isinstance(modes, tuple):
-        lights = lights or model.lights
-        modes = modes(lights) if lights else ()
+        lights = model.lights if lights is None else lights
+        modes = () if lights is None else modes(lights)
     if any(UNSTATED in (mode.starts, mode.upload) for mode in modes):
         raise ValueError("every music effect states its upload and its start")
     if modes and (spec.start is None) is any(mode.starts == BY_LAMP for mode in modes):

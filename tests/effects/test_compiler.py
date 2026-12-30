@@ -1479,7 +1479,7 @@ def _piano_keys(lights: int) -> MusicMode:
 def test_long_strips_can_scale_their_piano_keys_and_day_and_night() -> None:
     strip = _music_product(
         lambda lights: (replace(_piano_keys(lights), code=0x07), _day_and_night(lights)),
-        sections=SectionLayout(2, 100, round_up=True),
+        sections=SectionLayout(2, 100, round_up=True, fewest=1),
         lights=20,
     )
     for count, keys, speed, off_min, off_max, segments, day_speed in (
@@ -1516,7 +1516,7 @@ def _strip_piano_keys(lights: int) -> MusicMode:
 
 def test_a_one_light_strip_starts_its_piano_at_no_keys_but_only_offers_one() -> None:
     strip = _music_product(
-        lambda lights: (_strip_piano_keys(lights),), sections=SectionLayout(2, 100, round_up=True), lights=1
+        lambda lights: (_strip_piano_keys(lights),), sections=SectionLayout(2, 100, round_up=True, fewest=1), lights=1
     )
     model = resolve_for(strip, lights=1)
     assert model.music is not None
@@ -1539,7 +1539,7 @@ def _strip_day_and_night(lights: int) -> MusicMode:
 def test_day_and_night_speed_can_follow_the_piece_count(lights, pieces, speed) -> None:
     strip = _music_product(
         lambda count: (_strip_day_and_night(count),),
-        sections=SectionLayout(2, 150, round_up=True),
+        sections=SectionLayout(2, 150, round_up=True, fewest=1),
         lights=lights,
     )
     model = resolve_for(strip, lights=lights)
@@ -1601,7 +1601,7 @@ def test_a_lamp_can_renumber_effects_by_identity_across_rebuilds() -> None:
     strip = _music_product(
         partial(menu, 0x05, 0x03),
         from_threshold=partial(menu, 0x03, 0x05),
-        sections=SectionLayout(2, 25, round_up=True),
+        sections=SectionLayout(2, 25, round_up=True, fewest=1),
         lights=20,
     )
     model = resolve_for(strip, firmware="2.00.00", lights=30)
@@ -1654,7 +1654,7 @@ def test_only_a_fountain_direction_edit_recalculates_its_pieces() -> None:
 
 
 def test_rgbic_music_scales_bounds_and_wire_tails_across_light_counts() -> None:
-    strip = _music_product(strip_music, sections=SectionLayout(2, 15, round_up=True), lights=20)
+    strip = _music_product(strip_music, sections=SectionLayout(2, 15, round_up=True, fewest=1), lights=20)
     at_15 = resolve_for(strip, lights=15)
     at_30 = resolve_for(strip, lights=30)
     at_45 = resolve_for(strip, lights=45)
@@ -1711,7 +1711,7 @@ def test_rgbic_music_scales_bounds_and_wire_tails_across_light_counts() -> None:
     assert b"\x06\x14\x00" in authored_30
 
 
-@pytest.mark.parametrize("sections", [SectionLayout(per_section=2, max_sections=15, round_up=True), 14])
+@pytest.mark.parametrize("sections", [SectionLayout(per_section=2, max_sections=15, round_up=True, fewest=1), 14])
 def test_reported_count_sets_music_and_segment_bounds(sections) -> None:
     strip = _music_product(strip_music, sections=sections, lights=20)
     reported = resolve_for(strip, lights=13)
@@ -1735,7 +1735,7 @@ def test_reported_count_sets_music_and_segment_bounds(sections) -> None:
         compile_content(reported, {**content, "parameters": {**content["parameters"], "segment_count": 7}})
 
 
-@pytest.mark.parametrize("sections", [SectionLayout(per_section=2, max_sections=25, round_up=True), 14])
+@pytest.mark.parametrize("sections", [SectionLayout(per_section=2, max_sections=25, round_up=True, fewest=1), 14])
 def test_rule_music_modes_survive_a_reported_light_count_change(sections) -> None:
     strip = _music_product(
         strip_music,
@@ -1775,7 +1775,7 @@ def test_rule_music_modes_survive_a_reported_light_count_change(sections) -> Non
 def test_music_resolution_is_idempotent() -> None:
     strip = _music_product(
         _music_with_sprawl,
-        sections=SectionLayout(2, 15, round_up=True),
+        sections=SectionLayout(2, 15, round_up=True, fewest=1),
         lights=20,
     )
     resolved = resolve_for(strip, lights=13)

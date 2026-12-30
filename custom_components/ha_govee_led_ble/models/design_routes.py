@@ -34,7 +34,7 @@ def _layers(model: Resolved, editor: Menu) -> tuple[LayeredPreset, ...]:
     if isinstance(editor.choices, tuple):
         return editor.choices
     lights = model.lights
-    return editor.choices(lights) if callable(editor.choices) and lights is not None and lights >= 1 else ()
+    return editor.choices(lights) if callable(editor.choices) and lights is not None else ()
 
 
 def bind_designs(model: Resolved) -> Editors:
@@ -42,7 +42,7 @@ def bind_designs(model: Resolved) -> Editors:
     from .product import PaletteMenu  # noqa: PLC0415 - product imports the design binder.
 
     menus = [design.editor for design in model.designs]
-    choices = [menu.choices for menu in menus]
+    choices = [menu.choices for menu in menus if menu.paint_count != 0]  # nothing to paint on without lights
     native = [choice for choice in choices if isinstance(choice, NativeEffects)]
     layered = next(
         (_layers(model, design.editor) for design in model.designs if EffectKind.LAYERED in design.kinds), ()

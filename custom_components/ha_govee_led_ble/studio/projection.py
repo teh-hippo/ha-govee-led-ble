@@ -109,6 +109,8 @@ def _brush(model: Resolved, segments: bool) -> dict[str, Any]:
 
 def _editable(model: Resolved, kind: EffectName, authored: dict[str, Any]) -> bool:
     """Whether Studio can edit the kind from blank, rather than only from one of the lamp's templates."""
+    if kind == EffectKind.PAINTED:
+        return model.paint is not None
     editor = model.effects[kind].editor
     return bool(editor.studio()) if editor else kind not in NATIVE_KINDS or f"{kind}s" in authored
 

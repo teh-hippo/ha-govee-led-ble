@@ -66,6 +66,9 @@ If an existing strip is unavailable, check that the adapter or proxy receives th
 A lamp reporting a version that is not a number now finishes setup, reading it as 0.
 H61E5, H61F5, H1A42, H1A43, H1AB2, H612A, H7046, H705A and H705F keep their known light count when they report 0x1000 or more; other lamps read the count as reported.
 H605C, H6097, H6099, H612A, H61F5, H66A0, H7046, H705A and H705F no longer cap a reported light count.
+H1A42, H1A43, H1AB2, H61E5, H61F5, H7046, H705A and H705F have no sections or Paint when they report zero or fewer lights.  Below 4
+lights on H705A and H705F, or 55 on H7046, there are no sections.
+H6097, and an H6127 recognised only by its name, lose Paint at zero or fewer lights.  H612A does so only below zero, and keeps one section.
 A music setting worked out from more lights than one byte can hold is sent as its remainder after 256.
 A lamp that takes only confirmed Bluetooth writes is now sent those.
 An upload's acknowledgement may arrive up to 6 s after the last packet, and 6 s longer for every 100 packets in the whole request.
@@ -99,11 +102,11 @@ Studio now uses the reference's names for some settings.  Saved effects and prof
   Settings.  Full screen and Part screen are now All and Part (Whole and Part on H6097).  Each blank-screen delay is now
   named Duration under its detection; H8604's is Duration (sec).  An H6199 with a level for each edge keeps the
   name Whole-strip brightness for the single level, so the two stay apart.
+  H66A0 HDR contrast is now HDR effect.  On H8604, HDMI input is HDMI Ports, Colour calibration is Color Calibration and Box light is
+  Ambiance Indicator Light, with On/Off, Brightness, Be consistent with strip lights and Synchronize to specific areas.
 - Directions: choices and the H6199 strip direction that read Anticlockwise now read Counterclockwise.  Saved values
   are unchanged, H1AB2 and H70C2 template directions included.
 - On H6072, H6076 and H607C, Paint's Clockwise and Counterclockwise are now Up and Down.  H60A6 Paint styles are now
-  H66A0 HDR contrast is now HDR effect.  On H8604, HDMI input is HDMI Ports, Colour calibration is Color Calibration and Box light is
-  Ambiance Indicator Light, with On/Off, Brightness, Be consistent with strip lights and Synchronize to specific areas.
   Twinkle (was Flash), Gather (was Contract), Diffuse (was Expand) and Cross Straightforward (was Cross).  Saved effects
   are unchanged.
 - Drawing: Picture is now Layer (Overlap Layers on H60A6 and H7046), Animation is Carousel, Mixed is Combo on H6020 and
@@ -472,10 +475,10 @@ are available but hidden.  **Disconnect speaker** is shown and works only while 
 Shield mode needs firmware 1.00.36, hardware 3.06.02, Wi-Fi firmware 1.02.21 and Wi-Fi hardware 1.05.04 or later.
 Switching the speaker on also starts pairing.
 H6020 now offers its speaker's **White noise** sounds, a **White noise enabled** switch and **Speaker volume**.
+H6020 scenes now start with the sound the reference links to them, as with Forest and Christmas, and a scene kept on its button keeps that sound.
 H7029 now reads the colour temperature the lamp is showing from its mode reply.
 H6102, H6117, H6125, H6127, H612A, H6144, H617A, H617C, H617E, H617F, H618A, H619A, H6199, H61E5, H61F5, H1A42 and H1A43 list
 music palettes last, and a new Crossing starts with red, green and blue at speed 100.
-H6020 scenes now start with the sound the reference links to them, as with Forest and Christmas, and a scene kept on its button keeps that sound.
 H6127 below firmware 1.01.20 offers eight colours a palette, the Rhythm style and the Snow Flake scene, as from 1.01.20.
 H61F5 Paint covers every light the lamp reports, up to 280.
 H6020 now shows **Battery** and **Temperature** sensors from the combined reply and the lamp's battery reports.

@@ -5,7 +5,7 @@ from collections.abc import Iterator
 from ...protocol.writers.effect_bodies import composed_scene
 from ...protocol.writers.recolour import LAYERED_SCENE
 from ..catalogue import SceneType
-from ..geometry import capped_or_normal
+from ..geometry import capped_or_none
 from ..identity import Advertised, Decision, as_reported, connect_reads, listed_rules
 from ..layered_presets import LayerCounts
 from ..music_replies import described_music
@@ -90,7 +90,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.brush(RED)
     wait_on_1x = 0.12 if unit.hardware_1x else 0.0
     wait_on_1x_or_2_01 = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
-    lights = read.installed_lights(nominal=50, physical_limit=0xFFF, odd_count=capped_or_normal)
+    lights = read.installed_lights(nominal=50, physical_limit=0xFFF, odd_count=capped_or_none)
     white = via.kelvin(1000, 10000, palette_aliases=True, direct_rgb=RGB_WHITE)
     colour = white_swatch_sent_as_kelvin(
         send_section_rgb_and_kelvin, white.kelvin, read=colour_from_section_pages, agrees=white_or_its_reported_rgb
@@ -132,7 +132,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         power_is_on=read.exactly_one,
     )
     yield spec.sections(
-        lights.groups(1, limit=10, round_up=True),
+        lights.groups(1, limit=10, round_up=True, fewest=0),
         rgb=colour,
         brightness=via.set_section_levels,
         lowest_brightness=0,

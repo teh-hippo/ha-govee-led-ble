@@ -524,7 +524,7 @@ def _advanced(
     preset = next((p for p in model.layered_presets if p.preset_id == content_code), None)
     if content_code is not None and preset is None:
         raise EffectError("layered effects need one of the model's preset identifiers")
-    if model.segments < 1 and (model.lights is None or model.lights < 1):
+    if model.segments < 1 and model.lights is None:
         raise EffectError("advanced effects need light geometry")
     scene_code = None if preset is None else preset.scene_code
     if draft and preset is not None and preset.editor_scene_code is not None:

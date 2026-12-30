@@ -96,6 +96,7 @@ and `read` for what it reports.
   and motion controls.  A missing name is refused, never made up.
 - State `odd_count` on a lamp that reports a light count: what zero, too many or an unreadable count becomes.
   State `None` where its page never reads one.
+- State the `fewest` sections a lamp keeps when it reports no lights.
 - Pair each editor with its apply operation.  Declaration order is not command order.
 - Select operations with ordinary conditions on [identity](architecture.md#31-identity-and-rules).
 

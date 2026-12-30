@@ -5,7 +5,7 @@ from collections.abc import Iterator
 from ...protocol.writers.effect_bodies import composed_scene
 from ...protocol.writers.recolour import LAYERED_SCENE
 from ..catalogue import SceneType
-from ..geometry import capped_or_normal
+from ..geometry import capped_or_none
 from ..identity import Advertised, Decision, as_reported, connect_reads, listed_rules
 from ..layered_presets import LayerCounts
 from ..music_replies import described_music
@@ -98,7 +98,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         nominal=108,
         reported=range(1, 10),
         physical_limit=0xFFF,
-        odd_count=capped_or_normal,
+        odd_count=capped_or_none,
         title="number_of_segments",
         visible_default=True,
         enabled_default=True,
@@ -149,7 +149,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         power_is_on=read.exactly_one,
     )
     yield spec.sections(
-        lights.groups(4, limit=56, round_up=False),
+        lights.groups(4, limit=56, round_up=False, fewest=0),
         rgb=colour,
         brightness=via.set_section_levels,
         lowest_brightness=0,
@@ -260,7 +260,6 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         read.mode,
         read.sections(
             4,
-            minimum_lights=4,
             colour_only=False,
             colour=None,
         ),

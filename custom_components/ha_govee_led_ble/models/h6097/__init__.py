@@ -4,7 +4,7 @@ from collections.abc import Iterator
 
 from ...protocol.writers.recolour import LAYERED_SCENE, PALETTE_SCENE
 from ..catalogue import SceneType
-from ..geometry import capped_or_normal
+from ..geometry import capped_or_none
 from ..identity import Advertised, Decision, as_reported, connect_reads, listed_rules
 from ..layered_presets import LayerCounts
 from ..music_replies import described_music
@@ -106,7 +106,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
     wait_on_1x = 0.12 if unit.hardware_1x else 0.0
     wait_on_1x_or_2_01 = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
-    lights = read.installed_lights(nominal=24, physical_limit=32767, odd_count=capped_or_normal)
+    lights = read.installed_lights(nominal=24, physical_limit=32767, odd_count=capped_or_none)
 
     yield spec.layout(lights=lights)
     yield spec.colour_pieces(14)

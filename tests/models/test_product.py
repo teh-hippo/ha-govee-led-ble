@@ -104,7 +104,7 @@ def _installed(unit: Unit, spec: Specification, via: Operations, read: Reports) 
         power_is_on=exactly_one,
     )
     yield spec.sections(
-        installation.lights,
+        installation.lights.groups(1, limit=20, round_up=True, fewest=0),
         rgb=SECTIONED,
         confirm=Read.SEGMENTS,
         confirm_brightness=None,

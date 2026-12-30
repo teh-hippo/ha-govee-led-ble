@@ -87,6 +87,7 @@ def test_h6127_sends_a_sketch_of_300_frames_as_the_app_numbers_them() -> None:
 
 
 UNREADABLE_LARGE_COUNT = {"H1A42", "H1A43", "H1AB2", "H612A", "H61E5", "H61F5", "H7046", "H705A", "H705F"}
+COUNTS_FROM_ZERO = {"H1A42", "H1A43", "H1AB2", "H6097", "H61E5", "H61F5", "H7046", "H705A", "H705F"}
 COUNTING = sorted(sku for sku, model in MODELS.items() if Read.PHYSICAL_IC_COUNT in model.required_reads)
 
 
@@ -233,7 +234,11 @@ async def test_count_change_stops_remaining_appearance_writes(hass, lamp, monkey
 async def test_an_odd_installed_count_does_not_block_setup(hass, setup_entry, lamp, quick_reads, reported) -> None:
     speaks = lamp.speaks
     unreadable = reported >= 0x1000 and speaks.model.sku in UNREADABLE_LARGE_COUNT
-    expected = speaks.model.geometry.physical_limit if reported > 0 and not unreadable else speaks.lights
+    if reported > 0:
+        expected = speaks.lights if unreadable else speaks.model.geometry.physical_limit
+    else:
+        no_lights = {0: COUNTS_FROM_ZERO, -1: COUNTS_FROM_ZERO - {"H7046"} | {"H612A"}}[reported]
+        expected = 0 if speaks.model.sku in no_lights else speaks.lights
     sections = speaks.model.geometry.sections
     lamp.white_balance_position = b"\x01"  # the HDMI-free video lamps report a position before setup completes
     lamp.versions[Domain.physical_ic_count] = reported.to_bytes(2, signed=True)

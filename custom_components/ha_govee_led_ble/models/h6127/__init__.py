@@ -5,7 +5,7 @@ from collections.abc import Iterator
 from ...protocol.writers.effect_bodies import FIXED_DIY_DESTINATION
 from ...protocol.writers.recolour import LAYERED_SCENE, PALETTE_SCENE
 from ..catalogue import SceneOperation, SceneType
-from ..geometry import capped_or_normal
+from ..geometry import capped_or_none
 from ..identity import (
     Advertised,
     Decision,
@@ -159,7 +159,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     # reads it.
     limit = 32767
     sketched = (
-        read.installed_lights(nominal=lights, physical_limit=limit, odd_count=capped_or_normal)
+        read.installed_lights(nominal=lights, physical_limit=limit, odd_count=capped_or_none)
         if heartbeat_only
         else Lights(lights)
     )
@@ -168,7 +168,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         lights=Lights(
             lights,
             physical_limit=limit if unit.name_chosen else None,
-            odd_count=capped_or_normal if unit.name_chosen else None,
+            odd_count=capped_or_none if unit.name_chosen else None,
         )
     )
     yield from (
