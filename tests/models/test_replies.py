@@ -1,4 +1,4 @@
-"""Each lamp's file owns its messages, and no reply is refused over a value the app would read."""
+"""Each lamp's file owns its messages, and no reply is refused over a value the reference would read."""
 
 import asyncio
 from collections.abc import Iterator

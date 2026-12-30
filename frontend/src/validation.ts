@@ -10,6 +10,7 @@ import type {
   DeviceCatalogue,
   DeviceLiveState,
   DualSectionContent,
+  DualSectionNames,
   SpatialContent,
   SpatialControls,
   EffectCompatibility,
@@ -114,17 +115,28 @@ export function decodeModelEffectCatalogue(value: unknown, name = "model catalog
       dual_section_start: string(catalogue.dual_section_start, `${name}.dual_section_start`),
       dual_section_first: string(catalogue.dual_section_first, `${name}.dual_section_first`),
       dual_section_second: string(catalogue.dual_section_second, `${name}.dual_section_second`),
+      dual_section_names: decodeDualSectionNames(catalogue.dual_section_names),
       dual_sections: array(catalogue.dual_sections, "dual sections").map(value => {
         const item = record(value, "section preset");
         return { id: string(item.id, "template ID"), label: string(item.label, "template label"),
-          speed: limits(item.speed, "speed"), kelvin: limits(item.kelvin, "kelvin"),
+          speed: limits(item.speed, "speed"), speed_label: string(item.speed_label, "speed label"), kelvin: limits(item.kelvin, "kelvin"),
           palette: limits(item.palette, "colours"), brightness: limits(item.brightness, "brightness"),
+          brightness_label: string(item.brightness_label, "brightness label"),
           content: decodeDualSection(record(item.content, "section template")) };
       }),
     }),
     ...(catalogue.scene_groups === undefined ? {} : { scene_groups: decodeSceneGroupsCatalogue(catalogue.scene_groups) }),
     music: catalogue.music === null ? null : decodeMusicCatalogue(catalogue.music, `${name}.music`),
     video: catalogue.video === null ? null : decodeVideoCatalogue(catalogue.video, `${name}.video`),
+  };
+}
+
+function decodeDualSectionNames(value: unknown): DualSectionNames {
+  const names = record(value, "section names");
+  return {
+    first: string(names.first, "first section name"), second: string(names.second, "second section name"),
+    basic: string(names.basic, "basic layout name"), advanced: string(names.advanced, "advanced layout name"),
+    none: string(names.none, "unused section name"),
   };
 }
 

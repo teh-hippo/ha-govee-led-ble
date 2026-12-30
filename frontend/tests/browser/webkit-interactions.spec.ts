@@ -302,9 +302,10 @@ test("Studio opens each lamp's own kind of single-layer effect", async ({ page }
       ...regular, config_entry_id: "entry-sections", display_name: "Two sections", light_entity_id: "light.sections",
       catalogue: {
         ...regular.catalogue, custom_kinds: ["dual_section"], palette: null, dual_section_start: "second",
-        dual_section_first: "first", dual_section_second: "second", dual_sections: [
-          { id: "first", label: "First fade", speed: [1, 100], kelvin: [1000, 10000], palette: [1, 8], brightness: [1, 100], content: { ...basic, basic: false, first: layer, second: null } },
-          { id: "second", label: "Second swing", speed: [1, 100], kelvin: [1000, 10000], palette: [1, 8], brightness: [1, 100], content: basic },
+        dual_section_first: "first", dual_section_second: "second",
+        dual_section_names: { first: "Upper", second: "Lower", basic: "Linked", advanced: "Separate", none: "Unused" }, dual_sections: [
+          { id: "first", label: "First fade", speed: [1, 100], speed_label: "Speed", kelvin: [1000, 10000], palette: [1, 8], brightness: [1, 100], brightness_label: "Glow", content: { ...basic, basic: false, first: layer, second: null } },
+          { id: "second", label: "Second swing", speed: [1, 100], speed_label: "Speed", kelvin: [1000, 10000], palette: [1, 8], brightness: [1, 100], brightness_label: "Glow", content: basic },
         ],
       },
     };
@@ -375,8 +376,8 @@ test("Studio opens each lamp's own kind of single-layer effect", async ({ page }
   const layout = panel.getByRole("combobox", { name: "Layout", exact: true });
   await expect(layout).toHaveValue("basic");
   await layout.selectOption("advanced");
-  await panel.getByRole("combobox", { name: "Section 1", exact: true }).selectOption("first");
-  await panel.getByRole("combobox", { name: "Section 2", exact: true }).selectOption("");
+  await panel.getByRole("combobox", { name: "Upper", exact: true }).selectOption("first");
+  await panel.getByRole("combobox", { name: "Lower", exact: true }).selectOption("");
   await panel.getByRole("textbox", { name: "Effect name" }).fill("Independent colours");
   await panel.getByRole("button", { name: "Save", exact: true }).click();
   await expect(panel).toHaveAttribute("data-saved", /"kind":"dual_section"/);

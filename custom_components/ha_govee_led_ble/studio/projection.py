@@ -50,6 +50,15 @@ def catalogue(model: Resolved) -> dict[str, Any]:
             for end, source in model.section_sources.items():
                 if preset == source:
                     authored[f"{preset.body.kind}_{end}"] = native_template_id(model, preset)
+                    sections = model.section_editor
+                    assert sections is not None
+                    authored[f"{preset.body.kind}_names"] = {
+                        "first": sections.first_name,
+                        "second": sections.second_name,
+                        "basic": sections.basic_name,
+                        "advanced": sections.advanced_name,
+                        "none": sections.none_name,
+                    }
             authored.setdefault(f"{preset.body.kind}s", []).append(
                 {
                     "id": native_template_id(model, preset),

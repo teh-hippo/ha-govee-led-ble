@@ -212,7 +212,7 @@ _FAMILIES = {
     ),
 }
 
-NATIVE = NativeEffects(_FAMILIES, _PRESETS, start=None, first_section=None, second_section=None)
+NATIVE = NativeEffects(_FAMILIES, _PRESETS, start=None, sections=None)
 
 _ACTIONS = {style.code: style.label for style in PAINT.styles}
 _RINGS = (1, 12, 24, 36, 48, 12)  # centre outwards, one ring to a row

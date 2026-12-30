@@ -531,7 +531,7 @@ def test_a_lamp_that_keeps_its_sensitivity_is_sent_the_value_it_states(monkeypat
 
 def test_a_new_native_design_starts_on_a_preset_the_lamp_offers() -> None:
     with pytest.raises(ValueError, match="starting preset is not offered"):
-        NativeEffects({}, start=1, first_section=None, second_section=None)
+        NativeEffects({}, start=1, sections=None)
 
 
 def test_every_lamp_that_takes_a_light_count_states_the_counts() -> None:

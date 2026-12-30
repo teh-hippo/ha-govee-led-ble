@@ -9,7 +9,7 @@ const aurora = { enabled: true, speed: 100, direction: "up", coarse, fine: { ...
 const advanced = { kind: "projection", mode: "advanced", stars, aurora };
 
 const controls: ProjectionControls = {
-  patterns: ["twinkle"], directions: ["up"], palette: [1, 8], speed: [0, 100], level: [1, 100],
+  patterns: ["twinkle"], directions: ["up"], palette: [1, 8], speed: [0, 100], star_speed: [1, 100], level: [1, 100],
   labels: { gradient: "Gradient", alternate: "Alternate", unified: "Unified", movement: "Movement", coarse: "Waves" },
   headings: {},
 };

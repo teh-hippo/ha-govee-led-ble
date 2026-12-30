@@ -7,7 +7,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING
 
 from .authoring import PaintSpec, PaletteSpec, resolve_palette
-from .effects import EffectKind, NativeEffects, NativeFamily, NativePreset
+from .effects import EffectKind, NativeEffects, NativeFamily, NativePreset, SectionEditor
 from .layered_presets import LayeredPreset
 
 if TYPE_CHECKING:
@@ -24,6 +24,7 @@ class Editors:
     layered_presets: tuple[LayeredPreset, ...] = ()
     native_presets: tuple[NativePreset, ...] = ()
     native_starts: tuple[NativePreset, ...] = ()
+    section_editor: SectionEditor | None = None
     section_sources: Mapping[str, NativePreset] = field(default_factory=dict)  # by "first" and "second"
     native_families: Mapping[int, NativeFamily] = field(default_factory=dict)
     default_effect_families: frozenset[str] | None = None
@@ -60,11 +61,13 @@ def bind_designs(model: Resolved) -> Editors:
         native_starts=tuple(
             preset for effects in native for preset in effects.presets if preset.preset_id == effects.start
         ),
+        section_editor=next((effects.sections for effects in native if effects.sections), None),
         section_sources={
             end: preset
             for effects in native
+            if effects.sections
             for preset in effects.presets
-            for end, source in (("first", effects.first_section), ("second", effects.second_section))
+            for end, source in (("first", effects.sections.first), ("second", effects.sections.second))
             if preset.preset_id == source
         },
         native_families={code: family for effects in native for code, family in effects.families.items()},

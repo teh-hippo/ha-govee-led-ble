@@ -1,20 +1,21 @@
 import { html, nothing } from "lit";
 import type { LivePreviewInteraction } from "./live-preview-controller";
 import type { SliderControlChange } from "./slider-control";
-import type { ColourSection, DualSectionContent, DualSectionPreset, RGB } from "./types";
+import type { ColourSection, DualSectionContent, DualSectionNames, DualSectionPreset, RGB } from "./types";
 
 type Change = (value: DualSectionContent, interaction?: LivePreviewInteraction) => void;
 
 export function renderDualSections(
   content: DualSectionContent, presets: DualSectionPreset[], disabled: boolean, change: Change,
-  ids: { start?: string; first?: string; second?: string },
+  ids: { start?: string; first?: string; second?: string }, names: DualSectionNames | undefined,
 ) {
   const preset = (id: string | undefined) => presets.find(candidate => candidate.id === id);
   const start = preset(ids.start);
   const first = preset(ids.first)?.content.first;
   const second = preset(ids.second)?.content.second;
-  if (!start || !first || !second) return nothing;
+  if (!start || !first || !second || !names) return nothing;
   const initial = start;
+  const { none } = names;
 
   function editor(key: "first" | "second", label: string) {
     const layer = content[key];
@@ -41,15 +42,15 @@ export function renderDualSections(
           const choice = options.find(option => option.id === id);
           change({ ...content, [key]: choice ? structuredClone(choice.content[key]) : null });
         }}>
-          ${other ? html`<option value="" ?selected=${!layer}>Off</option>` : nothing}
+          ${other ? html`<option value="" ?selected=${!layer}>${none}</option>` : nothing}
           ${options.map(option => html`<option value=${option.id} ?selected=${selected === option}>${option.label}</option>`)}
         </select>
       </label>
       ${layer ? html`
-        ${slider("speed", "Speed", ...(selected ?? initial).speed)}
+        ${slider("speed", (selected ?? initial).speed_label, ...(selected ?? initial).speed)}
         ${layer.kelvin ? html`
           ${slider("kelvin", "Colour temperature (K)", ...(selected ?? initial).kelvin)}
-          ${slider("parameter", "Brightness", ...(selected ?? initial).brightness)}
+          ${slider("parameter", (selected ?? initial).brightness_label, ...(selected ?? initial).brightness)}
         ` : html`
           <govee-palette-editor .palette=${layer.palette} .minColours=${(selected ?? initial).palette[0]} .maxColours=${(selected ?? initial).palette[1]} .disabled=${disabled}
             @palette-changed=${({ detail }: CustomEvent<{ palette: RGB[]; interaction: LivePreviewInteraction }>) =>
@@ -69,11 +70,11 @@ export function renderDualSections(
         const basic = (event.target as HTMLSelectElement).value === "basic";
         change({ ...content, basic, first: basic ? null : content.first ?? structuredClone(first), second: content.second ?? structuredClone(second) });
       }}>
-        <option value="basic" ?selected=${content.basic}>Basic (shared colours)</option>
-        <option value="advanced" ?selected=${!content.basic}>Advanced (independent sections)</option>
+        <option value="basic" ?selected=${content.basic}>${names.basic}</option>
+        <option value="advanced" ?selected=${!content.basic}>${names.advanced}</option>
       </select>
     </label>
-    ${content.basic ? nothing : editor("first", "Section 1")}
-    ${editor("second", content.basic ? "Effect" : "Section 2")}
+    ${content.basic ? nothing : editor("first", names.first)}
+    ${editor("second", content.basic ? "Effect" : names.second)}
   </section>`;
 }

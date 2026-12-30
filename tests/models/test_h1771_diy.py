@@ -53,7 +53,7 @@ def test_basic_derives_temperature_and_advanced_sections_stay_independent() -> N
 async def test_studio_apply_obeys_upload_status_before_diy_selector(hass, setup_entry, lamp, hass_ws_client) -> None:
     entry = await setup_entry(LAMP_SKU)
     client = await hass_ws_client(hass)
-    preset = next(row for row in catalogue(MODEL)["dual_sections"] if row["label"] == "Section 2 Fade 1")
+    preset = next(row for row in catalogue(MODEL)["dual_sections"] if row["label"] == "Fade 1")
     detail = await ws(client, "template/default/get", config_entry_id=entry.entry_id, template_id=preset["id"])
     assert detail["success"], detail
     content = detail["result"]["content"]

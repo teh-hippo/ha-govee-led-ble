@@ -135,4 +135,4 @@ _PRESETS = (
     NativePreset(1, "Stacking2", 948, AccumulationBody(50, 1, True, MUSIC_PALETTE)),
 )
 
-NATIVE = NativeEffects(_FAMILIES, _PRESETS, start=0, first_section=None, second_section=None)
+NATIVE = NativeEffects(_FAMILIES, _PRESETS, start=0, sections=None)

@@ -1002,7 +1002,8 @@ export class GoveeLedEffectStudio extends LitElement {
         ${renderDualSections(this.content, this.model.modelCatalogue?.dual_sections ?? [], this.editorDisabled,
           (content, interaction) => this.editor.customContentChanged(content, interaction),
           { start: this.model.modelCatalogue?.dual_section_start, first: this.model.modelCatalogue?.dual_section_first,
-            second: this.model.modelCatalogue?.dual_section_second })}
+            second: this.model.modelCatalogue?.dual_section_second },
+          this.model.modelCatalogue?.dual_section_names)}
       </section>`;
     }
     const editor = customEffectEditorForKind(this.content.kind);

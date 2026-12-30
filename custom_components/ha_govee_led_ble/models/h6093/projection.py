@@ -89,6 +89,9 @@ _HEADINGS = {**dict.fromkeys(_STARS, "Stars"), **dict.fromkeys(_CHANNELS, "Auror
 # Everything the editor names: each choice and control, and the heading over each layer.
 _NAMED = (*_MOTIONS, _SKY, *PATTERNS, *DIRECTIONS, *_CHANNELS, *_STARS, "direction", "flow_speed")
 _MAX_COLOURS = 8
+_SPEED = (0, 100)
+_STAR_SPEED = (1, 100)
+_LEVEL = (1, 100)
 _RAINBOW = ((255, 0, 0), (255, 127, 0), (255, 255, 0), (0, 255, 0), (0, 0, 255), (0, 255, 255), (139, 0, 255))
 
 
@@ -163,7 +166,7 @@ def _simple(content: Mapping[str, Any]) -> bytes:
     fields = ("kind", "mode", "motion", "layer", "speed", "colours")
     _fields(content, *(fields if motion == _SKY else (*fields, "direction")))
     direction = "up" if motion == _SKY else _choice(content, "direction", DIRECTIONS)
-    speed = integer(content, "speed", 0, 100)
+    speed = integer(content, "speed", *_SPEED)
     colours = _colours(content["colours"])
     if motion in ("alternate", _SKY):
         flicker = _choice(content, "layer", _STARS) == "flicker"
@@ -190,9 +193,9 @@ def _channel(value: object) -> Aurora:
     channel = _fields(value, "enabled", "brightness", "pattern", "speed", "colours")
     return Aurora(
         _switch(channel, "enabled"),
-        integer(channel, "brightness", 1, 100),
+        integer(channel, "brightness", *_LEVEL),
         _choice(channel, "pattern", PATTERNS),
-        integer(channel, "speed", 0, 100),
+        integer(channel, "speed", *_SPEED),
         _colours(channel["colours"]),
     )
 
@@ -208,11 +211,11 @@ def encode(content: Mapping[str, Any]) -> bytes:
     )
     stars = Stars(
         _switch(source, "enabled"),
-        integer(source, "brightness", 1, 100),
+        integer(source, "brightness", *_LEVEL),
         _switch(source, "flicker"),
-        integer(source, "flicker_speed", 1, 100),
+        integer(source, "flicker_speed", *_STAR_SPEED),
         _switch(source, "movement"),
-        integer(source, "movement_speed", 1, 100),
+        integer(source, "movement_speed", *_STAR_SPEED),
     )
     aurora = _fields(content["aurora"], "enabled", "speed", "direction", "coarse", "fine")
     coarse, fine = _channel(aurora["coarse"]), _channel(aurora["fine"])
@@ -223,7 +226,7 @@ def encode(content: Mapping[str, Any]) -> bytes:
         raise EffectError("select a projection source")
     if not enabled:
         coarse, fine = replace(coarse, enabled=False), replace(fine, enabled=False)
-    return _body(integer(aurora, "speed", 0, 100), _choice(aurora, "direction", DIRECTIONS), stars, coarse, fine)
+    return _body(integer(aurora, "speed", *_SPEED), _choice(aurora, "direction", DIRECTIONS), stars, coarse, fine)
 
 
 def names(labels: Mapping[str, str], headings: Mapping[str, str]) -> dict[str, Mapping[str, str]]:
@@ -243,8 +246,9 @@ PROJECTION = Editor(
             "patterns": list(PATTERNS),
             "directions": list(DIRECTIONS),
             "palette": [1, _MAX_COLOURS],
-            "speed": [0, 100],
-            "level": [1, 100],
+            "speed": list(_SPEED),
+            "star_speed": list(_STAR_SPEED),
+            "level": list(_LEVEL),
             **SHOWN_NAMES,
         },
     },

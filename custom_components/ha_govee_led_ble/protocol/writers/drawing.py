@@ -67,11 +67,7 @@ def _through_bitmap(channel: int, levels: int, scale: int, bias: int, divisor: i
 
 
 def png(pixels: Sequence[Rgb | None], width: int) -> bytes:
-    """An RGB image of the pixels, None as black, its channels quantised as the reference's drawing surface does.
-
-    The surface is an RGB565 bitmap: Skia rounds to five or six bits going in (`store_565` in SkRasterPipeline_opts.h)
-    and rounds back to eight bits coming out (the PNG encoder's skcms transform), in Android 10 to 16.
-    """
+    """An RGB image of the pixels, None as black, channels rounded to five or six bits as the reference sends them."""
     rows = bytearray()
     for index, colour in enumerate(pixels):
         if index % width == 0:

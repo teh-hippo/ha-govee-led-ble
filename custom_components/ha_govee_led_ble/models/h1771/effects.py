@@ -1,9 +1,12 @@
 """Effects for the two sections."""
 
+from ..effects import SectionEditor
 from ..vocab import NATIVE_BODY_SUBTYPE, EffectKind, NativeEffects, NativeFamily, NativePreset, Transfer
 from .sections import DualBody, Section, read
 
 _COLOURS = ((255, 0, 0), (0, 255, 0))
+_FIRST_NAME = "Night Light"
+_SECOND_NAME = "Wall-washing Light"
 
 _FIRST = (
     ("Color Temperature Breath", Section(1, parameter=100, kelvin=1700)),
@@ -44,14 +47,27 @@ _FAMILIES = {
 
 _PRESETS = (
     *(
-        NativePreset(n, f"Section 1 {name}", 957, DualBody(layer, None), template=f"0:{n}")
+        NativePreset(n, f"{_FIRST_NAME} {name}", 957, DualBody(layer, None), template=f"0:{n}")
         for n, (name, layer) in enumerate(_FIRST)
     ),
     *(
-        NativePreset(n, f"Section 2 {name}", 957, DualBody(None, layer, basic=True), template=f"1:{n - 100}")
+        NativePreset(n, name, 957, DualBody(None, layer, basic=True), template=f"1:{n - 100}")
         for n, (name, layer) in enumerate(_SECOND, 100)
     ),
-    NativePreset(200, "Both sections", 957, DualBody(_FIRST[0][1], _SECOND[0][1]), template="both"),
+    NativePreset(200, f"{_FIRST_NAME} and {_SECOND_NAME}", 957, DualBody(_FIRST[0][1], _SECOND[0][1]), template="both"),
 )
 
-NATIVE = NativeEffects(_FAMILIES, _PRESETS, start=0, first_section=200, second_section=100)
+NATIVE = NativeEffects(
+    _FAMILIES,
+    _PRESETS,
+    start=0,
+    sections=SectionEditor(
+        first=200,
+        second=100,
+        first_name=_FIRST_NAME,
+        second_name=_SECOND_NAME,
+        basic_name="Basic",
+        advanced_name="Advanced",
+        none_name="None",
+    ),
+)
