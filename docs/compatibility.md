@@ -102,6 +102,8 @@ Studio now uses the reference's names for some settings.  Saved effects and prof
 - Directions: choices and the H6199 strip direction that read Anticlockwise now read Counterclockwise.  Saved values
   are unchanged, H1AB2 and H70C2 template directions included.
 - On H6072, H6076 and H607C, Paint's Clockwise and Counterclockwise are now Up and Down.  H60A6 Paint styles are now
+  H66A0 HDR contrast is now HDR effect.  On H8604, HDMI input is HDMI Ports, Colour calibration is Color Calibration and Box light is
+  Ambiance Indicator Light, with On/Off, Brightness, Be consistent with strip lights and Synchronize to specific areas.
   Twinkle (was Flash), Gather (was Contract), Diffuse (was Expand) and Cross Straightforward (was Cross).  Saved effects
   are unchanged.
 - Drawing: Picture is now Layer (Overlap Layers on H60A6 and H7046), Animation is Carousel, Mixed is Combo on H6020 and

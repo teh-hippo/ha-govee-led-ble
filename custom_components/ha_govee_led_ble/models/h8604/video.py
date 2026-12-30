@@ -1,4 +1,4 @@
-"""The H8604's HDMI video mode, its box light and its picture registers."""
+"""The H8604's HDMI video mode, its indicator light and its picture registers."""
 
 from collections.abc import Mapping
 from dataclasses import replace
@@ -19,8 +19,8 @@ if TYPE_CHECKING:
 
 _PART_SCREEN, _WHOLE_SCREEN = 8, 9
 _KEPT_SATURATION = "mode_saturation"  # an HDR box keeps saturation apart but expects the mode's byte back
-_BOX_COLOURS = range(1, 11)
-_STARTING_BOX_COLOUR = 9
+_BOX_AREAS = range(1, 11)
+_STARTING_BOX_AREA = 9
 _LEVEL = 50
 _BOX_TAIL = 13  # zero bytes after the box light's settings
 _SETTING_SIZE = 15  # a display setting's value and its padding
@@ -106,11 +106,11 @@ def _blank_screen(enabled: bool, policy: BlankScreenPolicy) -> bytes:
 
 
 def _box_light(value: tuple[bool, int, bool, int]) -> bytes:
-    enabled, brightness, automatic, colour = value
+    enabled, brightness, automatic, area = value
     root, wire = _command("hdmi_box_light")
     box = root.body.body = child(wire.HdmiBoxLight, root.body)
     box.enabled, box.brightness = int(enabled), brightness
-    box.manual, box.selection = int(not automatic), colour
+    box.manual, box.selection = int(not automatic), area
     box.tail = bytes(_BOX_TAIL)
     return serialize_frame(root)
 
@@ -121,12 +121,14 @@ def _level(key: str, label: str) -> VideoNumber:
 
 BOX = VideoControl(
     "hdmi_box_light",
-    "Box light",
+    "Ambiance Indicator Light",
     (
-        VideoSwitch("box_enabled", "Box light", default=False),
-        _level("box_brightness", "Box brightness"),
-        VideoSwitch("box_automatic", "Automatic", default=True),
-        VideoNumber("box_selection", "Selection", _STARTING_BOX_COLOUR, _BOX_COLOURS[0], _BOX_COLOURS[-1]),
+        VideoSwitch("box_enabled", "On/Off", default=False),
+        _level("box_brightness", "Brightness"),
+        VideoSwitch("box_automatic", "Be consistent with strip lights", default=True),
+        VideoNumber(
+            "box_selection", "Synchronize to specific areas", _STARTING_BOX_AREA, _BOX_AREAS[0], _BOX_AREAS[-1]
+        ),
     ),
     _box_light,
     partial=False,
@@ -134,8 +136,8 @@ BOX = VideoControl(
 )
 _INPUT = VideoControl(
     "hdmi_input",
-    "HDMI input",
-    (VideoNumber("hdmi_input", "Input", 1, 1, 4),),
+    "HDMI Ports",
+    (VideoNumber("hdmi_input", "HDMI Ports", 1, 1, 4),),
     _input,
     partial=False,
     evidence="hdmi_input",
@@ -161,7 +163,7 @@ def controls(*, hdr: bool) -> tuple[VideoControl, ...]:
         _SENSITIVITY,
         VideoControl(
             "colour_calibration",
-            "Colour calibration",
+            "Color Calibration",
             levels,
             _calibration,
             partial=False,
@@ -242,8 +244,8 @@ def _hardware(_model: Resolved, reply: Any) -> Mapping[Any, object]:
         return {}
     box = reply.box_light
     automatic = box.manual == 0
-    colour = box.selection if automatic or box.selection in _BOX_COLOURS else _STARTING_BOX_COLOUR
-    return {"hdmi_box_light": (box.enabled == 1, max(1, box.brightness), automatic, colour)}
+    area = box.selection if automatic or box.selection in _BOX_AREAS else _STARTING_BOX_AREA
+    return {"hdmi_box_light": (box.enabled == 1, max(1, box.brightness), automatic, area)}
 
 
 def _detail(_model: Resolved, report: Any) -> Mapping[Any, object]:
