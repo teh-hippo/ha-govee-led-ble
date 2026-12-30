@@ -37,6 +37,7 @@ from .effects import (
     EffectKind,
     EffectName,
     EffectRoute,
+    SectionEditor,
     Start,
 )
 from .geometry import ConfiguredStrings, CountRule, Geometry, SceneGroupLayout, SectionLayout
@@ -1226,6 +1227,10 @@ class Resolved:
         return self.editors.native_starts
 
     @property
+    def section_editor(self) -> SectionEditor | None:
+        return self.editors.section_editor
+
+    @property
     def section_sources(self) -> Mapping[str, NativePreset]:
         return self.editors.section_sources
 
@@ -1472,13 +1477,9 @@ class Resolved:
     def _camera(self) -> CameraReport | None:
         return next((each for each in self.reports if isinstance(each, CameraReport)), None)
 
-    @property
-    def _installation(self) -> Installation | None:
-        return next((route for route in self.settings if isinstance(route, Installation)), None)
-
     def register_writer(self, register: RegisterName) -> Callable[..., bytes | list[bytes]] | None:
         """The lamp's own command for a setting."""
-        if register == Register.CONFIGURED_STRINGS and (installed := self._installation) and installed.writer:
+        if register == Register.CONFIGURED_STRINGS and (installed := self.installation) and installed.writer:
             return installed.writer
         return setting.writer if (setting := self.setting(register)) else None
 
@@ -1510,7 +1511,7 @@ class Resolved:
             return sensor
         if (camera := self._camera) and control == Control.CAMERA_STATUS:
             return camera.spec
-        if (installed := self._installation) and installed.control == control:
+        if (installed := self.installation) and installed.control == control:
             return installed.spec
         return next(route.spec for route in self.setting_operations if route.name == control)
 

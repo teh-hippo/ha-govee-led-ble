@@ -237,7 +237,7 @@ export function fitFrames(frames: Picture[], catalogue: Pick<GifCatalogue, "budg
   return thinFrames(frames, frames.map(frame => frame.duration), catalogue, frames.length);
 }
 
-/** Each kept frame's lasting is written over its own delay, as the app does, so a retry after overflowing adds up delays already added. */
+/** Each kept frame's lasting is written over its own delay, as the reference does, so a retry after overflowing adds up delays already added. */
 function thinFrames(frames: Picture[], delays: number[], catalogue: Pick<GifCatalogue, "budget">, count: number): Picture[] {
   const size = (frame: Picture) => frame.image.length;
   if (count < 1) throw new GifError("A frame of this GIF is too detailed for the light.");

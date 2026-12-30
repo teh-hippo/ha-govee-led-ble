@@ -9,19 +9,15 @@ export const ADVANCED_HELP_CONTENT = {
   },
   fillPatternType: {
     label: "Fill pattern type information",
-    text: "Segment and Continuous use a two-byte selection or IC quantity (0–65535). Random uses separate minimum and maximum IC counts. Custom uses piece and gap IC counts. These are not Home Assistant logical segment counts.",
-  },
-  segmentCount: {
-    label: "Segment Count information",
-    text: "Sets how many repeated sections divide the applied area for the Segmented fill pattern.",
+    text: "Chooses which LEDs in the applied area take part. Quantities are IC counts, not Home Assistant logical segment counts.",
   },
   distribution: {
     label: "Distribution information",
-    text: "Controls whether participating LEDs share colours or receive colours by IC or segment.",
+    text: "Controls how the participating LEDs share the colours.",
   },
   distributionMethod: {
     label: "Distribution method information",
-    text: "Unified gives all participating LEDs the same colour.  By IC assigns colours by independently controlled LED group.  By Segment assigns colours by fill-pattern segment.",
+    text: "Chooses how the palette's colours are shared among the participating LEDs.",
   },
   colourSpeed: {
     label: "Colour speed information",

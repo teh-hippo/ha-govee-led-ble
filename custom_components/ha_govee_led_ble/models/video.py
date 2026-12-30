@@ -20,7 +20,6 @@ from .vocab import (
     WhiteBalanceGains,
 )
 
-_SOURCES = standard_commands.Selectors.VideoSource
 VIDEO_ZONES = ("left", "top", "right", "bottom")  # in wire order
 
 

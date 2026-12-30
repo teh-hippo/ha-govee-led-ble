@@ -16,7 +16,7 @@ MODEL = resolve_for(HRGBIC)
         (frame(0xAA, 0x01, 1), None),
         (frame(0xAA, 0x05, 0x7B), Unexpected("mode 0x7b", "not described", reportable=True)),
         (frame(0xAA, 0xA5, 0xFE), Unexpected("reply 0xa5", "/types/segment_page_reply/seq/0", reportable=True)),
-        (frame(0xAA, 0x23, 1, 7, 30), Unexpected("reply 0x23", "not described")),  # a timer set in the app
+        (frame(0xAA, 0x23, 1, 7, 30), Unexpected("reply 0x23", "not described")),  # a timer set in the reference
         (frame(0xEE, 0x24), Unexpected("report 0x24", "not described")),
         (frame(0xAA, 0x05, 0x7B)[:-1] + b"\0", Unexpected("frame", "corrupt")),
         (b"", Unexpected("frame", "corrupt")),

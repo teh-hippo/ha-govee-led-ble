@@ -372,14 +372,14 @@ class DrawingEditor extends LitElement {
   }
 
   private composition() {
-    const rotating = this.catalogue.single_actions.includes(this.layer.action);
+    const single = this.catalogue.single_actions.includes(this.layer.action);
     const { layers, mode } = this.content;
     const roles = banks(mode, this.catalogue);
     const full = layers.length > this.catalogue.max_layers;
     return html`
       <section class="card stack">
         ${full ? html`<span class="muted">Reduce to ${this.catalogue.max_layers} layers to change mode.</span>` : nothing}
-        ${rotating ? html`<p class="muted">Choose a non-rotating effect to add layers or frames.</p>` : roles.map(role => this.bank(role))}
+        ${single ? html`<p class="muted">${this.actionName(this.layer.action)} uses one layer. Choose another effect to add layers or frames.</p>` : roles.map(role => this.bank(role))}
       </section>`;
   }
 
@@ -442,7 +442,7 @@ class DrawingEditor extends LitElement {
       ${targets.length > 1 ? this.choices("Target", target, targets, this.catalogue.target_names, target => {
         const next = retarget(this.layer, target, this.catalogue);
         if (!next) {
-          this.targetWarning = `Erase the painted cells outside the ${target} before changing the target to it.`;
+          this.targetWarning = `Erase the painted cells outside the ${this.catalogue.target_names[target]} before changing the target to it.`;
           return;
         }
         this.targetWarning = "";

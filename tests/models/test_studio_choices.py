@@ -6,8 +6,8 @@ import pytest
 
 from custom_components.ha_govee_led_ble.models.authoring import PaletteFamily, resolve_palette
 from custom_components.ha_govee_led_ble.models.drawing import Canvas, Drawing, Gradient, Slider, TextRules
-from custom_components.ha_govee_led_ble.models.effects import NativeEffects
 from custom_components.ha_govee_led_ble.models.h60a6 import spatial as h60a6_spatial
+from custom_components.ha_govee_led_ble.models.h1771.effects import NATIVE
 from custom_components.ha_govee_led_ble.models.h6020 import motion as h6020_motion
 from custom_components.ha_govee_led_ble.models.layered_presets import Choice
 from custom_components.ha_govee_led_ble.models.music import MusicParameterSpec
@@ -113,16 +113,32 @@ def test_a_drawing_with_a_mixed_mode_states_its_roles() -> None:
 
 
 def test_section_sources_are_presets_the_lamp_offers() -> None:
-    for end in ("first_section", "second_section"):
-        stated: dict[str, int | None] = {"start": None, "first_section": None, "second_section": None, end: 1}
+    assert NATIVE.sections
+    for end in ("first", "second"):
         with pytest.raises(ValueError, match="not offered"):
-            NativeEffects({}, **stated)
+            replace(NATIVE, sections=replace(NATIVE.sections, **{end: -1}))
+    with pytest.raises(ValueError, match="need a section editor"):
+        replace(NATIVE, sections=None)
+
+
+@pytest.mark.parametrize("name", ["first_name", "second_name", "basic_name", "advanced_name", "none_name"])
+def test_a_section_editor_states_every_name(name: str) -> None:
+    assert NATIVE.sections
+    with pytest.raises(ValueError, match="unnamed"):
+        replace(NATIVE.sections, **{name: ""})
 
 
 def test_two_section_studio_is_told_where_each_section_comes_from() -> None:
     sent = catalogue(resolve_for(MODELS["H1771"]))
     by_id = {preset["id"]: preset["content"] for preset in sent["dual_sections"]}
     assert by_id[sent["dual_section_first"]]["first"] and by_id[sent["dual_section_second"]]["second"]
+    assert sent["dual_section_names"] == {
+        "first": "Night Light",
+        "second": "Wall-washing Light",
+        "basic": "Basic",
+        "advanced": "Advanced",
+        "none": "None",
+    }
 
 
 def test_a_video_contract_names_its_capture_areas() -> None:

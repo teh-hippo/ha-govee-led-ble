@@ -8,7 +8,7 @@ type Aurora = { enabled: boolean; speed: number; direction: string; coarse: Laye
 type Simple = { kind: "projection"; mode: "simple"; motion: string; layer: string; direction?: string; speed: number; colours: RGB[] };
 export type ProjectionContent = Simple | { kind: "projection"; mode: "advanced"; stars: Stars; aurora: Aurora };
 export interface ProjectionControls {
-  patterns: string[]; directions: string[]; palette: Limits; speed: Limits; level: Limits;
+  patterns: string[]; directions: string[]; palette: Limits; speed: Limits; star_speed: Limits; level: Limits;
   /** The name of each motion and choice. */
   labels: Record<string, string>;
   /** The heading over each simple layer choice. */
@@ -34,7 +34,7 @@ function text(value: unknown): asserts value is string {
 }
 
 export function decodeProjectionControls(value: unknown): ProjectionControls {
-  const controls = fields(value, ["patterns", "directions", "palette", "speed", "level", "labels", "headings"]);
+  const controls = fields(value, ["patterns", "directions", "palette", "speed", "star_speed", "level", "labels", "headings"]);
   for (const names of [controls.labels, controls.headings]) {
     check(typeof names === "object" && names !== null);
     Object.values(names).forEach(text);
@@ -43,7 +43,7 @@ export function decodeProjectionControls(value: unknown): ProjectionControls {
     check(Array.isArray(choices) && choices.length > 0);
     choices.forEach(text);
   }
-  for (const range of [controls.palette, controls.speed, controls.level]) {
+  for (const range of [controls.palette, controls.speed, controls.star_speed, controls.level]) {
     check(Array.isArray(range) && range.length === 2);
     range.forEach(value => check(Number.isInteger(value)));
   }
@@ -107,7 +107,7 @@ export function projectionLabel(content: ProjectionContent, controls: Projection
 export function renderProjection(content: ProjectionContent, defaults: ProjectionContent[], controls: ProjectionControls | undefined,
   disabled: boolean, change: (content: ProjectionContent) => void) {
   if (!controls) return nothing;
-  const { patterns, directions, palette, speed: speeds, level, labels, headings } = controls;
+  const { patterns, directions, palette, speed: speeds, star_speed: starSpeeds, level, labels, headings } = controls;
   function slider(label: string, value: number, update: (value: number) => void, [minimum, maximum]: Limits = speeds) {
     return html`<govee-slider-control .label=${label} .value=${value} .minimum=${minimum} .maximum=${maximum} .disabled=${disabled}
       @value-changed=${({ detail }: CustomEvent<{ value: number }>) => update(detail.value)}
@@ -165,7 +165,7 @@ export function renderProjection(content: ProjectionContent, defaults: Projectio
           ${slider("Brightness", stars.brightness, brightness => setStars({ brightness }), level)}
           ${starEffects.map(effect => html`
             ${enabled(labels[effect], stars[effect], value => setStars({ [effect]: value }))}
-            ${stars[effect] ? slider(`${labels[effect]} speed`, stars[`${effect}_speed`], speed => setStars({ [`${effect}_speed`]: speed }), level) : nothing}
+            ${stars[effect] ? slider(`${labels[effect]} speed`, stars[`${effect}_speed`], speed => setStars({ [`${effect}_speed`]: speed }), starSpeeds) : nothing}
           `)}
         ` : nothing}
       </section>

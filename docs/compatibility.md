@@ -207,8 +207,9 @@ H1771 keeps its numbered switch IDs and labels them Main and Back.
 Effect Off restores colour, relative brightness and source power.
 H1771 no longer offers Gradual, because the reference keeps that switch off for this lamp.
 All 81 catalogue scenes remain available.  The eight sleep scenes now upload before they start, as in the reference.
-Studio offers four first-section and sixteen second-section presets.  Basic derives the first section from
-the second's temperature or colours.  Advanced permits independent sections, including switching one off.
+Studio calls the two sections Night Light and Wall-washing Light, with four presets for the first and sixteen
+for the second.  Basic derives the Night Light from the Wall-washing Light's temperature or colours.  Advanced
+permits independent sections, including switching one off.
 Authored effects start at DIY code 254 only after upload acknowledgement.
 
 H6097 and H6099 now restore the last reported picture settings when returning to Video, including after a reconnect

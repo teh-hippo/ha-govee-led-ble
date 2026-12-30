@@ -7,7 +7,6 @@ test("Advanced help registry covers supported evidence without time units", () =
     "appliedArea",
     "fillPattern",
     "fillPatternType",
-    "segmentCount",
     "distribution",
     "distributionMethod",
     "colourSpeed",
@@ -32,25 +31,10 @@ test("Advanced help registry covers supported evidence without time units", () =
     "inside the applied area",
   );
   expect(ADVANCED_HELP_CONTENT.fillPatternType.text).toContain(
-    "two-byte selection or IC quantity",
-  );
-  expect(ADVANCED_HELP_CONTENT.fillPatternType.text).toContain(
-    "minimum and maximum IC counts",
-  );
-  expect(ADVANCED_HELP_CONTENT.fillPatternType.text).toContain(
-    "piece and gap IC counts",
-  );
-  expect(ADVANCED_HELP_CONTENT.segmentCount.text).toBe(
-    "Sets how many repeated sections divide the applied area for the Segmented fill pattern.",
+    "not Home Assistant logical segment counts",
   );
   expect(ADVANCED_HELP_CONTENT.distributionMethod.text).toContain(
-    "Unified gives",
-  );
-  expect(ADVANCED_HELP_CONTENT.distributionMethod.text).toContain(
-    "By IC assigns",
-  );
-  expect(ADVANCED_HELP_CONTENT.distributionMethod.text).toContain(
-    "By Segment assigns",
+    "palette's colours",
   );
   expect(ADVANCED_HELP_CONTENT.icsPerStep.text).toContain(
     "independently controlled LED groups",

@@ -124,20 +124,35 @@ class NativeFamily:
 
 
 @dataclass(frozen=True)
+class SectionEditor:
+    """What a lamp states for editing its two sections separately."""
+
+    first: int  # the preset Studio copies a first section from, when a design turns on one it lacks
+    second: int
+    first_name: str
+    second_name: str
+    basic_name: str
+    advanced_name: str
+    none_name: str  # the choice that leaves a section unused
+
+    def __post_init__(self) -> None:
+        if not all((self.first_name, self.second_name, self.basic_name, self.advanced_name, self.none_name)):
+            raise ValueError("the section editor has an unnamed choice")
+
+
+@dataclass(frozen=True)
 class NativeEffects:
     """The native effect families a lamp's editors use, and the designs they start from."""
 
     families: Mapping[int, NativeFamily]
     presets: tuple[NativePreset, ...] = ()
     start: int | None = field(kw_only=True)  # the preset Studio starts a new design from, where it lists them
-    # The presets Studio copies a first and second section from, when a design turns on one it lacks.
-    first_section: int | None = field(kw_only=True)
-    second_section: int | None = field(kw_only=True)
+    sections: SectionEditor | None = field(kw_only=True)
 
     def __post_init__(self) -> None:
+        if self.sections is None and any(family.body == EffectKind.DUAL_SECTION for family in self.families.values()):
+            raise ValueError("two-section effects need a section editor")
         offered = {preset.preset_id for preset in self.presets}
-        if any(
-            preset_id is not None and preset_id not in offered
-            for preset_id in (self.start, self.first_section, self.second_section)
-        ):
+        sources = (self.sections.first, self.sections.second) if self.sections else ()
+        if any(preset_id is not None and preset_id not in offered for preset_id in (self.start, *sources)):
             raise ValueError("the starting preset is not offered")

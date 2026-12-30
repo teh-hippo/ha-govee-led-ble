@@ -54,6 +54,7 @@ export interface DeviceCatalogue {
   accumulations?: AccumulationTemplate[];
   fades?: FadeTemplate[];
   dual_sections?: DualSectionPreset[];
+  dual_section_names?: DualSectionNames;
   spatial?: SpatialContent[];
   /** Where a new design of each kind starts: a template ID, or the motion for `spatial`. */
   accumulation_start?: string;
@@ -274,7 +275,11 @@ export interface DualSectionContent {
   first: ColourSection | null;
   second: ColourSection | null;
 }
-export interface DualSectionPreset { id: string; label: string; speed: Limits; kelvin: Limits; palette: Limits; brightness: Limits; content: DualSectionContent }
+export interface DualSectionNames { first: string; second: string; basic: string; advanced: string; none: string }
+export interface DualSectionPreset {
+  id: string; label: string; speed: Limits; speed_label: string; kelvin: Limits; palette: Limits;
+  brightness: Limits; brightness_label: string; content: DualSectionContent;
+}
 export type FadeTemplate = {
   id: string; label: string; target: string; palette: Limits; speed: Limits; speed_start: number; flow_rate: Limits; flow_rate_label: string;
   directions?: FadeDirection[]; direction_start?: FadeDirection; direction_labels?: Partial<Record<FadeDirection, string>>; background?: RGB; colourful?: boolean; colourful_label?: string; companions?: string[];

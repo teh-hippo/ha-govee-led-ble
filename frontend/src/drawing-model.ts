@@ -387,7 +387,7 @@ export function decodeDrawingCatalogue(value: unknown): DrawingCatalogue {
   if (levels !== null) {
     check(Array.isArray(levels) && levels.length === 2);
     integer(levels[0], 0, 100);
-    integer(levels[1], levels[0], 100);
+    integer(levels[1], Number(levels[0]), 100);
   }
   rgb(value.ink);
   check(["pictures", "kept_on_move", "apply_to_all"].every(key => typeof value[key] === "boolean"));

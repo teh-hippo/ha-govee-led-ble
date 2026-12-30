@@ -153,9 +153,6 @@ class VideoSetting(StrEnum):
     BLACK_BORDER = "black_border"
 
 
-# Every video lamp takes these in its mode command; the rest depend on identity.
-
-
 class Register(StrEnum):
     """A one-value setting that shared code names."""
 

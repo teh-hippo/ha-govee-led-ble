@@ -58,9 +58,11 @@ class DualBody(OwnBody):
         assert section is not None
         return {
             "speed": [section.speed_min(first=self.first is not None), _PERCENT],
+            "speed_label": "Breath Speed" if section.kelvin else "Speed",
             "kelvin": list(KELVIN),
             "palette": [1, _PALETTE_MAX],
             "brightness": [1, _PERCENT],
+            "brightness_label": "Relative brightness",
         }
 
 

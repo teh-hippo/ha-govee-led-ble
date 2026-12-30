@@ -364,14 +364,15 @@ test("two-section templates keep independent palettes and save a disabled sectio
   const content = { kind: "dual_section", family: 957, basic: false, first: layer, second: null };
   target.catalogue = decodeModelEffectCatalogue({
     ...testCatalogue(), custom_kinds: ["dual_section"], painted: null, palette: null, layered: null, layer_limits: null,
-    dual_sections: [{ id: "template:test:0:1", label: "Section 1 Fade", speed: [1, 100], kelvin: [1000, 10000], palette: [1, 8], brightness: [1, 100], content }],
+    dual_sections: [{ id: "template:test:0:1", label: "First Fade", speed: [1, 100], speed_label: "Speed", kelvin: [1000, 10000], palette: [1, 8], brightness: [1, 100], brightness_label: "Glow", content }],
     dual_section_start: "template:test:0:1", dual_section_first: "template:test:0:1", dual_section_second: "template:test:0:1",
+    dual_section_names: { first: "Upper", second: "Lower", basic: "Linked", advanced: "Separate", none: "Unused" },
   });
   const model = new PanelModel(() => undefined);
   model.devices = [target];
   model.selectedDeviceId = target.config_entry_id;
   const controller = editor(model);
-  expect(buildCustomEffectEntries(model.customEffectListContext, "single-layer")).toMatchObject([{ label: "Section 1 Fade" }]);
+  expect(buildCustomEffectEntries(model.customEffectListContext, "single-layer")).toMatchObject([{ label: "First Fade" }]);
   controller.newCustomEffect("single-layer");
   const draft = model.content;
   if (draft.kind !== "dual_section" || !draft.first) throw new Error("missing first section");

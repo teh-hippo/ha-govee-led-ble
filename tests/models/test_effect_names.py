@@ -1,4 +1,4 @@
-"""Every effect name is the one the app shows in English, and each effect list tells its effects apart."""
+"""Every effect name is the one the reference shows in English, and each effect list tells its effects apart."""
 
 # ruff: noqa: E501  # one row of names per lamp group
 

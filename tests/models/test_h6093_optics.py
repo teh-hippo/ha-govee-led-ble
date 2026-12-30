@@ -9,6 +9,7 @@ from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.runtime.commands import RejectedError
 from custom_components.ha_govee_led_ble.runtime.intents import frames
 from custom_components.ha_govee_led_ble.runtime.status import Ack, decode
+from custom_components.ha_govee_led_ble.studio.projection import catalogue
 from tests.fake_lamp import frame
 from tests.identified import resolve_for
 
@@ -86,6 +87,20 @@ def test_advanced_projection_retains_inactive_settings() -> None:
     document["stars"]["enabled"] = False
     with pytest.raises(EffectError, match="source"):
         encode(document)
+
+
+def test_studio_is_sent_the_star_speed_limits_the_lamp_enforces() -> None:
+    low, high = catalogue(MODEL)["projection_controls"]["star_speed"]
+    for field in ("flicker_speed", "movement_speed"):
+        for speed in (low, high):
+            document = defaults()[-1]
+            document["stars"][field] = speed
+            encode(document)
+        for speed in (low - 1, high + 1):
+            document = defaults()[-1]
+            document["stars"][field] = speed
+            with pytest.raises(EffectError, match=field):
+                encode(document)
 
 
 @pytest.mark.parametrize(
