@@ -122,7 +122,7 @@ class SavedEffects:
         template = item.content.get("template")
         if item.kind == EffectKind.GROUPED:
             summary["design_ids"] = _design_ids(item.content)
-        if isinstance(template, dict):
+        if isinstance(template, dict) and item.kind != EffectKind.LAYERED:
             summary["template"] = template
         return summary
 
