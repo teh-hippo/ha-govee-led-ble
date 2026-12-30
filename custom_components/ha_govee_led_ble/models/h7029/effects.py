@@ -239,5 +239,5 @@ LAYERS = (
         TemplateEditor(_spin_layers((1, 3, 1, 3), brightness_order=2), edit_spin, _SPIN),
         scene_code=510,
     ),
-    LayeredPreset(19, "Ribbon", "advanced", TemplateEditor(_RIBBON_LAYERS, edit_ribbon, _RIBBON), scene_code=509),
+    LayeredPreset(19, "Colorful", "advanced", TemplateEditor(_RIBBON_LAYERS, edit_ribbon, _RIBBON), scene_code=509),
 )

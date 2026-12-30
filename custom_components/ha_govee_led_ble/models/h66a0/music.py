@@ -141,8 +141,8 @@ _OWN = counted_palette(
                 _CHANGE.multi,
                 _CHANGE.single,
                 _CHANGE.multi,
-                labels={"single": "Single", "multi": "Multi"},
-                label="Colour switching mode",
+                labels={"single": "Single color switching", "multi": "Multi-color dazzling"},
+                label="Color switching mode",
             )
         },
         colour_modes=(),
@@ -165,7 +165,7 @@ _OWN = counted_palette(
                 _WIRE.BeatDirection.clockwise,
                 _WIRE.BeatDirection.counterclockwise,
                 _WIRE.BeatDirection.centre,
-                labels={"clockwise": "Clockwise", "counterclockwise": "Counterclockwise", "centre": "Centre"},
+                labels={"clockwise": "Clockwise", "counterclockwise": "Counterclockwise", "centre": "Centre Point"},
                 label="Direction",
             )
         },
@@ -202,7 +202,7 @@ _OWN = counted_palette(
                 _WIRE.FlowDirection.right,
                 _WIRE.FlowDirection.left,
                 _WIRE.FlowDirection.right,
-                labels={"left": "Left", "right": "Right"},
+                labels={"left": "Leftward", "right": "Rightward"},
                 label="Direction",
             )
         },

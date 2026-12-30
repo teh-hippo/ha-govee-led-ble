@@ -6,6 +6,7 @@ from typing import TYPE_CHECKING, Any, ClassVar
 
 from ...protocol.converters import Rgb
 from ...protocol.frame import rgb_node, schema_root, serialize
+from .. import action_labels
 from ..editing import EffectError, OwnBody, integer, rgb
 
 if TYPE_CHECKING:
@@ -14,7 +15,7 @@ if TYPE_CHECKING:
 _WIRE = schema_root("h1ab2")
 _PERCENT = 100
 _PALETTE_MAX = 8
-_DIRECTIONS = {1: "Direction 1", 2: "Direction 2"}
+_DIRECTIONS = {1: action_labels.CLOCKWISE, 2: action_labels.ANTICLOCKWISE}
 _RGB_SIZE = 3
 _HEAD_SIZE = 5  # effect, speed, direction, return and colour count
 

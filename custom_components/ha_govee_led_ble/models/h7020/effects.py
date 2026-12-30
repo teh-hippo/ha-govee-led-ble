@@ -242,7 +242,7 @@ LAYERS = (
         TemplateEditor(_spin_layers((1, 3, 1, 3, 1), brightness_order=3), edit_spin, _SPIN),
         scene_code=508,
     ),
-    LayeredPreset(19, "Ribbon", "advanced", TemplateEditor(_RIBBON_LAYERS, edit_ribbon, _RIBBON), scene_code=509),
+    LayeredPreset(19, "Colorful", "advanced", TemplateEditor(_RIBBON_LAYERS, edit_ribbon, _RIBBON), scene_code=509),
 )
 MUSIC = (
     MusicMode(

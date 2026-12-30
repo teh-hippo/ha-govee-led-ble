@@ -200,7 +200,7 @@ Later protocols do not report a complete appearance.  Selecting a local sound st
 On H7025, music modes start from defaults for one string of 15 bulbs.
 **Flow** offers forward or reverse movement in one to three groups, and **Day and Night** offers one to three pieces.
 
-On H7046, numbered palettes offer preset styles.  Choose **Twinkle** to set a background colour and synchronise the bulbs.
+On H7046, numbered palettes offer preset styles.  Choose **Dream** to set a background color and turn on **Sync** for the bulbs.
 Bulb previews move up, down or both ways as the chosen style does; other effects only change colour in the preview.
 On H7046 controllers with protocol 1/2 or 1/3, **Draw** lets you paint the 55 lights inside a bulb and combine up to three layers or animation frames.
 Protocol 1/1 cannot draw.  There, **Canvas → New** gives each of the 20 bulbs one still colour, or three blended from top to bottom,
@@ -209,7 +209,7 @@ and **Canvas → Effect per bulb** gives bulbs their own effects.  Canvases of 2
 The H705F Govee Permanent Outdoor Lights 2 (150 ft) is a string of RGB and white lights for mounting along eaves.
 Nine strings of 12 lights form up to 27 colour sections.  Use **Paint** for individual lights, or **Canvas** for static section colours.
 The **Gradual** switch blends neighbouring sections.
-The **Brightness mode** configuration select chooses Fixed or Smart brightness, independently of the light's brightness level.
+The **Splicing brightness settings** configuration select chooses Fixed brightness or Smart brightness, independently of the light's brightness level.
 Where the light reports a compatible controller and layout, choose **Multi-Layered → Scene groups** in Effect Studio to run a built-in scene on each group at the same time.
 Choose a scene for every reported group.  The list uses the lamp's scene groups, not its 27 colour sections, and saved assignments stay in Home Assistant.
 Below the assignments, **Edit scene-group layout** splits, merges, resizes or reverses the groups, then saves the layout to the light only when you choose **Save layout to light**.

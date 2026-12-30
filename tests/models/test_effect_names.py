@@ -4,9 +4,14 @@
 
 import pytest
 
+from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.models import registry
 from custom_components.ha_govee_led_ble.models.authoring import SAME_FAMILIES
 from custom_components.ha_govee_led_ble.models.product import Resolved
+from custom_components.ha_govee_led_ble.protocol.transport import uploads
+from custom_components.ha_govee_led_ble.runtime.intents import frames
+from custom_components.ha_govee_led_ble.studio.projection import catalogue
+from tests.identified import resolve_for
 
 MUSIC = (
     ("H1771", "Flexing, Hopping, Luminous, Piano Keys, Rhythm, Rolling"),
@@ -116,7 +121,7 @@ PALETTE_STYLES = (
     ("H7025", "1, 2, Clockwise, Counterclockwise, Cycle, Disperse, Gather, Straight, Subsection, Whole"),
     (
         "H7046",
-        "Both directions, Clockwise, Counterclockwise, Cycle, Default, Down, Gather, High, Left, Low, Medium, Random, Right, Spread, Up",
+        "Clockwise, Counterclockwise, Cycle, Default, Diffuse, Down, Gather, Large, Left, Medium, Random, Right, Small, Two-way, Up",
     ),
     (
         "H70B1",
@@ -225,3 +230,46 @@ def test_no_effect_list_has_an_empty_or_repeated_name(sku):
     for variant in registry.MODELS[sku].variants:
         for names in _effect_lists(variant):
             assert all(names) and len(set(names)) == len(names), names
+
+
+def _offered(entry) -> dict[str, object]:
+    """Each word Studio shows for an effect, with the value choosing it gives."""
+    words = {choice["label"]: choice["style"] for choice in entry.get("styles", ())}
+    words |= {choice["label"]: choice["value"] for choice in entry.get("directions", ())}
+    words |= {entry["switch_label"]: True} if "switch_label" in entry else {}
+    for setting in entry.get("settings", ()):
+        words[setting["label"]] = setting["name"]
+        words |= {word: setting["min"] + index for index, word in enumerate(setting.get("options", ()))}
+    return words
+
+
+@pytest.mark.parametrize(
+    ("sku", "family", "word", "change", "position", "number"),
+    [
+        ("H7025", 12, "Amount", lambda name: {name: 7}, 5, 7),
+        ("H7025", 13, "Lights per interval", lambda name: {name: 4}, 6, 4),
+        ("H7025", 13, "Number of intervals", lambda name: {name: 4}, 7, 4),
+        ("H7025", 15, "Large", lambda value: {"density": value}, 5, 2),
+        ("H7046", 107, "Small", lambda value: {"style": value}, 9, 1),
+        ("H7046", 107, "Large", lambda value: {"style": value}, 9, 3),
+        ("H7046", 50, "Diffuse", lambda value: {"style": value}, 5, 7),
+        ("H7046", 50, "Progressive Brightness", lambda value: {"enabled": value}, 6, 1),
+        ("H7046", 121, "Two-way", lambda value: {"style": value}, 6, 5),
+        ("H1AB2", 948, "Clockwise", lambda value: {"direction": value}, 5, 1),
+        ("H1AB2", 948, "Counterclockwise", lambda value: {"direction": value}, 5, 2),
+    ],
+)
+def test_each_word_sends_the_number_the_reference_gives_it(sku, family, word, change, position, number) -> None:
+    model = resolve_for(registry.MODELS[sku])
+    shown = catalogue(model)
+    accumulation = sku == "H1AB2"
+    entries = shown["accumulations"] if accumulation else shown["palette"]["effects"]
+    entry = next(item for item in entries if item.get("content", item)["family"] == family)
+    base = entry["content"] if accumulation else {"kind": "palette", "family": family, "speed": 50}
+    content = {"style": entry.get("start_style"), **base, "palette": [[9, 8, 7]]}
+    if accumulation:
+        del content["style"]
+    content |= change(_offered(entry)[word])
+    compiled = compile_content(model, content, diy_code=254 if accumulation else 37)
+    [(_, envelope)] = uploads(frames(model, compiled.intent))
+    assert envelope[position] == number

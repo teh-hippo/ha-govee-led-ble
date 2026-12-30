@@ -297,8 +297,8 @@ test("direct accumulation presets are listed, decoded and remain editable in bot
   catalogue.layered = null;
   catalogue.custom_kinds = ["accumulation"];
   catalogue.accumulations = [
-    { id: "template:native:0", label: "Accumulation 1", palette: [1, 8] as [number, number], speed: [1, 100] as [number, number], directions: [{ value: 1, label: "Direction 1" }, { value: 2, label: "Direction 2" }], content: { family: 948, return_flag: false } },
-    { id: "template:native:1", label: "Accumulation 2", palette: [1, 8], speed: [1, 100], directions: [{ value: 1, label: "Direction 1" }, { value: 2, label: "Direction 2" }], content: { family: 948, return_flag: true } },
+    { id: "template:native:0", label: "Accumulation 1", palette: [1, 8] as [number, number], speed: [1, 100] as [number, number], directions: [{ value: 1, label: "Clockwise" }, { value: 2, label: "Counterclockwise" }], content: { family: 948, return_flag: false } },
+    { id: "template:native:1", label: "Accumulation 2", palette: [1, 8], speed: [1, 100], directions: [{ value: 1, label: "Clockwise" }, { value: 2, label: "Counterclockwise" }], content: { family: 948, return_flag: true } },
   ];
   catalogue.accumulation_start = "template:native:0";
   const decoded = decodeModelEffectCatalogue(catalogue);

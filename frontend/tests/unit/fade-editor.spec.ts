@@ -8,7 +8,7 @@ test("the direction select marks the stored direction rather than the first opti
   const part: FadePart = { target: "top_fade", speed: 50, palette: [[1, 2, 3]], direction: "turn_back" };
   const options = fadeDirectionOptions(part, item("top_fade", {
     directions: ["clockwise", "anticlockwise", "turn_back"], direction_start: "clockwise",
-    direction_labels: { clockwise: "Clockwise", anticlockwise: "Anticlockwise", turn_back: "Turn back" },
+    direction_labels: { clockwise: "Clockwise", anticlockwise: "Counterclockwise", turn_back: "Reverse" },
   }));
   expect(options.filter(option => option.selected).map(option => option.value)).toEqual(["turn_back"]);
 });
