@@ -121,6 +121,7 @@ async def test_a_saved_template_reopens_with_its_settings_and_follows_the_light_
     await reopened.load()
     content = reopened.library.get(item.id).content
     assert content == draft
+    assert "template" not in reopened.saved.library_payload()["items"][0], "a summary's template is a scene reference"
     for lights in (81, 90):
         intent = compile_content(resolve_for(METEORS.product, lights=lights), content).intent
         assert isinstance(intent, LayeredEffect)
