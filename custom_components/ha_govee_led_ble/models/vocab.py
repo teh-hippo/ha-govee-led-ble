@@ -205,6 +205,7 @@ class SelectSpec:
     visible_default: bool
     enabled_default: bool
     reported_in: ReadName = field(kw_only=True)  # the reply that carries it
+    unlisted: Callable[[int], str] | None = None  # names a reported value with no option; None: shown as unknown
 
     @property
     def read(self) -> ReadName:

@@ -7,9 +7,10 @@ from homeassistant.const import STATE_OFF, STATE_ON, STATE_UNAVAILABLE
 from homeassistant.helpers import entity_registry as er
 
 from custom_components.ha_govee_led_ble.models.catalogue import scenes
+from custom_components.ha_govee_led_ble.models.h6020.scenes import scene_sound
 from custom_components.ha_govee_led_ble.models.h6020.status import OWN_PROTOCOL, SWITCHES
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.vocab import Control, Read, Register
+from custom_components.ha_govee_led_ble.models.vocab import Control, Read, Register, SelectSpec
 from custom_components.ha_govee_led_ble.protocol.transport import BulkAssembly, word_indexed_uploads, xor_checksum
 from custom_components.ha_govee_led_ble.runtime import intents
 from custom_components.ha_govee_led_ble.runtime.device import Device
@@ -419,7 +420,7 @@ async def test_forget_phone_works_while_a_phone_plays(hass, setup_entry, lamp) -
 @pytest.mark.parametrize(
     ("register", "value", "command"),
     [
-        ("white_noise", 507, "33 75 01 fb 01"),
+        ("white_noise", 691, "33 75 01 b3 02"),
         ("white_noise", 0, "33 75 00"),
         ("white_noise_enabled", 1, "33 7a 00"),
         ("white_noise_enabled", 0, "33 7a 01"),
@@ -429,6 +430,28 @@ async def test_forget_phone_works_while_a_phone_plays(hass, setup_entry, lamp) -
 def test_speaker_commands(register: str, value: int, command: str) -> None:
     model = resolve_for(MODEL, protocol="1/3")
     assert intents.frames(model, intents.SetRegister(register, value)) == [_frame(command)]
+
+
+def test_white_noise_offers_every_sound_its_scenes_start_with() -> None:
+    model = resolve_for(MODEL, protocol="1/3")
+    [spec] = [each.spec for each in model.setting_operations if each.name == "white_noise"]
+    assert isinstance(spec, SelectSpec)
+    started = {scene_sound(scene.code) for scene in scenes("h6020").values()}
+    assert {number for _, number in spec.options} == started | {0}
+
+
+@pytest.mark.parametrize("lamp", ["H6020"], indirect=True)
+async def test_a_sound_not_listed_shows_its_number(hass, setup_entry, lamp) -> None:
+    lamp.bulk_settings[0x71] = bytes.fromhex("0102fb01")
+    await setup_entry(MODEL.sku)
+    entity = "select.govee_h6020_white_noise"
+    state = hass.states.get(entity)
+    assert state.state == "Sound 507" and state.attributes["options"][-1] == "Sound 507"
+    lamp.written.clear()
+    await call(hass, entity, "select_option", domain="select", option="Sound 507")
+    assert not [packet for packet in lamp.written if packet[:2] == b"\x33\x75"]
+    await call(hass, entity, "select_option", domain="select", option="thunderstorm")
+    assert _frame("33 75 01 b3 02") in lamp.written
 
 
 def test_speaker_records_report_the_white_noise_its_switch_and_the_volume() -> None:

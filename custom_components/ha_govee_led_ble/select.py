@@ -46,7 +46,7 @@ class GoveeRegisterSelect(GoveeEntity, SelectEntity):
         self._to_wire = dict(spec.options)
         self._attr_translation_key = spec.title
         self._attr_unique_id = f"{self.addr}_{control}"
-        self._attr_options = [name for name, _ in spec.options]
+        self._unlisted = spec.unlisted
         self._attr_entity_registry_visible_default = spec.visible_default
         self._attr_entity_registry_enabled_default = spec.enabled_default
 
@@ -60,12 +60,20 @@ class GoveeRegisterSelect(GoveeEntity, SelectEntity):
         )
 
     @property
+    def options(self) -> list[str]:
+        current = self.current_option
+        return [*self._to_wire, *([current] if current and current not in self._to_wire else [])]
+
+    @property
     def current_option(self) -> str | None:
         value = self._value(self._register)
-        return self._to_option.get(value) if isinstance(value, int) else None
+        if not isinstance(value, int):
+            return None
+        return self._to_option.get(value) or (self._unlisted(value) if self._unlisted else None)
 
     async def async_select_option(self, option: str) -> None:
-        await self._submit(SetRegister(self._register, self._to_wire[option]))
+        if option in self._to_wire:  # otherwise it is the unlisted value the lamp already has
+            await self._submit(SetRegister(self._register, self._to_wire[option]))
 
 
 class GoveeAppearanceSelect(GoveeAppearanceControl, SelectEntity):

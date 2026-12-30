@@ -9,7 +9,8 @@ For changes to existing installations, see [upgrade compatibility](compatibility
 - **H61E5:** Individual segments do not support Kelvin control.  Use RGB instead.
 - **H6093:** Protocols 1/2 and 2/1 do not report their appearance, so changes made elsewhere are not seen.
   Edits [start from the last look edited in Home Assistant](effect-studio.md#star-light-projector-h6093).
-- **H6020:** **White noise** lists another lamp's sounds, so a sound may not match its name.  A sound started by a scene may show as unknown.
+- **H6020:** **White noise** lists only the sounds its scenes use, named after those scenes, so the names may differ from the
+  lamp's own.  Any other sound playing shows as its number, such as Sound 512.
 - **White balance:** Home Assistant cannot reset the gains to the lamp's defaults.
 
 ## Brightness and segment controls
