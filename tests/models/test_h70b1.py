@@ -216,6 +216,36 @@ def test_one_colour_windmill_keeps_the_basic_pages_portions_and_centre(setting) 
         _uploaded({**windmill, setting: 3})
 
 
+@pytest.mark.parametrize(
+    ("content", "setting", "position", "names"),
+    [
+        (
+            {"family": 4, "style": 1},
+            "direction",
+            7,
+            {1: "Up", 2: "Down", 3: "Left", 4: "Right", 13: "Gather", 14: "Diffuse"},
+        ),
+        (
+            {"family": 2, "style": 4},
+            "middle_direction",
+            6,
+            {9: "Up-and-down Gathering", 10: "Left-and-right Gathering", 11: "Gathering/Diffusion"},
+        ),
+        ({"family": 4, "style": 1}, "point_shape", 8, {0: "Round", 1: "Rectangle", 2: "Rhomb"}),
+        ({"family": 3, "style": 1}, "trail", 7, {0: "None", 1: "Weak", 2: "Strong"}),
+    ],
+)
+def test_each_setting_word_sends_the_number_the_reference_gives_it(content, setting, position, names) -> None:
+    model = resolve_for(MODELS["H70B1"], firmware="1.00.28", hardware="3.04.01", protocol="1/1")
+    family = next(family for family in catalogue(model)["palette"]["effects"] if family["family"] == content["family"])
+    spec = next(spec for spec in family["settings"] if spec["name"] == setting)
+    sent = {
+        _uploaded({**content, "speed": 50, "palette": [[1, 2, 3]], setting: value})[position]: name
+        for value, name in enumerate(spec["options"], spec["min"])
+    }
+    assert sent == names
+
+
 def _png(*colours: tuple[int, int, int]) -> str:
     return base64.b64encode(png(list(colours), 20)).decode()
 

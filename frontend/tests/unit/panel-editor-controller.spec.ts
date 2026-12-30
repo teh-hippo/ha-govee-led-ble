@@ -153,7 +153,7 @@ test("a setting with a colour minimum leaves fewer colours at its default", () =
   const palette = source.palette!;
   palette.effects = [{
     ...palette.effects[0], family: 2,
-    settings: [{ name: "portions", label: "Equal Portions", min: 2, max: 10, default: 3, palette_min: 2 }],
+    settings: [{ name: "portions", label: "Quantity of equal parts", min: 2, max: 10, default: 3, palette_min: 2 }],
   }];
   const catalogue = decodeModelEffectCatalogue(source);
   const family = catalogue.palette!.effects[0];

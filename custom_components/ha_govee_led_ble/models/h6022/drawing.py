@@ -29,15 +29,15 @@ _ROTATION = (9, 10)
 _ACTION_NAMES = dict(
     enumerate(
         (
-            action_labels.FLASH,
+            action_labels.TWINKLE,
             action_labels.UP,
             action_labels.DOWN,
             action_labels.LEFT,
             action_labels.RIGHT,
             action_labels.UPPER_LEFT,
             action_labels.UPPER_RIGHT,
-            action_labels.LOWER_LEFT,
-            action_labels.LOWER_RIGHT,
+            action_labels.BOTTOM_LEFT,
+            action_labels.BOTTOM_RIGHT,
             action_labels.CLOCKWISE,
             action_labels.ANTICLOCKWISE,
         )

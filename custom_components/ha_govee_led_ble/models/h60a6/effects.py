@@ -158,14 +158,14 @@ PAINT = PaintSpec(
     speed=Slider(0, 100, 50),
     brightness=Slider(0, 100, 100),
     background_brightness=Slider(1, 100, 100),
-    styles=(
-        PaintStyle(1, "flash", "Flash"),
+    styles=(  # the keys are the names saved effects and automations store
+        PaintStyle(1, "flash", "Twinkle"),
         PaintStyle(2, "breathe", "Breathe"),
         PaintStyle(3, "clockwise", "Clockwise"),
         PaintStyle(4, "counter_clockwise", "Counterclockwise"),
-        PaintStyle(5, "contract", "Contract"),
-        PaintStyle(6, "expand", "Expand"),
-        PaintStyle(7, "cross", "Cross"),
+        PaintStyle(5, "contract", "Gather"),
+        PaintStyle(6, "expand", "Diffuse"),
+        PaintStyle(7, "cross", "Cross Straightforward"),
     ),
     # Centre, then five rings from the inside out, each in editor order.
     wire_indices=(

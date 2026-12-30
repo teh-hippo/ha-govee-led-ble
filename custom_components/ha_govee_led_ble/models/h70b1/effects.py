@@ -206,9 +206,10 @@ def _unwritten(_value: int) -> dict[str, Any]:
 
 _UP_DOWN = ("Up", "Down")
 _ON_OFF = ("Off", "On")
-_TRAIL = ("Off", "Weak", "Strong")
+_TRAIL = ("None", "Weak", "Strong")
 _COLOUR_CHOICES = ("Different color", "Same color")
-_CENTRES = ("Top left", "Top right", "Centre", "Bottom left", "Bottom right")
+_CENTRE_TITLE = "Mid-point Location"
+_CENTRES = ("Upper left", "Upper right", "Center", "Bottom left", "Bottom right")
 _CENTRE_POINTS = ((0, _ROWS - 1), (_COLUMNS - 1, _ROWS - 1), (_COLUMNS // 2, _ROWS // 2), (0, 0), (_COLUMNS - 1, 0))
 
 
@@ -232,7 +233,7 @@ def _frequency(default: int) -> _Setting:
 
 
 def _portions(default: int) -> _Setting:
-    return _Setting("Equal Portions", default, 2, 10, palette_min=_ADVANCED_SPIN_COLOURS)
+    return _Setting("Quantity of equal parts", default, 2, 10, palette_min=_ADVANCED_SPIN_COLOURS)
 
 
 def _block_length(default: int, high: int) -> _Setting:
@@ -417,9 +418,7 @@ _SPIN = _CurtainFamily(
             _WIRE.Windmill,
             {
                 "portions": _portions(3),
-                "centre": _Setting(
-                    "Effect Center Point", 2, 0, 4, _CENTRES, _centre, palette_min=_ADVANCED_SPIN_COLOURS
-                ),
+                "centre": _Setting(_CENTRE_TITLE, 2, 0, 4, _CENTRES, _centre, palette_min=_ADVANCED_SPIN_COLOURS),
             },
         ),
     ),
@@ -431,23 +430,24 @@ _SPIN = _CurtainFamily(
 _D = _WIRE.EffectDirection
 _POINTED = frozenset((_D.around_point, _D.into_point, _D.out_of_point))
 _POINT_SIZE = 3
+_SHAPES = ("Round", "Rectangle", "Rhomb")
 _POINT_NAMES = (
-    "Top left",
-    "Top",
-    "Top right",
-    "Left",
-    "Centre",
-    "Right",
+    "Upper left",
+    "Top center",
+    "Upper right",
+    "Left center",
+    "Center",
+    "Right center",
     "Bottom left",
-    "Bottom",
+    "Bottom center",
     "Bottom right",
 )
 
 
 def _point_settings(shape: int, point: int) -> dict[str, _Setting]:
     return {
-        "point_shape": _Setting("Point Shape", shape, 0, 2, ("Round", "Rectangle", "Diamond"), _unwritten),
-        "point": _Setting("Effect Center Point", point, 0, len(_POINT_NAMES) - 1, _POINT_NAMES, _unwritten),
+        "point_shape": _Setting("Shape", shape, 0, 2, _SHAPES, _unwritten),
+        "point": _Setting(_CENTRE_TITLE, point, 0, len(_POINT_NAMES) - 1, _POINT_NAMES, _unwritten),
     }
 
 
@@ -473,11 +473,11 @@ _DIRECTION_NAMES = {
     _D.down: "Down",
     _D.left: "Left",
     _D.right: "Right",
-    _D.to_middle_vertically: "Top and bottom to middle",
-    _D.to_middle_horizontally: "Sides to middle",
-    _D.around_point: "In and out around a point",
-    _D.into_point: "Into a point",
-    _D.out_of_point: "Out of a point",
+    _D.to_middle_vertically: "Up-and-down Gathering",
+    _D.to_middle_horizontally: "Left-and-right Gathering",
+    _D.around_point: "Gathering/Diffusion",
+    _D.into_point: "Gather",
+    _D.out_of_point: "Diffuse",
     _D.snake_from_bottom_left: "Snake from bottom left",
     _D.snake_from_top_left: "Snake from top left",
     _D.snake_from_top_right: "Snake from top right",
@@ -591,7 +591,7 @@ def _shapes(options: Any, content: Mapping[str, Any], _colours: _Colours, settin
 
 def _geometry_shape(index: int, shape: int, radius: int) -> dict[str, _Setting]:
     return {
-        f"shape_{index}": _Setting(f"Shape {index}", shape, 0, 2, ("Round", "Rectangle", "Rhomb"), _unwritten),
+        f"shape_{index}": _Setting(f"Shape {index}", shape, 0, 2, _SHAPES, _unwritten),
         f"radius_{index}": _Setting(f"Shape {index} Radius", radius, 3, 6, wire=_unwritten),
     }
 

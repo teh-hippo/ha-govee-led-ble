@@ -124,6 +124,15 @@ PALETTE_STYLES = (
     ),
 )
 
+PAINT_STYLES = (
+    ("H6072 H6076 H607C", "Breathe, Cycle, Down, Gradient, Twinkle, Up"),
+    ("H60A6", "Breathe, Clockwise, Counterclockwise, Cross Straightforward, Diffuse, Gather, Twinkle"),
+    (
+        "H1A42 H1A43 H1AB2 H605C H6097 H6099 H6102 H6117 H6125 H6127 H612A H6144 H617A H617C H617E H617F H618A H619A H61E5 H61F5 H66A0 H705A H705F H70C2",
+        "Breathe, Clockwise, Counterclockwise, Cycle, Gradient, Twinkle",
+    ),
+)
+
 
 def _variants(skus: str):
     return [variant for sku in skus.split() for variant in registry.MODELS[sku].variants]
@@ -135,6 +144,10 @@ def _music(variant: Resolved):
 
 def _parts(variant: Resolved):
     return [choices for mode in _music(variant) for choices in mode.parts.values()]
+
+
+def _paint_styles(variant: Resolved):
+    return variant.paint.styles if variant.paint else ()
 
 
 def _families(variant: Resolved):
@@ -155,6 +168,7 @@ _SHOWN = {
         PALETTE_STYLES,
         lambda variant: [style.label for group in _families(variant) for family in group for style in family.substyles],
     ),
+    "paint styles": (PAINT_STYLES, lambda variant: [style.label for style in _paint_styles(variant)]),
 }
 
 
@@ -167,6 +181,32 @@ def test_each_lamp_group_shows_the_app_names(kind):
     listed = [sku for skus, _names in table for sku in skus.split()]
     with_names = [sku for sku in registry.MODELS if any(shown(variant) for variant in _variants(sku))]
     assert sorted(listed) == sorted(with_names)
+
+
+_PAINT_NUMBERS = (
+    ("H6072 H6076 H607C", {9: "Up", 10: "Down"}),
+    (PAINT_STYLES[2][0], {9: "Clockwise", 10: "Counterclockwise"}),
+    (
+        "H60A6",
+        {
+            1: "Twinkle",
+            2: "Breathe",
+            3: "Clockwise",
+            4: "Counterclockwise",
+            5: "Gather",
+            6: "Diffuse",
+            7: "Cross Straightforward",
+        },
+    ),
+)
+
+
+@pytest.mark.parametrize(("skus", "names"), _PAINT_NUMBERS)
+def test_each_paint_name_has_the_number_the_reference_sends(skus, names):
+    for variant in _variants(skus):
+        if variant.paint:
+            shown = {style.code: style.label for style in _paint_styles(variant)}
+            assert names.items() <= shown.items(), variant.sku
 
 
 def _effect_lists(variant: Resolved):
