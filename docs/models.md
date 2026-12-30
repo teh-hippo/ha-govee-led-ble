@@ -94,7 +94,10 @@ What a lamp supplies must compare equal to itself: use module functions and froz
 | Steady colour | `StaticColour(write, read, agrees)`: how it is sent, what a reply says and when they agree |
 | Music effects, their start command or reply | `spec.music(effects, start)` and `read.music(reader)` |
 | Wait before each write of a music request | `spec.music(..., before_write_interval=seconds)` |
-| Wait before each write of one editor's or the scenes' requests, the first and the start included | `via.<upload or scene route>.with_before_write_interval(seconds)` |
+| Wait before each write of one editor's or the scenes' requests, the first and the start included | `via.<upload or scene route>(..., before_write_interval=seconds)` |
+| The same wait for layers drawn in Studio, required with a layers editor | `via.upload_then_start_as_scene(..., authored_before_write_interval=seconds)` |
+| Reply and wait of an action, lamp presets or an appearance edit that uploads | `upload=UploadTerms(reply, before_write_interval=seconds)` |
+| How long an upload's answer may take; every lamp states one | `spec.upload_answered_after_last_packet(seconds, packets)` or `spec.upload_answered_from_first_packet(seconds, packets)` |
 | Brightness algorithm in every layer of an authored layered effect | `via.<upload>.with_authored_brightness_algorithm(n)` |
 | One-value setting | `Setting(name, writer=..., spec=...)`; the name is the lamp's to choose |
 | Setting with several values | `OwnProtocol(settings=...)`, sent as `SetOwn` |

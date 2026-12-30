@@ -20,6 +20,7 @@ from custom_components.ha_govee_led_ble.models.product import Music, Operations,
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.static_colour import flagged, send_section_rgb
 from custom_components.ha_govee_led_ble.models.status import Read
+from custom_components.ha_govee_led_ble.models.upload_terms import UploadTerms
 from custom_components.ha_govee_led_ble.models.video import (
     Captures,
     PictureVideo,
@@ -80,17 +81,31 @@ def test_plain_music_sends_the_colour_the_lamp_states() -> None:
 
 def test_an_upload_takes_the_slots_the_lamp_states() -> None:
     assert Operations.upload_then_start(
-        slots=(3, 9), upload_reply="status", write_start=Operations.diy_selector, numbered=False, confirm_start=False
+        slots=(3, 9),
+        upload_reply="status",
+        write_start=Operations.diy_selector,
+        numbered=False,
+        confirm_start=False,
+        before_write_interval=0.0,
     ).route.destination_range == (3, 9)
     assert (
         Operations.upload_then_start(
-            fixed=800, upload_reply="status", write_start=Operations.diy_selector, numbered=False, confirm_start=False
+            fixed=800,
+            upload_reply="status",
+            write_start=Operations.diy_selector,
+            numbered=False,
+            confirm_start=False,
+            before_write_interval=0.0,
         ).route.destination_range
         is None
     )
     with pytest.raises(ValueError, match="DIY slots"):
         Operations.upload_then_start(
-            upload_reply="status", write_start=Operations.diy_selector, numbered=False, confirm_start=False
+            upload_reply="status",
+            write_start=Operations.diy_selector,
+            numbered=False,
+            confirm_start=False,
+            before_write_interval=0.0,
         )
 
 
@@ -252,10 +267,10 @@ def test_blank_screen_starts_on_the_detection_the_lamp_states(detection) -> None
     timers = BlankScreenTimerChoices(
         (LOW_BRIGHTNESS_DETECTION, SAME_TONE_DETECTION), (10,), (20,), SentDelay(5, 300, 10), SentDelay(120, 1800, 300)
     )
-    control = timed_blank_screen(detection, 10, 20, timers, start=True)
+    control = timed_blank_screen(detection, 10, 20, timers, evidence=ACK, start=True)
     assert control.policy.detection == detection.code
     with pytest.raises(ValueError, match="detection is not offered"):
-        timed_blank_screen(detection, 10, 20, timers._replace(detections=()), start=True)
+        timed_blank_screen(detection, 10, 20, timers._replace(detections=()), evidence=ACK, start=True)
 
 
 def test_the_logo_takes_the_least_brightness_its_lamp_states() -> None:
@@ -442,6 +457,7 @@ def test_a_white_preset_outside_the_lamps_range_is_refused() -> None:
         reorder=lambda *_: [],
         delete=lambda *_: [],
         combined=False,
+        upload=UploadTerms("status", before_write_interval=0.0),
     )
     white = KelvinRange(2700, 6500, palette_aliases=False)
     with pytest.raises(RefusedValueError, match="2700 to 6500 K"):

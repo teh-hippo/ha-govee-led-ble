@@ -56,6 +56,7 @@ def describe(
     scaled: bool = False,
     confirm_white: bool = False,
 ) -> Iterator[Declaration]:
+    yield spec.upload_answered_after_last_packet(seconds=6.0, packets=100)
     four = unit.protocol == "3/1" and unit.hardware.at_least("3.00.00")
     versioned = unit.firmware.at_least("1.06.00") and unit.hardware.at_least("1.00.02")
     white = via.kelvin(2000, 9000, direct_rgb=RGB_WHITE, palette_aliases=False)
@@ -89,6 +90,7 @@ def describe(
             palette_colours=(1, 8),
             confirm_start=False,
             upload_reply="status",
+            before_write_interval=0.0,
         ),
         confirm=read.mode,
         speed_names=(("Slow", "Medium", "Fast"), ("Slowest", "Slow", "Fast", "Fastest")),
@@ -106,18 +108,29 @@ def describe(
         keeps_colour=False,
         start_mode="energetic",
         upload_reply="status",
+        before_write_interval=0.0,
     )
     yield spec.design(
         unit.menu.palettes(choices.PALETTE, combined=True),
         via.upload_then_start(
-            slots=DIY_SLOTS, upload_reply="status", write_start=via.diy_selector, numbered=False, confirm_start=False
+            slots=DIY_SLOTS,
+            upload_reply="status",
+            write_start=via.diy_selector,
+            numbered=False,
+            confirm_start=False,
+            before_write_interval=0.0,
         ),
         confirm=read.mode,
     )
     yield spec.design(
         unit.menu.paint(15, choices.paint()),
         via.upload_then_start(
-            slots=DIY_SLOTS, upload_reply="status", write_start=via.diy_selector, numbered=False, confirm_start=False
+            slots=DIY_SLOTS,
+            upload_reply="status",
+            write_start=via.diy_selector,
+            numbered=False,
+            confirm_start=False,
+            before_write_interval=0.0,
         ),
         confirm=read.mode,
     )
@@ -147,6 +160,8 @@ def describe(
             write_start=via.scene_selector,
             numbered=False,
             confirm_start=False,
+            before_write_interval=0.0,
+            authored_before_write_interval=0.0,
         ),
         confirm=read.mode,
     )

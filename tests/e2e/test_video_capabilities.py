@@ -127,6 +127,7 @@ def test_selectable_video_catalogue(title, label, names, partial) -> None:
     )
 
     def selectable(unit, spec, via, read):
+        yield spec.upload_answered_after_last_packet(seconds=6.0, packets=100)
         yield spec.light(
             power=via.power,
             confirm_rgb=None,

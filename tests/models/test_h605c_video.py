@@ -39,6 +39,7 @@ from tests.studio_client import SESSION, live, ws
 
 
 def _inline(unit, spec, via, read, *, three=True):
+    yield spec.upload_answered_after_last_packet(seconds=6.0, packets=100)
     yield spec.light(
         power=via.power,
         rgb=SECTIONED,

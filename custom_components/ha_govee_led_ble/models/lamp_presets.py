@@ -1,12 +1,13 @@
 """Lamp-owned inventories are independent of the Home Assistant effect library."""
 
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, replace
+from dataclasses import dataclass, field, replace
 from typing import Any
 
 from ..protocol.converters import KelvinRange, Rgb
 from ..protocol.transport import Upload
 from .editing import RefusedValueError
+from .upload_terms import UploadTerms
 
 
 @dataclass(frozen=True, slots=True)
@@ -38,7 +39,8 @@ class DevicePresets:
     add: Callable[[tuple[LampPreset, ...], PresetValue], tuple[tuple[LampPreset, ...], list[bytes]]]
     reorder: Callable[[tuple[LampPreset, ...], tuple[LampPreset, ...]], list[bytes]]  # current, then wanted
     delete: Callable[[tuple[LampPreset, ...], int], list[bytes]]
-    combined: bool  # answered in the frames that otherwise carry combined status
+    upload: UploadTerms = field(kw_only=True)  # an edit's
+    combined: bool = field(kw_only=True)  # answered in the frames that otherwise carry combined status
 
 
 @dataclass(frozen=True, slots=True)

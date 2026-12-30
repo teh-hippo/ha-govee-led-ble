@@ -181,21 +181,23 @@ def _scene(param: bytes, pages: Sequence[SpeedPage], option: int | None) -> Uplo
     return layered_scene(param, pages, option, compose=True)
 
 
-SCENES = SceneRoute(
-    scene_formats=frozenset(),
-    uploads=True,
-    selects_every_scene=False,
-    palette_colours=None,
-    confirm_start=False,
-    upload_reply="status",
-    operations=frozenset({SceneOperation.PLAIN, SceneOperation.COMPOSE}),
-    compose=_scene,
-    recolouring=SceneColours(
-        offsets=range(0, 331, 30),
-        start=0,
-        by_type={SceneType.COMPOSE: RIPPLE_SCENE},
-    ),
-)
+def scene_route(before_write_interval: float) -> SceneRoute:
+    return SceneRoute(
+        scene_formats=frozenset(),
+        uploads=True,
+        selects_every_scene=False,
+        palette_colours=None,
+        confirm_start=False,
+        upload_reply="status",
+        operations=frozenset({SceneOperation.PLAIN, SceneOperation.COMPOSE}),
+        compose=_scene,
+        recolouring=SceneColours(
+            offsets=range(0, 331, 30),
+            start=0,
+            by_type={SceneType.COMPOSE: RIPPLE_SCENE},
+        ),
+        before_write_interval=before_write_interval,
+    )
 
 
 @dataclass(frozen=True)

@@ -58,6 +58,7 @@ def _picker_palettes(unit: Unit) -> bool:
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    yield spec.upload_answered_after_last_packet(seconds=6.0, packets=100)
     fw, pair = unit.firmware, unit.protocol
     ten = pair in ("10/1", "10/2")
     upload = (
@@ -67,7 +68,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             write_start=via.diy_selector,
             numbered=False,
             confirm_start=False,
-        ).with_before_write_interval(0.0, authored=None)
+            before_write_interval=0.0,
+        )
         if ten
         else via.counted_upload_then_start(
             slots=DIY_SLOTS,
@@ -75,7 +77,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             write_start=via.diy_selector,
             numbered=False,
             confirm_start=False,
-        ).with_before_write_interval(0.12, authored=0.12)
+            before_write_interval=0.12,
+        )
     )
     white = via.kelvin(2000, 9000, direct_rgb=RGB_WHITE, palette_aliases=False)
 
@@ -109,7 +112,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
                 compose=None,
                 confirm_start=False,
                 upload_reply="status",
-            ).with_before_write_interval(scene_wait),
+                before_write_interval=scene_wait,
+            ),
             confirm=read.mode,
             speed_names=(),
             start=via.scene_selector,
@@ -122,6 +126,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
                 operations=EVERY_SCENE_OPERATION,
                 scene_formats=ANY_FORMAT,
                 selects_every_scene=True,
+                before_write_interval=0.0,
             ),
             confirm=read.mode,
             speed_names=(),
@@ -135,6 +140,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
                 operations=frozenset({SceneOperation.PLAIN}),
                 scene_formats=frozenset(),
                 selects_every_scene=False,
+                before_write_interval=0.0,
             ),
             confirm=read.mode,
             speed_names=(),

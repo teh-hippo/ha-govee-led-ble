@@ -44,6 +44,7 @@ def paced(product: Product, pacing: Pacing) -> Product:
 
 
 def _pair(unit, spec, via, read, *, size=2, grouped=False, page=3, music_only=False):
+    yield spec.upload_answered_after_last_packet(seconds=6.0, packets=100)
     yield spec.music(
         _PAIR_MUSIC.programmes,
         _PAIR_MUSIC.start,
@@ -54,6 +55,7 @@ def _pair(unit, spec, via, read, *, size=2, grouped=False, page=3, music_only=Fa
         keeps_colour=False,
         start_mode="energetic",
         upload_reply=None,
+        before_write_interval=0.0,
     )
     if music_only:
         yield spec.light(

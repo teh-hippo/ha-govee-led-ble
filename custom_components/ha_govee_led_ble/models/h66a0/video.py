@@ -165,4 +165,5 @@ CALIBRATE_WHITE_BALANCE = Action(
     completion=Completion(_calibration_finished, within=15.0),
     rearranges=False,
     button=True,
+    upload=None,
 )

@@ -10,7 +10,6 @@ from ..protocol.writers import standard_commands, video_settings
 from .authoring import Slider
 from .status import ReadName
 from .vocab import (
-    ACK,
     BlankDetection,
     BlankScreenPolicy,
     BlankScreenTimerChoices,
@@ -293,13 +292,19 @@ class BlackBorderControl:
 
 
 def timed_blank_screen(
-    detection: BlankDetection, low_brightness: int, same_tone: int, timers: BlankScreenTimerChoices, *, start: bool
+    detection: BlankDetection,
+    low_brightness: int,
+    same_tone: int,
+    timers: BlankScreenTimerChoices,
+    *,
+    evidence: Evidence,
+    start: bool,
 ) -> BlankScreenControl:
     """The blank-screen policy the lamp starts with, and the delay for each detection."""
     policy = BlankScreenPolicy(detection.code, low_brightness, same_tone)
     if policy.detection not in {detection.code for detection in timers.detections}:
         raise ValueError("the default blank-screen detection is not offered")
-    return BlankScreenControl(policy, timers, encode=_TimedBlankScreen(timers), evidence=ACK, start=start)
+    return BlankScreenControl(policy, timers, encode=_TimedBlankScreen(timers), evidence=evidence, start=start)
 
 
 @dataclass(frozen=True)

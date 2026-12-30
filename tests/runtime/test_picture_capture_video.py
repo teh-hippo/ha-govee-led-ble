@@ -37,6 +37,7 @@ _FORGETFUL = replace(CAPTURE_REGION_VIDEO, fresh=replace(CAPTURE_REGION_VIDEO.fr
 
 
 def _picture(unit, spec, via, read, *, settings=False):
+    yield spec.upload_answered_after_last_packet(seconds=6.0, packets=100)
     yield spec.light(
         power=via.power,
         rgb=SECTIONED,
@@ -51,7 +52,7 @@ def _picture(unit, spec, via, read, *, settings=False):
         _FORGETFUL,
         sound=True,
         edges=via.edge_levels(preserve_pair=False, editor=Slider(1, 100, 50), confirm=ACK) if settings else None,
-        blank_screen=via.blank_screen(SAME_TONE_DETECTION, 10, 120, BLANK_SCREEN_TIMERS, start=False)
+        blank_screen=via.blank_screen(SAME_TONE_DETECTION, 10, 120, BLANK_SCREEN_TIMERS, evidence=ACK, start=False)
         if settings
         else None,
         border=None,

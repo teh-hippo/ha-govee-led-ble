@@ -65,7 +65,9 @@ If an existing strip is unavailable, check that the adapter or proxy receives th
 
 A lamp reporting a version that is not a number now finishes setup, reading it as 0.
 H61E5, H61F5, H1A42, H1A43, H1AB2, H612A and H7046 keep their known light count when they report 0x1000 or more; other lamps read the count as reported.
-An upload's acknowledgement may arrive up to 3 s for every four packets after the first packet is written.
+An upload's acknowledgement may arrive up to 6 s after the last packet, and 6 s longer for every 100 packets in the whole request.
+H6102 below firmware 1.03.01 has 3 s for every four packets, counted from the first.
+After an upload is left unanswered, the next request reconnects instead of failing.
 A segment read accepts whichever page the lamp returns.
 A lamp following a day-sync schedule no longer raises an unexpected-message notice.
 

@@ -12,6 +12,7 @@ from ..actions import Action
 from ..appearance import Appearance, AppearanceControl, AppearanceEdit, LightSource, SettingEdit, SourceEdit
 from ..product import Setting
 from ..status import Read
+from ..upload_terms import UploadTerms
 from ..vocab import NumberSpec, SelectSpec, SwitchSpec
 from .status import PROJECTION
 
@@ -273,7 +274,12 @@ def scene(param: bytes) -> Upload:
 
 
 DISCONNECT_SPEAKER = Action(
-    "disconnect_speaker", disconnect_speaker, while_reported="bluetooth_speaker", rearranges=False, button=True
+    "disconnect_speaker",
+    disconnect_speaker,
+    while_reported="bluetooth_speaker",
+    rearranges=False,
+    button=True,
+    upload=None,
 )
 SWITCHES = {
     name: Setting(
@@ -301,7 +307,7 @@ APPEARANCE = Appearance(
     observe=observed,
     edit=edit,
     activate=activate,
-    upload_reply="status",
+    upload=UploadTerms("status", before_write_interval=0.0),
     controls=CONTROLS,
 )
 # Stars, flicker and movement on; aurora green and blue, unsplit; then the colours the channels start with.

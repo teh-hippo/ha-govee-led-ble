@@ -196,9 +196,10 @@ The lamp determines the wire format.  Changing the cipher in Home Assistant alon
 - A subscribe or write that takes more than 10 s fails and ends the link.
 - A write Bluetooth refuses while the link stays up is sent again up to three times, 0.1 s apart.  One that timed out or
   lost the link may have arrived, so it is never repeated.
-- One request runs at a time, waiting as long as the lamp's `Pacing` states for a write's answer or a read's.  An
-  upload's answer may take 3 s for every four packets, counted from the first.  Answers carry no transaction ID but arrive
-  in order.  A late answer is dropped, and the next request of that kind waits for it first.
+- One request runs at a time, waiting as long as the lamp's `Pacing` states for a write's answer or a read's.  The lamp
+  states separately how long an upload's answer may take.  Answers carry no transaction ID but arrive in order.  A late
+  answer is dropped, and the next request of that kind waits for it first.
+- An upload left unanswered ends the link, so the next request starts on a new one and cannot take the old answer.
 - More than ten unanswered reads in a row end the link.
 - When requests queue for the same control, only the latest is sent.  Cancelling withdraws only an unsent request.
 

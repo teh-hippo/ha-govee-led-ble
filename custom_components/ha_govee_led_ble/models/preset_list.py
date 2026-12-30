@@ -8,6 +8,7 @@ from ..protocol.frame import child, parse, rgb_node, schema_root, serialize, ser
 from ..protocol.transport import BODY_SIZE, BULK_PREFIX, COMMAND_PREFIX, QUERY_PREFIX, Transfer, Upload
 from ..protocol.writers.effect_bodies import Subtype
 from .lamp_presets import DevicePresets, LampPreset, PresetValue, SegmentColours, StoredScene
+from .upload_terms import UploadTerms
 
 _WIRE = schema_root("lamp_presets")
 COLOUR, SCENE, _SEGMENTS = 0, 1, 2
@@ -189,11 +190,11 @@ def _add_whole(current: tuple[LampPreset, ...], value: PresetValue) -> tuple[tup
     return _add(current, value)
 
 
-def preset_list(*, limit: int) -> DevicePresets:
+def preset_list(*, limit: int, upload: UploadTerms) -> DevicePresets:
     """Read in one combined reply; it can also hold section colours."""
-    return DevicePresets(limit, _whole_list, _decode, _add, _reorder, _delete, combined=True)
+    return DevicePresets(limit, _whole_list, _decode, _add, _reorder, _delete, upload=upload, combined=True)
 
 
-def paged_presets(*, limit: int) -> DevicePresets:
+def paged_presets(*, limit: int, upload: UploadTerms) -> DevicePresets:
     """Read as a count and then pages of colours and scenes."""
-    return DevicePresets(limit, _next_page, _decode_pages, _add_whole, _reorder, _delete, combined=False)
+    return DevicePresets(limit, _next_page, _decode_pages, _add_whole, _reorder, _delete, upload=upload, combined=False)

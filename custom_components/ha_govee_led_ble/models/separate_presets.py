@@ -8,6 +8,7 @@ from ..protocol.transport import BODY_SIZE, COMMAND_PREFIX, QUERY_PREFIX, Transf
 from ..protocol.writers.effect_bodies import Subtype
 from .lamp_presets import DevicePresets, LampPreset, PresetValue, SegmentColours, StoredScene
 from .preset_list import COLOUR, COLOUR_BYTES, SCENE, colour_preset, describe, scene_preset, store
+from .upload_terms import UploadTerms
 
 _WIRE = schema_root("lamp_presets")
 SCENE_CODE_BYTES = 2
@@ -46,6 +47,7 @@ def separate_presets(
     music_code_bytes: int,
     stored: Callable[[Upload], Upload],
     scene_sound: Callable[[int], int],
+    upload: UploadTerms,
 ) -> DevicePresets:
     """`stored` gives the form a preset keeps a scene in, where that differs from playing it,
     and `scene_sound` the sound it keeps with a scene's code.
@@ -118,4 +120,4 @@ def separate_presets(
             return [_frame(COMMAND_PREFIX, operations.delete, record.payload[:SCENE_CODE_BYTES])]
         return _colour_list(split(current[:index] + current[index + 1 :])[0])
 
-    return DevicePresets(colours + scenes, request, decode, add, reorder, delete, combined=False)
+    return DevicePresets(colours + scenes, request, decode, add, reorder, delete, upload=upload, combined=False)

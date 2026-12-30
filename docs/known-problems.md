@@ -30,6 +30,6 @@ For changes to existing installations, see [upgrade compatibility](compatibility
   Hold mode can prevent DreamView from connecting to a member.  Release the member's Bluetooth connection first.
 - **Other controllers:** While a phone or another controller holds a lamp's Bluetooth connection, Home Assistant may be unable to connect.  Close the other connection first.
 - **H6159 and H6182:** Features that require a firmware version stay unavailable until the lamp reports it.
-- **Large uploads:** An upload fails if the lamp takes longer than three seconds for every four packets to acknowledge it.
+- **Large uploads:** An upload fails if the lamp does not acknowledge it in the [time its model allows](compatibility.md).  Try again; the next request reconnects.
 - **Four-zone video:** A partial change needs the lamp to report its current mode.  Avoid changing the lamp from another controller while applying an update.
 - **Picture and capture video:** If the current picture or softness is unknown or invalid, select all settings together.

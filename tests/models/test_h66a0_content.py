@@ -12,7 +12,7 @@ from custom_components.ha_govee_led_ble.models.vocab import EffectKind
 from custom_components.ha_govee_led_ble.runtime.commands import UnansweredError
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from tests.fake_lamp import ADDRESS, Speaks, frame, heard
-from tests.identified import resolve_for
+from tests.identified import answered_within, resolve_for
 from tests.lamps.connection import PACING
 
 PRODUCT = MODELS["H66A0"]
@@ -49,9 +49,9 @@ async def test_late_upload_ack_cannot_start_another_grouped_template(hass, lamp,
         Device(
             hass,
             ADDRESS,
-            replace(
-                PRODUCT,
-                connection=replace(PRODUCT.connection, pacing=replace(PACING, reply=0.1, read=0.03)),
+            answered_within(
+                replace(PRODUCT, connection=replace(PRODUCT.connection, pacing=replace(PACING, reply=0.1, read=0.03))),
+                0.5,
             ),
         )
     )
@@ -78,12 +78,13 @@ async def test_late_upload_ack_cannot_start_another_grouped_template(hass, lamp,
         task = asyncio.create_task(device.submit(second))
         try:
             await asyncio.wait_for(final.wait(), 2)
+            client.notify(accepted)  # and again, while the second waits
             await asyncio.sleep(0)
             assert not any(packet.startswith(selector) for packet in lamp.written)
             lamp.clients[-1].notify(accepted)
             assert await task
             assert [packet[3:5] for packet in lamp.written if packet.startswith(selector)] == [b"\xf8\x01"]
-            assert lamp.clients == [client]
+            assert lamp.clients[-1] is not client
         finally:
             task.cancel()
             await asyncio.gather(task, return_exceptions=True)

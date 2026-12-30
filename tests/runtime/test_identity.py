@@ -31,6 +31,7 @@ def _advertising(*ids: ProtocolId) -> dict[int, bytes]:
 
 
 def _describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    yield spec.upload_answered_after_last_packet(seconds=6.0, packets=100)
     yield spec.light(
         power=via.power,
         brightness=via.percent(confirm=read.brightness),

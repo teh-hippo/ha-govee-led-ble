@@ -48,6 +48,7 @@ _ACCUMULATION = choices.editor("accumulation")
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    yield spec.upload_answered_after_last_packet(seconds=6.0, packets=100)
     yield spec.brush(RED)
     levels = unit.protocol in ("1/2", "1/3")
     split = levels or unit.protocol == "1/0"
@@ -107,6 +108,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             palette_colours=None,
             confirm_start=False,
             upload_reply="status",
+            before_write_interval=0.0,
         ),
         confirm=read.mode,
         speed_names=(("Slow", "Medium", "Fast"), ("Slowest", "Slow", "Fast", "Fastest")),
@@ -116,14 +118,24 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.design(
         unit.menu.native_diy(_NATIVE),
         via.upload_then_start(
-            fixed=254, upload_reply="status", write_start=via.diy_selector, numbered=False, confirm_start=False
+            fixed=254,
+            upload_reply="status",
+            write_start=via.diy_selector,
+            numbered=False,
+            confirm_start=False,
+            before_write_interval=0.0,
         ).sent_as("a3"),
         confirm=read.mode,
     )
     yield spec.design(
         unit.menu.native_paint,
         via.upload_then_start(
-            fixed=254, upload_reply="status", write_start=via.diy_selector, numbered=False, confirm_start=False
+            fixed=254,
+            upload_reply="status",
+            write_start=via.diy_selector,
+            numbered=False,
+            confirm_start=False,
+            before_write_interval=0.0,
         ).sent_as("a4"),
         confirm=read.mode,
     )
@@ -141,6 +153,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
 
 def _accumulation(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    yield spec.upload_answered_after_last_packet(seconds=6.0, packets=100)
     yield spec.layout(lights=133)
     yield spec.light(
         power=via.power,
@@ -171,6 +184,7 @@ def _accumulation(unit: Unit, spec: Specification, via: Operations, read: Report
             palette_colours=None,
             confirm_start=False,
             upload_reply="status",
+            before_write_interval=0.0,
         ),
         confirm=read.mode,
         speed_names=(("Slow", "Medium", "Fast"), ("Slowest", "Slow", "Fast", "Fastest")),
@@ -180,7 +194,12 @@ def _accumulation(unit: Unit, spec: Specification, via: Operations, read: Report
     yield spec.design(
         unit.menu.accumulation(_ACCUMULATION),
         via.upload_then_start(
-            fixed=254, upload_reply="status", write_start=via.diy_selector, numbered=False, confirm_start=False
+            fixed=254,
+            upload_reply="status",
+            write_start=via.diy_selector,
+            numbered=False,
+            confirm_start=False,
+            before_write_interval=0.0,
         ).sent_as("a3"),
         confirm=read.mode,
     )

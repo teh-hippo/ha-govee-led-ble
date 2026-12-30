@@ -48,6 +48,7 @@ from tests.runtime.products import pair
 
 
 def _bulb(unit, spec, via, read, *, layout=colour_from_mode_reply):
+    yield spec.upload_answered_after_last_packet(seconds=6.0, packets=100)
     yield spec.light(
         rgb=StaticColour(whole_colour.static_colour, layout, white_or_its_reported_rgb),
         white=via.kelvin(2000, 9000, direct_rgb=RGB_WHITE, palette_aliases=False),

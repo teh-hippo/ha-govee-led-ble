@@ -95,6 +95,7 @@ def _music_product(
     threshold: str = "2.00.00",
 ) -> Product:
     def describe(unit, spec, via, read):
+        yield spec.upload_answered_after_last_packet(seconds=6.0, packets=100)
         selected = from_threshold if from_threshold is not None and unit.firmware.at_least(threshold) else music
         yield spec.light(
             power=via.power,
@@ -141,7 +142,13 @@ def _music_product(
         yield spec.design(
             unit.menu.layers(twinkles),
             via.upload_then_start_as_scene(
-                default=402, upload_reply="status", write_start=via.diy_selector, numbered=False, confirm_start=False
+                default=402,
+                upload_reply="status",
+                write_start=via.diy_selector,
+                numbered=False,
+                confirm_start=False,
+                before_write_interval=0.0,
+                authored_before_write_interval=0.0,
             ),
             confirm=read.mode,
         )
@@ -158,6 +165,7 @@ def _music_product(
             keeps_colour=False,
             start_mode=modes[0].slug,
             upload_reply="status",
+            before_write_interval=0.0,
         )
         yield spec.reports(read.mode)
 
@@ -295,6 +303,7 @@ def test_black_border_profile_is_optional_typed_and_admitted_by_wifi_firmware() 
         compile_content(BORDER_VIDEO, {"kind": "video", "mode": "movie", "black_border": 1})
 
     def describe(unit, spec, via, read):
+        yield spec.upload_answered_after_last_packet(seconds=6.0, packets=100)
         yield spec.light(
             power=via.power,
             confirm_rgb=None,
@@ -787,6 +796,7 @@ def test_a_route_that_fixes_its_start_code_is_what_the_record_expects() -> None:
                     write_start=Operations.diy_selector,
                     numbered=False,
                     confirm_start=False,
+                    before_write_interval=0.0,
                 ),
             )
             if item is palette
@@ -898,6 +908,7 @@ def test_combined_palettes_are_offered_only_where_the_lamp_lists_them() -> None:
             write_start=Operations.diy_selector,
             numbered=False,
             confirm_start=False,
+            before_write_interval=0.0,
         ),
         confirm=Reports.mode,
     )
@@ -910,6 +921,7 @@ def test_combined_palettes_are_offered_only_where_the_lamp_lists_them() -> None:
 @pytest.mark.parametrize("firmware", ["1.02.02", "1.02.03"])
 def test_firmware_decides_combined_palettes_without_changing_music(firmware: str) -> None:
     def describe(unit, spec, via, read):
+        yield spec.upload_answered_after_last_packet(seconds=6.0, packets=100)
         yield spec.light(
             power=via.power,
             confirm_rgb=None,
@@ -928,6 +940,7 @@ def test_firmware_decides_combined_palettes_without_changing_music(firmware: str
             keeps_colour=False,
             start_mode=STANDARD_MUSIC_MODES[0].slug,
             upload_reply=None,
+            before_write_interval=0.0,
         )
         yield spec.design(
             unit.menu.palettes(STRIP_PALETTE, combined=unit.firmware.at_least("1.02.03")),
@@ -937,6 +950,7 @@ def test_firmware_decides_combined_palettes_without_changing_music(firmware: str
                 write_start=via.diy_selector,
                 numbered=False,
                 confirm_start=False,
+                before_write_interval=0.0,
             ),
             confirm=read.mode,
         )

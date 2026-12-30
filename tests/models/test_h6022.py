@@ -17,13 +17,12 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     PaletteDiy,
     Scene,
     SetRegister,
-    before_write_interval,
     frames,
 )
 from custom_components.ha_govee_led_ble.runtime.operations import requested_fields
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from tests.fake_lamp import frame
-from tests.identified import resolve_for
+from tests.identified import before_write_interval, resolve_for
 
 MODEL = resolve_for(MODELS["H6022"], protocol="1/1")
 _WIRE = schema_root(MODEL.schema)

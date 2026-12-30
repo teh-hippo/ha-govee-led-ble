@@ -5,6 +5,7 @@ from dataclasses import replace
 from ...protocol.frame import schema_root
 from ...protocol.transport import Upload
 from ..separate_presets import separate_presets
+from ..upload_terms import UploadTerms
 from .scenes import scene_sound
 
 _STORED_SCENE = 5
@@ -21,4 +22,5 @@ PRESETS = separate_presets(
     music_code_bytes=1,
     stored=_stored,
     scene_sound=scene_sound,
+    upload=UploadTerms("status", before_write_interval=0.0),
 )

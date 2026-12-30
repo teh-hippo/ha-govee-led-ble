@@ -36,6 +36,30 @@ SHARED_FACTS: dict[tuple[str, str, str], str] = {
 }
 
 
+PACKAGE = SHARED.parent
+# The only numbers the code that talks to lamps may hold.  One that a lamp could differ on is stated by the lamp.
+RUNTIME_NUMBERS = {
+    # How this integration treats Bluetooth and Home Assistant, whatever the lamp.
+    "DISCONNECT_TIMEOUT",
+    "GATT_TIMEOUT",
+    "MAX_CONSECUTIVE_MISSES",
+    "PROTOCOL_ID_WAIT",
+    "VALIDATION_CONNECT_TIMEOUT",
+    "_CONFIRMATION_ATTEMPTS",
+    "_CONNECTIONS",
+    "_LIMIT",
+    "_RELEASE_POLL",
+    "_RESENDS",
+    "_RESEND_INTERVAL",
+    "_STALE_CODES",
+    # How a message is laid out.
+    "_SIGNED_CODE_LIMIT",
+    "_STATUS_BYTES",
+    "_UPLOAD_ACK_STATUS_END",
+    "_VERSION_TRIM",
+}
+
+
 def _default(value: ast.expr) -> str:
     if isinstance(value, ast.Call) and ast.unparse(value.func) == "field":
         stated = {keyword.arg: keyword.value for keyword in value.keywords}
@@ -72,3 +96,17 @@ def test_shared_declarations_never_choose_for_a_lamp() -> None:
         if (value := _default(stated)) not in NOT_OFFERED
     }
     assert found == SHARED_FACTS, "a lamp must state its own choice; only leave out what it does not offer"
+
+
+def _numbers(tree: ast.Module) -> Iterator[str]:
+    for item in tree.body:
+        if isinstance(item, ast.Assign | ast.AnnAssign) and item.value is not None:
+            targets = item.targets if isinstance(item, ast.Assign) else [item.target]
+            if any(type(part.value) in (int, float) for part in ast.walk(item.value) if isinstance(part, ast.Constant)):
+                yield from (part.id for each in targets for part in ast.walk(each) if isinstance(part, ast.Name))
+
+
+def test_runtime_holds_no_number_a_lamp_could_differ_on() -> None:
+    paths = (*(PACKAGE / "runtime").rglob("*.py"), PACKAGE / "coordinator.py")
+    found = {name for path in paths for name in _numbers(ast.parse(path.read_text()))}
+    assert found - {"_LOGGER"} == RUNTIME_NUMBERS, "if a lamp could need another value, the lamp states it"

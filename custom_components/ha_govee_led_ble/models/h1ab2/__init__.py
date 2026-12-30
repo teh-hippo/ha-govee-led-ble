@@ -21,6 +21,7 @@ from ..vocab import (
     SelectSpec,
     Span,
     SwitchSpec,
+    UploadTerms,
     colour_from_section_pages,
     send_section_rgb_and_kelvin,
     white_or_its_reported_rgb,
@@ -78,6 +79,7 @@ SCENE_COLOURS = SceneColours(
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    yield spec.upload_answered_after_last_packet(seconds=6.0, packets=100)
     yield spec.brush(RED)
     wait_on_1x = 0.12 if unit.hardware_1x else 0.0
     wait_on_1x_or_2_01 = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
@@ -161,15 +163,14 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             compose=composed_scene,
             confirm_start=False,
             upload_reply="status",
-        )
-        .with_recolouring(SCENE_COLOURS)
-        .with_before_write_interval(wait_on_1x_or_2_01),
+            before_write_interval=wait_on_1x_or_2_01,
+        ).with_recolouring(SCENE_COLOURS),
         confirm=read.mode,
         speed_names=(("Slow", "Medium", "Fast"), ("Slowest", "Slow", "Fast", "Fastest")),
         start=via.scene_selector,
         edited_start=via.scene_selector,
     )
-    yield spec.device_presets(limit=6)
+    yield spec.device_presets(limit=6, upload=UploadTerms("status", before_write_interval=0.0))
     yield spec.reports(read.music(described_music))
     yield spec.music(
         music,
@@ -181,6 +182,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         keeps_colour=False,
         start_mode="energetic",
         upload_reply="status",
+        before_write_interval=0.0,
     )
     yield spec.sync(
         via.music_group,
@@ -196,6 +198,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             write_start=via.diy_selector,
             numbered=False,
             confirm_start=False,
+            before_write_interval=0.0,
         ),
         confirm=read.mode,
     )
@@ -207,7 +210,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             write_start=via.diy_selector,
             numbered=False,
             confirm_start=False,
-        ).with_before_write_interval(wait_on_1x, authored=wait_on_1x),
+            before_write_interval=wait_on_1x,
+        ),
         confirm=read.mode,
     )
     layers = via.upload_then_start_as_scene(
@@ -216,7 +220,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         write_start=via.scene_selector,
         numbered=False,
         confirm_start=False,
-    ).with_before_write_interval(wait_on_1x, authored=wait_on_1x)
+        before_write_interval=wait_on_1x,
+        authored_before_write_interval=wait_on_1x,
+    )
     yield spec.design(unit.menu.layers(templates), layers, confirm=read.mode)
     yield spec.design(
         unit.menu.accumulation(NATIVE),
@@ -226,6 +232,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             write_start=via.diy_selector,
             numbered=False,
             confirm_start=False,
+            before_write_interval=0.0,
         ).sent_as("a3"),
         confirm=read.mode,
     )

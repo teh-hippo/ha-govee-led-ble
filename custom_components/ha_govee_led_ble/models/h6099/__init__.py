@@ -93,6 +93,7 @@ SCENE_COLOURS = SceneColours(
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    yield spec.upload_answered_after_last_packet(seconds=6.0, packets=100)
     yield spec.brush(RED)
     white = via.kelvin(2000, 9000, palette_aliases=True, direct_rgb=RGB_WHITE)
     colour = white_swatch_sent_as_kelvin(
@@ -177,9 +178,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             compose=None,
             confirm_start=False,
             upload_reply="status",
-        )
-        .with_recolouring(SCENE_COLOURS)
-        .with_before_write_interval(wait_on_1x_or_2_01),
+            before_write_interval=wait_on_1x_or_2_01,
+        ).with_recolouring(SCENE_COLOURS),
         confirm=read.mode,
         speed_names=(("Slow", "Medium", "Fast"), ("Slowest", "Slow", "Fast", "Fastest")),
         start=via.scene_selector,
@@ -196,6 +196,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         keeps_colour=False,
         start_mode="energetic",
         upload_reply="status",
+        before_write_interval=0.0,
     )
     yield spec.video(
         (("movie", "Movie"), ("game", "Game")),
@@ -207,7 +208,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             confirm=Read.RELATIVE_BRIGHTNESS,
         ),
         white_balance=WHITE_BALANCE,
-        blank_screen=via.blank_screen(SAME_TONE_DETECTION, 10, 300, BLANK_SCREEN_TIMERS, start=False),
+        blank_screen=via.blank_screen(SAME_TONE_DETECTION, 10, 300, BLANK_SCREEN_TIMERS, evidence=ACK, start=False),
         border=via.black_border(start=False) if unit.wifi_firmware.at_least("1.00.11") else None,
         confirm=read.mode,
         mode_settings=frozenset({VideoSetting.CAPTURE_REGION, VideoSetting.SATURATION}),
@@ -226,6 +227,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             write_start=via.diy_selector,
             numbered=False,
             confirm_start=False,
+            before_write_interval=0.0,
         ),
         confirm=read.mode,
     )
@@ -237,7 +239,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             write_start=via.diy_selector,
             numbered=False,
             confirm_start=False,
-        ).with_before_write_interval(wait_on_1x, authored=wait_on_1x),
+            before_write_interval=wait_on_1x,
+        ),
         confirm=read.mode,
     )
     yield spec.design(
@@ -248,7 +251,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             write_start=via.scene_selector,
             numbered=False,
             confirm_start=False,
-        ).with_before_write_interval(wait_on_1x, authored=wait_on_1x),
+            before_write_interval=wait_on_1x,
+            authored_before_write_interval=wait_on_1x,
+        ),
         confirm=read.mode,
     )
 

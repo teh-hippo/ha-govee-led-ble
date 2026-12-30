@@ -5,8 +5,11 @@ from collections.abc import Callable, Mapping
 from dataclasses import replace
 from typing import Any, cast
 
+from ...models.appearance import SettingEdit, SourceEdit
 from ...models.effects import WAIT_AS_SCENES
 from ...models.product import Resolved
+from ...models.scenes import SceneRoute
+from ...models.upload_terms import UploadTerms
 from ...models.vocab import (
     ACK,
     Capability,
@@ -119,24 +122,41 @@ def _route(m: Resolved, intent: Intent) -> EffectRoute | None:
     return m.effects.get(kind) if kind is not None else None
 
 
-def before_write_interval(m: Resolved, intent: Intent) -> float | None:
-    """Seconds the lamp needs before each write of this request; None: its pacing decides."""
-    if isinstance(intent, MusicIntent):
-        return m.music_spec.before_write_interval if m.music_spec else None
-    if isinstance(intent, Scene):
-        if m.scenes is None:
-            return None
-        scene = m.scenes.by_name.get(intent.key)
-        family = None if scene is None or scene.native_family is None else m.native_families.get(scene.native_family)
-        if family is not None and family.before_write_interval != WAIT_AS_SCENES:
-            return family.before_write_interval
-        return m.scenes.before_write_interval
+def upload_terms(m: Resolved, intent: Intent) -> UploadTerms | None:
+    """How the lamp takes this request's packets, as its declaration states; None: its declaration states nothing."""
+    match intent:
+        case MusicIntent() if m.music_spec is not None:
+            return UploadTerms(m.music_spec.upload_reply, m.music_spec.before_write_interval)
+        case Scene(key):
+            if m.scenes is None:
+                return None
+            scene = m.scenes.by_name.get(key)
+            return _scene_terms(m, m.scenes, scene.native_family if scene is not None else None)
+        case NativeEffect(scene=True, family=family):
+            return _scene_terms(m, m.scenes, family) if m.scenes is not None else None
+        case SceneGroups():
+            return _scene_terms(m, m.scenes, None) if m.scenes is not None else None
+        case RunAction(name):
+            action = m.action(name)
+            return action.upload if action is not None else None
+        case SourceEdit() | SettingEdit():
+            return m.appearance.upload if m.appearance is not None else None
     route = _route(m, intent)
     if route is None:
         return None
-    if isinstance(intent, LayeredEffect) and not intent.scene:
-        return route.authored_before_write_interval
-    return route.before_write_interval
+    if not isinstance(intent, LayeredEffect):
+        return UploadTerms(route.upload_reply, route.before_write_interval)
+    if intent.scene:
+        return UploadTerms(intent.reply, route.before_write_interval)
+    assert route.authored_before_write_interval is not None  # a layers editor always states it
+    return UploadTerms(intent.reply, route.authored_before_write_interval)
+
+
+def _scene_terms(m: Resolved, scenes: SceneRoute, native_family: int | None) -> UploadTerms:
+    family = m.native_families.get(native_family) if native_family is not None else None
+    if family is None or family.before_write_interval == WAIT_AS_SCENES:
+        return UploadTerms(scenes.upload_reply, scenes.before_write_interval)
+    return UploadTerms(scenes.upload_reply, family.before_write_interval)
 
 
 def leaves(m: Resolved, intent: Intent) -> tuple[str, int | None] | None:

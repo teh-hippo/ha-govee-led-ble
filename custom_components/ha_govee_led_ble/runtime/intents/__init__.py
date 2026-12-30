@@ -69,7 +69,6 @@ from .scene_groups import group_codes as group_codes
 from .scene_groups import scene_group_frames, scene_group_layout_frames
 from .state import CAPABILITIES as CAPABILITIES
 from .state import also_changed as also_changed
-from .state import before_write_interval as before_write_interval
 from .state import capability as capability
 from .state import complete as complete
 from .state import effect_kind as effect_kind
@@ -80,6 +79,7 @@ from .state import resumed as resumed
 from .state import setting_fields as setting_fields
 from .state import steps as steps
 from .state import unsaved as unsaved
+from .state import upload_terms as upload_terms
 from .video import _video, _video_setting
 from .video import check_video as check_video
 from .video import edit_video as edit_video

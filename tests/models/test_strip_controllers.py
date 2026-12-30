@@ -26,13 +26,12 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     SegmentBrightness,
     SegmentColour,
     SetRegister,
-    before_write_interval,
     frames,
 )
 from tests.conftest import call
 from tests.fake_lamp import ADDRESS, heard, lamp_for
 from tests.frames import frame
-from tests.identified import protocol_ids, resolve_for
+from tests.identified import before_write_interval, protocol_ids, resolve_for
 
 
 @pytest.mark.parametrize(

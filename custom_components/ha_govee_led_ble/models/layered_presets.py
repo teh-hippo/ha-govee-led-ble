@@ -7,8 +7,7 @@ from typing import Any, Literal
 from ..protocol.writers.effect_bodies import LayerSelection
 from .editing import EffectError, integer, rgb
 from .music import Rgb
-
-type LayeredReply = Literal["status", "prefix_status"]
+from .upload_terms import LayeredReply
 
 
 @dataclass(frozen=True)

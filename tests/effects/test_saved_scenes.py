@@ -102,6 +102,7 @@ async def test_native_scene_speed_sets_every_layer_and_starts_at_its_default(has
                     native_upload=_upload,
                     native_speeds=choices.scene_speeds(),
                     upload_reply="status",
+                    before_write_interval=0.0,
                 ),
                 confirm=Reports.mode,
                 speed_names=(),

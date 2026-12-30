@@ -1,6 +1,7 @@
 """Advertisements that make a product choose given rules, for tests that resolve a product directly."""
 
-from collections.abc import Callable, Iterable
+from collections.abc import Callable, Iterable, Iterator
+from dataclasses import replace
 from functools import partial
 from typing import Any
 
@@ -14,7 +15,9 @@ from custom_components.ha_govee_led_ble.models.identity import (
 )
 from custom_components.ha_govee_led_ble.models.product import Declaration, Identified, Product, Resolved
 from custom_components.ha_govee_led_ble.models.status import Connection, ConnectRead
+from custom_components.ha_govee_led_ble.models.upload_terms import AfterLastPacket, FromFirstPacket
 from custom_components.ha_govee_led_ble.protocol.advertisement import ProtocolId
+from custom_components.ha_govee_led_ble.runtime.intents import Intent, upload_terms
 
 
 def names(sku: str) -> tuple[str, ...]:
@@ -83,3 +86,19 @@ def synthetic(
 
 def protocol_ids(product: Product) -> frozenset[ProtocolId]:
     return frozenset(pair for each in product.protocols if (pair := _pair(each)) is not None)
+
+
+def before_write_interval(m: Resolved, intent: Intent) -> float | None:
+    """The wait the lamp states before each packet of a request; None: it states none."""
+    terms = upload_terms(m, intent)
+    return terms.before_write_interval if terms is not None else None
+
+
+def answered_within(product: Product, seconds: float) -> Product:
+    """The lamp with a short deadline for an upload's answer, so a test need not wait out its own."""
+
+    def describe(*parts: Any) -> Iterator[Declaration]:
+        for item in product.describe(*parts):
+            yield replace(item, seconds=seconds) if isinstance(item, AfterLastPacket | FromFirstPacket) else item
+
+    return replace(product, describe=describe)

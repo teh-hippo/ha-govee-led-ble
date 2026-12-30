@@ -12,6 +12,7 @@ from custom_components.ha_govee_led_ble.models.appearance import SettingEdit, So
 from custom_components.ha_govee_led_ble.models.h6093 import projector
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.status import Read
+from custom_components.ha_govee_led_ble.models.upload_terms import UploadTerms
 from custom_components.ha_govee_led_ble.protocol.transport import BulkAssembly, uploads
 from custom_components.ha_govee_led_ble.runtime import intents
 from custom_components.ha_govee_led_ble.runtime.commands import RejectedError, UnansweredError
@@ -455,7 +456,7 @@ async def test_projector_catalogue_waits_before_activation_as_before_upload(lamp
     interval = 0.05
     written: list[tuple[float, bytes]] = []
     lamp.on_write = lambda packet: written.append((asyncio.get_running_loop().time(), packet))
-    monkeypatch.setattr(intents, "before_write_interval", lambda m, intent: interval)
+    monkeypatch.setattr(intents, "upload_terms", lambda m, intent: UploadTerms("status", interval))
     await entry.runtime_data.submit(Scene("emerald aurora"))
     gaps = [
         ("activation" if packet[0] == 0x33 else "upload", now - written[index - 1][0])

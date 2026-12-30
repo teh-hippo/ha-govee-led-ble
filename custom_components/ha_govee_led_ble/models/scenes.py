@@ -10,8 +10,8 @@ from ..protocol.writers.recolour import Recolour
 from .catalogue import Scene, SceneOperation, SceneType, scenes
 
 if TYPE_CHECKING:
-    from .layered_presets import LayeredReply
     from .product import Observation
+    from .upload_terms import LayeredReply
 
 RGB_SCENE_OPERATIONS = frozenset({SceneOperation.PLAIN, SceneOperation.PALETTE})
 FORMAT_ZERO_LAYERED_OPERATIONS = RGB_SCENE_OPERATIONS | {SceneOperation.LAYERED_FORMAT_ZERO}
@@ -48,13 +48,10 @@ class SceneRoute:
     compose: Callable[[bytes, Sequence[SpeedPage], int | None], Upload] | None = None
     confirm_start: bool  # the lamp must accept the upload before it is asked to start
     upload_reply: LayeredReply | None = field(kw_only=True)  # the acknowledgement of its uploads; None: it takes none
-    before_write_interval: float | None = None  # seconds before each write of a scene request
+    before_write_interval: float  # seconds before each write of a scene request
 
     def with_recolouring(self, recolouring: SceneColours) -> SceneRoute:
         return replace(self, recolouring=recolouring)
-
-    def with_before_write_interval(self, seconds: float) -> SceneRoute:
-        return replace(self, before_write_interval=seconds)
 
 
 @dataclass(frozen=True)
@@ -131,6 +128,7 @@ class SceneRoutes:
         operations: frozenset[SceneOperation],
         scene_formats: frozenset[int] | Literal["any"],
         selects_every_scene: bool,
+        before_write_interval: float,
     ) -> SceneRoute:
         """The lamp takes a scene's code and no upload."""
         return SceneRoute(
@@ -141,6 +139,7 @@ class SceneRoutes:
             palette_colours=None,
             confirm_start=False,
             upload_reply=None,
+            before_write_interval=before_write_interval,
         )
 
     @staticmethod
@@ -152,6 +151,7 @@ class SceneRoutes:
         compose: Callable[[bytes, Sequence[SpeedPage], int | None], Upload] | None,
         confirm_start: bool,
         upload_reply: LayeredReply,
+        before_write_interval: float,
     ) -> SceneRoute:
         """The lamp takes uploads of the scenes it does not choose by code alone."""
         return SceneRoute(
@@ -163,6 +163,7 @@ class SceneRoutes:
             compose=compose,
             confirm_start=confirm_start,
             upload_reply=upload_reply,
+            before_write_interval=before_write_interval,
         )
 
 

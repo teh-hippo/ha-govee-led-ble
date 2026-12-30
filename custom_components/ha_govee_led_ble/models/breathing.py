@@ -11,6 +11,7 @@ from ..protocol.writers import standard_commands
 from ..protocol.writers.effect_bodies import Subtype
 from .actions import Action, Option
 from .status import Read
+from .upload_terms import UploadTerms
 
 _WIRE = schema_root("breathing")
 StepKind = _WIRE.StepKind
@@ -117,7 +118,13 @@ def _stop() -> bytes:
 
 
 def start_action(
-    name: str, programme: Programme, session: Session, *, minutes: tuple[int, int], brightness: tuple[int, int]
+    name: str,
+    programme: Programme,
+    session: Session,
+    *,
+    minutes: tuple[int, int],
+    brightness: tuple[int, int],
+    upload: UploadTerms,
 ) -> Action:
     options = (
         Option("breathing_duration", session.minutes, minutes, sets_brightness=False),
@@ -132,7 +139,8 @@ def start_action(
         takes=_STEP_COLOURS,
         rearranges=False,
         button=True,
+        upload=upload,
     )
 
 
-STOP = Action("stop_breathing", _stop, then=(Read.COLOUR_MODE,), rearranges=False, button=True)
+STOP = Action("stop_breathing", _stop, then=(Read.COLOUR_MODE,), rearranges=False, button=True, upload=None)

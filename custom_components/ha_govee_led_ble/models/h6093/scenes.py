@@ -57,14 +57,16 @@ def start_scene(code: int) -> bytes:
     return serialize_frame(command)
 
 
-SCENES = SceneRoute(
-    scene_formats=frozenset(),
-    uploads=True,
-    selects_every_scene=False,
-    operations=frozenset({SceneOperation.PLAIN, SceneOperation.NATIVE}),
-    native_upload=scene,
-    native_speeds=speeds,
-    palette_colours=None,
-    confirm_start=True,
-    upload_reply="status",
-)
+def scene_route(before_write_interval: float) -> SceneRoute:
+    return SceneRoute(
+        scene_formats=frozenset(),
+        uploads=True,
+        selects_every_scene=False,
+        operations=frozenset({SceneOperation.PLAIN, SceneOperation.NATIVE}),
+        native_upload=scene,
+        native_speeds=speeds,
+        palette_colours=None,
+        confirm_start=True,
+        upload_reply="status",
+        before_write_interval=before_write_interval,
+    )

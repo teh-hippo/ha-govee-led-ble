@@ -16,5 +16,10 @@ def _refresh_installation() -> bytes:
 
 
 REFRESH_INSTALLATION = Action(
-    "refresh_installation", _refresh_installation, then=(Read.PHYSICAL_IC_COUNT,), rearranges=False, button=True
+    "refresh_installation",
+    _refresh_installation,
+    then=(Read.PHYSICAL_IC_COUNT,),
+    rearranges=False,
+    button=True,
+    upload=None,
 )

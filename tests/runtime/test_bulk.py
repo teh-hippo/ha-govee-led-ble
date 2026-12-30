@@ -34,6 +34,7 @@ from tests.lamps.settings import GRADUAL
 def _gradual(
     unit: Unit, spec: Specification, via: Operations, read: Reports, *, strict: bool = False, sections: int = 15
 ) -> Iterator[Declaration]:
+    yield spec.upload_answered_after_last_packet(seconds=6.0, packets=100)
     colour = WHOLE if sections == 1 else SECTIONED
     yield spec.light(
         power=via.power,

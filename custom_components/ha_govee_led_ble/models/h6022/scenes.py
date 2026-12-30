@@ -40,26 +40,28 @@ def upload(param: bytes) -> Upload:
     )
 
 
-SCENES = SceneRoute(
-    scene_formats=ANY_FORMAT,
-    uploads=True,
-    selects_every_scene=False,
-    palette_colours=None,
-    confirm_start=False,
-    upload_reply="status",
-    operations=ALL_LAYERED_OPERATIONS | {SceneOperation.NATIVE},
-    native_upload=upload,
-    native_speeds=set_speed,
-    native_recolour={
-        18: FLAT_PALETTE,
-        33: FLAT_PALETTE,
-        389: FLAT_PALETTE,
-        464: FLAT_PALETTE,
-        693: POINT_LAYERS,
-    },
-    recolouring=SceneColours(
-        offsets=range(0, 331, 30),
-        start=0,
-        by_type={},
-    ),
-)
+def scene_route(before_write_interval: float) -> SceneRoute:
+    return SceneRoute(
+        scene_formats=ANY_FORMAT,
+        uploads=True,
+        selects_every_scene=False,
+        palette_colours=None,
+        confirm_start=False,
+        upload_reply="status",
+        operations=ALL_LAYERED_OPERATIONS | {SceneOperation.NATIVE},
+        native_upload=upload,
+        native_speeds=set_speed,
+        native_recolour={
+            18: FLAT_PALETTE,
+            33: FLAT_PALETTE,
+            389: FLAT_PALETTE,
+            464: FLAT_PALETTE,
+            693: POINT_LAYERS,
+        },
+        recolouring=SceneColours(
+            offsets=range(0, 331, 30),
+            start=0,
+            by_type={},
+        ),
+        before_write_interval=before_write_interval,
+    )

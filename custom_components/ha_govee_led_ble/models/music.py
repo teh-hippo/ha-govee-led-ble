@@ -9,8 +9,8 @@ from ..protocol.writers.register_brightness_commands import Commands
 from ..protocol.writers.standard_commands import Selectors
 
 if TYPE_CHECKING:
-    from .layered_presets import LayeredReply
     from .product import Resolved
+    from .upload_terms import LayeredReply
 
 MusicCode = Selectors.MusicMode
 FloorMusicCode = Selectors.RhythmFlagMusicMode

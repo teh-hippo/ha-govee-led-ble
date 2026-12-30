@@ -10,9 +10,9 @@ from contextlib import asynccontextmanager, contextmanager
 from dataclasses import dataclass
 
 from ..models.geometry import Geometry
+from ..models.upload_terms import UploadTerms
 from ..models.vocab import (
     ACK,
-    LayeredReply,
     ReadName,
 )
 from ..protocol.transport import (
@@ -38,37 +38,8 @@ _UPLOAD_PREFIXES = (
 )
 
 
-_PACKETS_PER_WINDOW = 4
-_UPLOAD_WINDOW = 3.0
-
-
 def _upload_ack(key: ReplyKey | None) -> bool:
     return key is not None and key[0] == ACK and key[1] in _UPLOAD_PREFIXES
-
-
-class _UploadClock:
-    """As the reference allows, an upload's acknowledgement may come up to 3 s for every four packets or part of four
-    after its first packet was written."""
-
-    def __init__(self, frames: list[bytes], keys: tuple[ReplyKey | None, ...]) -> None:
-        self._firsts: dict[int, int] = {}
-        for end, key in enumerate(keys):
-            if _upload_ack(key):
-                first = end
-                while first and frames[first - 1][0] in _UPLOAD_PREFIXES:
-                    first -= 1
-                self._firsts[end] = first
-        self._started: dict[int, float] = {}
-
-    def mark(self, index: int) -> None:
-        if index in self._firsts.values():
-            self._started[index] = asyncio.get_running_loop().time()
-
-    def wait(self, index: int, wait: float) -> float:
-        if (first := self._firsts.get(index)) is None:
-            return wait
-        window = -(-(index + 1 - first) // _PACKETS_PER_WINDOW) * _UPLOAD_WINDOW
-        return max(0.0, window - (asyncio.get_running_loop().time() - self._started[first]))
 
 
 class DeviceCommandError(Exception):
@@ -85,6 +56,13 @@ class UnansweredError(TimeoutError, DeviceCommandError):
 
 class CalibrationUncertainError(UnansweredError):
     """The calibration may have started, but completion was not observed."""
+
+
+@dataclass(slots=True)
+class _UploadProgress:
+    packets: int
+    first: float = 0.0  # when its first packet was due out
+    unanswered: bool = False  # packets went out and no answer has come
 
 
 @dataclass(frozen=True, slots=True)
@@ -184,7 +162,7 @@ class Exchange:
         return True
 
     async def _settle(self, key: ReplyKey, wait: float) -> None:
-        """Wait for owed answers.  A late transfer verdict must never authorise another upload."""
+        """Wait for owed answers.  An unanswered upload owes none: `send` ends its link."""
         if key not in self._debts():
             return
         settled = self._settled.get(key)
@@ -194,9 +172,6 @@ class Exchange:
             async with asyncio.timeout(wait):
                 await asyncio.shield(settled)
         except TimeoutError:
-            if _upload_ack(key):
-                await self.link.release()
-                raise UnansweredError("the previous upload is still awaiting acknowledgement") from None
             self.link.trace.record_event(self.link.generation, "owed_answer_lost", count=self._owed.pop(key, 0))
             if self._settled.get(key) is settled:
                 del self._settled[key]
@@ -301,79 +276,105 @@ class Exchange:
         ack_each: bool = False,
         on_ack: Callable[[], None] | None = None,
         keys: tuple[ReplyKey | None, ...] | None = None,
-        upload_reply: LayeredReply | None,
-        before_write_interval: float | None = None,
+        upload: UploadTerms | None,
         activation: bool = False,
         required: frozenset[FieldKey] = frozenset(),
         before_write: Callable[[], None] | None = None,
         geometry: Geometry | None = None,
     ) -> list[Ack | Reply | None]:
-        """Write frames in order, each waiting up to `wait` seconds for its own reply, registered before the write.
-        Nothing after an upload goes out until the lamp accepts it.  The callbacks belong to the final frame."""
+        """Write frames in order, each waiting up to `wait` seconds for its own reply, registered before the write; an
+        upload's answer has until the lamp's own deadline.  Nothing after an upload goes out until the lamp accepts it,
+        and an upload left unanswered ends the link, so its late answer cannot be taken for another's.  The callbacks
+        belong to the final frame."""
         events: list[Ack | Reply | None] = []
         keys = keys if keys is not None else tuple(status.reply_keys(self.identity.current, frames))
-        # The reply key belongs to the trailer, but settle it before sending even the first fragment.
-        for key in keys:
-            if key is not None and _upload_ack(key):
-                await self._settle(key, wait)
-        clock = _UploadClock(frames, keys)
-        for index, (frame, key) in enumerate(zip(frames, keys, strict=True)):
-            clock.mark(index)
-            previous = frames[index - 1][0] if index else None
-            follows_upload = previous in _UPLOAD_PREFIXES and frame[0] == COMMAND_PREFIX
-            if before_write_interval:
-                await asyncio.sleep(before_write_interval)
-            if frame[0] not in (QUERY_PREFIX, BULK_PREFIX):
-                self.link.trace.stage(
-                    "upload"
-                    if frame[0] in _UPLOAD_PREFIXES
-                    else "activation"
-                    if activation or follows_upload
-                    else "send"
-                )
-            asking = frame[0] == BULK_PREFIX
-            upload_ack = _upload_ack(key)
-            event = waiter = None
-            try:
-                if asking:
-                    self._bulk.ask(True, frame[1])  # before settling, so an owed bulk answer is assembled and paid
+        if any(map(_upload_ack, keys)) and (upload is None or upload.reply is None):
+            raise ValueError("an upload needs its lamp's terms")
+        progress = _UploadProgress(sum(frame[0] in _UPLOAD_PREFIXES for frame in frames))
+        try:
+            for index, (frame, key) in enumerate(zip(frames, keys, strict=True)):
+                uploading = frame[0] in _UPLOAD_PREFIXES
+                follows_upload = index > 0 and frames[index - 1][0] in _UPLOAD_PREFIXES
+                if uploading and not follows_upload:
+                    progress.first = asyncio.get_running_loop().time()
+                if upload is not None and upload.before_write_interval:
+                    await asyncio.sleep(upload.before_write_interval)
+                if frame[0] not in (QUERY_PREFIX, BULK_PREFIX):
+                    starts = activation or (follows_upload and frame[0] == COMMAND_PREFIX)
+                    self.link.trace.stage("upload" if uploading else "activation" if starts else "send")
                 final = index == len(frames) - 1
-                waiter = await self._arm(
-                    key, on_ack if final else None, wait, before_write if final else None, geometry
+                event = await self._exchange_one(
+                    frame,
+                    key,
+                    wait,
+                    index,
+                    on_ack=on_ack if final else None,
+                    before_write=before_write if final else None,
+                    geometry=geometry,
+                    required=required,
+                    upload=upload,
+                    progress=progress,
                 )
-                await self.write(frame)
-                event = await self._wait_for_reply(waiter, clock.wait(index, wait))
-                if upload_reply == "prefix_status" and upload_ack and isinstance(event, Ack):
-                    event = Ack(event.key, event.template_ok is True)
-                self._trace_reply(event, waiter, frame[0], index)
-                if (
-                    required
-                    and isinstance(event, Reply)
-                    and not required <= (event.fields.keys() | event.identity.keys())
-                ):
-                    self.link.trace.failure(
-                        self.link.generation, "wait_ended", "unconfirmed", reason="incomplete_reply"
-                    )
-                    event = None
-                if event is not None:
-                    self._misses = 0
-            finally:
-                if asking:
-                    self._bulk.ask(False)
-                if key is not None and waiter is not None:
-                    self._retire(key, waiter)
-            events.append(event)
-            if ack_each and key is not None and key[0] == ACK:
-                if isinstance(event, Ack) and not event.ok:
-                    raise RejectedError("the lamp refused the command")
-                if event is None and index < len(frames) - 1:
-                    raise UnansweredError("the lamp did not acknowledge the command")
-            if upload_ack:
-                if event is None:
-                    raise UnansweredError("the lamp did not acknowledge the upload")
-                if isinstance(event, Ack) and not event.ok:
-                    raise RejectedError("the lamp refused the upload")
+                events.append(event)
+                if ack_each and key is not None and key[0] == ACK:
+                    if isinstance(event, Ack) and not event.ok:
+                        raise RejectedError("the lamp refused the command")
+                    if event is None and not final:
+                        raise UnansweredError("the lamp did not acknowledge the command")
+                if _upload_ack(key):
+                    if event is None:
+                        raise UnansweredError("the lamp did not acknowledge the upload")
+                    if isinstance(event, Ack) and not event.ok:
+                        raise RejectedError("the lamp refused the upload")
+        finally:
+            if progress.unanswered:
+                self.link.abandon()
         return events
+
+    async def _exchange_one(
+        self,
+        frame: bytes,
+        key: ReplyKey | None,
+        wait: float,
+        position: int,
+        *,
+        on_ack: Callable[[], None] | None,
+        before_write: Callable[[], None] | None,
+        geometry: Geometry | None,
+        required: frozenset[FieldKey],
+        upload: UploadTerms | None,
+        progress: _UploadProgress,
+    ) -> Ack | Reply | None:
+        """Write one frame and wait for its reply, if it has one."""
+        asking = frame[0] == BULK_PREFIX
+        event = waiter = None
+        try:
+            if asking:
+                self._bulk.ask(True, frame[1])  # before settling, so an owed bulk answer is assembled and paid
+            waiter = await self._arm(key, on_ack, wait, before_write, geometry)
+            await self.write(frame)  # one that fails partway ends the link itself
+            if frame[0] in _UPLOAD_PREFIXES:
+                progress.unanswered = True
+            if _upload_ack(key):
+                last = asyncio.get_running_loop().time()
+                wait = self.identity.current.upload_deadline.due(progress.packets, progress.first, last) - last
+            event = await self._wait_for_reply(waiter, wait)
+            if _upload_ack(key) and upload is not None and upload.reply == "prefix_status" and isinstance(event, Ack):
+                event = Ack(event.key, event.template_ok is True)
+            self._trace_reply(event, waiter, frame[0], position)
+            if required and isinstance(event, Reply) and not required <= (event.fields.keys() | event.identity.keys()):
+                self.link.trace.failure(self.link.generation, "wait_ended", "unconfirmed", reason="incomplete_reply")
+                event = None
+            if event is not None:
+                self._misses = 0
+        finally:
+            if asking:
+                self._bulk.ask(False)
+            if key is not None and waiter is not None:
+                if _upload_ack(key) and waiter.done() and not waiter.cancelled() and waiter.result() is not None:
+                    progress.unanswered = False
+                self._retire(key, waiter)
+        return event
 
     @staticmethod
     async def _wait_for_reply(waiter: asyncio.Future[Ack | Reply | None] | None, wait: float) -> Ack | Reply | None:

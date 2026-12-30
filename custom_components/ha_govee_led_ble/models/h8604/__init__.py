@@ -86,6 +86,7 @@ SCENE_COLOURS = SceneColours(
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    yield spec.upload_answered_after_last_packet(seconds=6.0, packets=100)
     yield spec.brush(RED)
     hdr = unit.wifi_firmware.at_least("2.02.11") and unit.wifi_hardware.one_of("2.01.11")
     white = via.kelvin(2000, 9000, palette_aliases=True, direct_rgb=RGB_WHITE)
@@ -170,9 +171,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             compose=None,
             confirm_start=False,
             upload_reply="status",
-        )
-        .with_recolouring(SCENE_COLOURS)
-        .with_before_write_interval(wait_on_1x_or_2_01),
+            before_write_interval=wait_on_1x_or_2_01,
+        ).with_recolouring(SCENE_COLOURS),
         confirm=read.mode,
         speed_names=(("Slow", "Medium", "Fast"), ("Slowest", "Slow", "Fast", "Fastest")),
         start=via.scene_selector,
@@ -188,6 +188,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         keeps_colour=False,
         start_mode="energetic",
         upload_reply=None,
+        before_write_interval=0.0,
     )
     yield spec.video(
         (("movie", "Movie"),),
@@ -221,6 +222,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             write_start=via.diy_selector,
             numbered=False,
             confirm_start=False,
+            before_write_interval=0.0,
         ),
         confirm=read.mode,
     )
@@ -232,7 +234,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             write_start=via.scene_selector,
             numbered=False,
             confirm_start=False,
-        ).with_before_write_interval(wait_on_1x, authored=wait_on_1x),
+            before_write_interval=wait_on_1x,
+            authored_before_write_interval=wait_on_1x,
+        ),
         confirm=read.mode,
     )
 

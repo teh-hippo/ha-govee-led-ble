@@ -73,6 +73,7 @@ SCENE_COLOURS = SceneColours(
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    yield spec.upload_answered_after_last_packet(seconds=6.0, packets=100)
     yield spec.brush(RED)
     fw, hw, pair = unit.firmware, unit.hardware, unit.protocol
     scene_wait = 0.12 if unit.hardware_1x or hw.in_half_open_range("2.01.00", "2.02.00") else 0.0
@@ -155,6 +156,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
                 compose=composed_scene,
                 confirm_start=False,
                 upload_reply="status",
+                before_write_interval=scene_wait,
             ).with_recolouring(SCENE_COLOURS)
             if levels
             else via.scenes_by_upload(
@@ -164,11 +166,12 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
                 compose=None,
                 confirm_start=False,
                 upload_reply="status",
+                before_write_interval=scene_wait,
             ).with_recolouring(SCENE_COLOURS)
         )
         yield spec.scenes(
             unit.menu.scenes,
-            upload.with_before_write_interval(scene_wait),
+            upload,
             confirm=read.mode,
             speed_names=(("Slow", "Medium", "Fast"), ("Slowest", "Slow", "Fast", "Fastest")),
             start=via.scene_selector,
@@ -181,6 +184,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
                 operations=frozenset({SceneOperation.PLAIN}),
                 scene_formats=frozenset(),
                 selects_every_scene=False,
+                before_write_interval=0.0,
             ),
             confirm=read.mode,
             speed_names=(("Slow", "Medium", "Fast"), ("Slowest", "Slow", "Fast", "Fastest")),
@@ -213,7 +217,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             write_start=via.diy_selector,
             numbered=False,
             confirm_start=False,
-        ).with_before_write_interval(0.12, authored=0.12)
+            before_write_interval=0.12,
+        )
         if protocol_1
         else via.upload_then_start(
             slots=DIY_SLOTS,
@@ -221,6 +226,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             write_start=via.diy_selector,
             numbered=False,
             confirm_start=False,
+            before_write_interval=0.0,
         ),
         confirm=read.mode,
     )
@@ -233,6 +239,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             write_start=via.diy_selector,
             numbered=False,
             confirm_start=False,
+            before_write_interval=wait_on_1x,
         )
         if levels
         else via.upload_then_start(
@@ -241,11 +248,12 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             write_start=via.diy_selector,
             numbered=False,
             confirm_start=False,
+            before_write_interval=wait_on_1x,
         )
     )
     yield spec.design(
         unit.menu.paint(lights, PAINT),
-        paint.with_before_write_interval(wait_on_1x, authored=wait_on_1x),
+        paint,
         confirm=read.mode,
     )
     if levels or fw.at_least("1.04.00") or pair == "1/2":
@@ -255,7 +263,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             write_start=via.scene_selector,
             numbered=False,
             confirm_start=False,
-        ).with_before_write_interval(wait_on_1x, authored=wait_on_1x)
+            before_write_interval=wait_on_1x,
+            authored_before_write_interval=wait_on_1x,
+        )
         if levels:
             layers = layers.with_authored_brightness_algorithm(1)
         yield spec.design(unit.menu.layers(templates), layers, confirm=read.mode)

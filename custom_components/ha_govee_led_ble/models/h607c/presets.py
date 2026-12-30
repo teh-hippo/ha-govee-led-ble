@@ -1,6 +1,7 @@
 """The colours behind the lamp's button."""
 
 from ..separate_presets import SCENE_CODE_BYTES, SHARED_OPERATIONS, as_uploaded, no_sound, separate_presets
+from ..upload_terms import UploadTerms
 
 PRESETS = separate_presets(
     colours=6,
@@ -9,4 +10,5 @@ PRESETS = separate_presets(
     music_code_bytes=SCENE_CODE_BYTES,
     stored=as_uploaded,
     scene_sound=no_sound,
+    upload=UploadTerms("status", before_write_interval=0.0),
 )

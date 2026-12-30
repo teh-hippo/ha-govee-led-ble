@@ -347,6 +347,7 @@ async def test_diagnostics_report_an_unsupported_protocol_id_instead_of_failing(
 )
 async def test_the_light_offers_each_colour_mode_the_lamp_takes(hass, setup_entry, lamp, rgb, mode) -> None:
     def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+        yield spec.upload_answered_after_last_packet(seconds=6.0, packets=100)
         yield spec.light(
             power=via.power,
             brightness=via.percent(confirm=read.brightness),

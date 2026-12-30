@@ -58,7 +58,6 @@ from .layered_presets import (
     LayeredAreaSpec,
     LayeredMovementSpec,
     LayeredPreset,
-    LayeredReply,
     brightness_block,
     preset_layer,
 )
@@ -136,6 +135,7 @@ from .status import (
     Read,
     ReadName,
 )
+from .upload_terms import LayeredReply, UploadTerms
 
 NATIVE_BODY_SUBTYPE = Subtype.native_layers
 
@@ -480,6 +480,7 @@ __all__ = [
     "StaticColour",
     "SwitchSpec",
     "Transfer",
+    "UploadTerms",
     "VideoSetting",
     "VideoSettings",
     "WhiteBalanceGains",

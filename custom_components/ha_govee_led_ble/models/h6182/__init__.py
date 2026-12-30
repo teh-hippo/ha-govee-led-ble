@@ -74,6 +74,7 @@ def _picker_palettes(unit: Unit) -> bool:
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    yield spec.upload_answered_after_last_packet(seconds=6.0, packets=100)
     fw, pair = unit.firmware, None if unit.name_chosen else unit.protocol
     type_two = pair == "2/1"
     upload = (
@@ -83,7 +84,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             write_start=via.diy_selector,
             numbered=False,
             confirm_start=False,
-        ).with_before_write_interval(0.0, authored=None)
+            before_write_interval=0.0,
+        )
         if type_two
         else via.counted_upload_then_start(
             slots=DIY_SLOTS,
@@ -91,7 +93,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             write_start=via.diy_selector,
             numbered=False,
             confirm_start=False,
-        ).with_before_write_interval(0.12, authored=0.12)
+            before_write_interval=0.12,
+        )
     )
     white = via.kelvin(2000, 9000, direct_rgb=RGB_WHITE, palette_aliases=False)
 
@@ -124,6 +127,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
                 operations=frozenset({SceneOperation.PLAIN}),
                 scene_formats=frozenset(),
                 selects_every_scene=False,
+                before_write_interval=0.0,
             ),
             confirm=read.mode,
             speed_names=(),
@@ -140,7 +144,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
                 compose=composed_scene,
                 confirm_start=False,
                 upload_reply="status",
-            ).with_before_write_interval(scene_wait),
+                before_write_interval=scene_wait,
+            ),
             confirm=read.mode,
             speed_names=(),
             start=via.scene_selector,
@@ -153,6 +158,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
                 operations=EVERY_SCENE_OPERATION,
                 scene_formats=ANY_FORMAT,
                 selects_every_scene=True,
+                before_write_interval=0.0,
             ),
             confirm=read.mode,
             speed_names=(),
@@ -175,6 +181,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         keeps_colour=False,
         start_mode="dynamic",
         upload_reply="status",
+        before_write_interval=0.0,
     )
     yield spec.design(unit.menu.palettes(WHOLE_BASIC_PALETTE, combined=True), upload, confirm=read.mode)
 

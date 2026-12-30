@@ -50,7 +50,7 @@ from .identity import (
     Rejected,
 )
 from .lamp_presets import DevicePresets
-from .layered_presets import LayeredReply, LayerLimits
+from .layered_presets import LayerLimits
 from .light_routes import bind_commands
 from .music import Span, bind_music
 from .music_replies import ReadMusic
@@ -74,6 +74,7 @@ from .status import (
     ReadName,
     StandardStatus,
 )
+from .upload_terms import AfterLastPacket, FromFirstPacket, LayeredReply, UploadDeadline
 from .versions import ReportedVersion
 from .video import BlackBorderControl, BlankScreenControl, VideoContract, VideoControl, WhiteBalance, timed_blank_screen
 from .video import Video as VideoOptions
@@ -298,15 +299,6 @@ class Upload:
         """The body travels in this transfer."""
         return Upload(replace(self.route, transfer=Transfer(transfer)))
 
-    def with_before_write_interval(self, seconds: float, *, authored: float | None) -> Upload:
-        """How long the lamp waits before each write of the request, the first and the start included, and how long
-        for layers authored without a template.  None: no wait."""
-        return Upload(replace(self.route, before_write_interval=seconds, authored_before_write_interval=authored))
-
-    def with_authored_before_write_interval(self, seconds: float) -> Upload:
-        """Layers authored without a template wait this long before each write, not as long as the templates."""
-        return Upload(replace(self.route, authored_before_write_interval=seconds))
-
     def with_authored_brightness_algorithm(self, algorithm: int) -> Upload:
         """Layers authored without a template travel with this brightness algorithm, whatever the content says."""
         return Upload(replace(self.route, authored_brightness_algorithm=algorithm))
@@ -326,6 +318,8 @@ class Uploader:
         fixed: int | None = None,
         default: int | None = None,
         upload_reply: LayeredReply,
+        before_write_interval: float,
+        authored_before_write_interval: float | None = None,
         write_start: Callable[[int], bytes],
         numbered: bool,  # the upload repeats the slot it is saved in
         confirm_start: bool,  # the lamp must accept the upload before it is asked to start
@@ -342,6 +336,8 @@ class Uploader:
                 destination_range=slots,
                 upload_destination=numbered,
                 upload_reply=upload_reply,
+                before_write_interval=before_write_interval,
+                authored_before_write_interval=authored_before_write_interval,
                 confirm_start=confirm_start,
             )
         )
@@ -352,6 +348,10 @@ class Design:
     editor: Menu
     apply: Upload
     confirm: Observation = field(kw_only=True)
+
+    def __post_init__(self) -> None:
+        if self.editor.name == "layers" and self.apply.route.authored_before_write_interval is None:
+            raise ValueError("a layers editor states the wait for layers authored without a template")
 
     @property
     def kinds(self) -> tuple[EffectName, ...]:
@@ -386,7 +386,7 @@ class Music:
     keeps_choices: bool = field(kw_only=True)
     keeps_colour: bool = field(kw_only=True)
     upload_reply: LayeredReply | None = field(kw_only=True)  # an effect upload's acknowledgement; None: none uploads
-    before_write_interval: float | None = None  # seconds before each write of a music request
+    before_write_interval: float = field(kw_only=True)  # seconds before each write of a music request
 
 
 @dataclass(frozen=True, slots=True)
@@ -683,8 +683,8 @@ class Operations(SceneRoutes):
     styled_music = staticmethod(whole_music.music_selector)
 
     @staticmethod
-    def swap_bars(*, then: tuple[ReadName, ...]) -> Action:
-        return Action("swap_bars", parts.swap, then=then, rearranges=True, button=False)
+    def swap_bars(*, then: tuple[ReadName, ...], rearranges: bool, button: bool) -> Action:
+        return Action("swap_bars", parts.swap, then=then, rearranges=rearranges, button=button, upload=None)
 
     upload_then_start = Uploader(Transfer.BYTE_INDEX, Start.DIY)
 
@@ -848,6 +848,8 @@ type Declaration = (
     | ColourPieces
     | LayerLimits
     | Brush
+    | AfterLastPacket
+    | FromFirstPacket
 )
 
 
@@ -863,6 +865,8 @@ class Specification:
     scenes = staticmethod(bind_scenes)
     sections = Sections
     brush = Brush
+    upload_answered_after_last_packet = AfterLastPacket
+    upload_answered_from_first_packet = FromFirstPacket
     sync = DreamView
     video = Video
 
@@ -1250,6 +1254,13 @@ class Resolved:
         if light is None:
             raise ValueError(f"{self.unit.sku}: missing light controls")
         return light
+
+    @property
+    def upload_deadline(self) -> UploadDeadline:
+        stated = [item for item in self.declarations if isinstance(item, AfterLastPacket | FromFirstPacket)]
+        if len(stated) != 1:
+            raise ValueError(f"{self.unit.sku}: state once how long an upload's answer may take")
+        return stated[0]
 
     @property
     def layout(self) -> Lights | None:

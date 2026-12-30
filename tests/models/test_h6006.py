@@ -14,10 +14,9 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     ColourTemp,
     PaletteDiy,
     Scene,
-    before_write_interval,
 )
 from tests.fake_lamp import ADDRESS, frame, heard
-from tests.identified import resolve_for
+from tests.identified import before_write_interval, resolve_for
 
 LAMP_SKU = "H6006"
 

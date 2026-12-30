@@ -72,6 +72,7 @@ connection = Connection(
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    yield spec.upload_answered_after_last_packet(seconds=6.0, packets=100)
     yield spec.brush(RED)
     pair = unit.protocol
     levels = pair in ("1/2", "1/3", "1/4")
@@ -139,9 +140,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             compose=composed_scene,
             confirm_start=False,
             upload_reply="status",
-        )
-        .with_recolouring(SCENE_COLOURS)
-        .with_before_write_interval(plain_scene_wait),
+            before_write_interval=plain_scene_wait,
+        ).with_recolouring(SCENE_COLOURS),
         confirm=read.mode,
         speed_names=(("Slow", "Medium", "Fast"),),
         start=via.scene_selector,
@@ -155,6 +155,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             write_start=via.diy_selector,
             numbered=False,
             confirm_start=False,
+            before_write_interval=0.0,
         ).sent_as("a3"),
         confirm=read.mode,
     )
@@ -166,9 +167,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             write_start=via.diy_selector,
             numbered=False,
             confirm_start=False,
-        )
-        .sent_as("a4")
-        .with_before_write_interval(LARGE_PACKET_GAP, authored=LARGE_PACKET_GAP),
+            before_write_interval=LARGE_PACKET_GAP,
+        ).sent_as("a4"),
         confirm=read.mode,
     )
     yield spec.design(
@@ -179,9 +179,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             write_start=via.diy_selector,
             numbered=False,
             confirm_start=False,
-        )
-        .sent_as("a4")
-        .with_before_write_interval(LARGE_PACKET_GAP, authored=LARGE_PACKET_GAP),
+            before_write_interval=LARGE_PACKET_GAP,
+        ).sent_as("a4"),
         confirm=read.mode,
     )
     yield spec.design(
@@ -192,9 +191,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             write_start=via.diy_selector,
             numbered=False,
             confirm_start=False,
-        )
-        .sent_as("a4")
-        .with_before_write_interval(LARGE_PACKET_GAP, authored=LARGE_PACKET_GAP),
+            before_write_interval=LARGE_PACKET_GAP,
+        ).sent_as("a4"),
         confirm=read.mode,
     )
     yield spec.design(
@@ -205,6 +203,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             write_start=via.diy_selector,
             numbered=False,
             confirm_start=False,
+            before_write_interval=0.0,
         ),
         confirm=read.mode,
     )

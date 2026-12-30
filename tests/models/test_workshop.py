@@ -14,7 +14,7 @@ from custom_components.ha_govee_led_ble.runtime.commands import RejectedError, U
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.intents import PaletteDiy
 from tests.fake_lamp import ADDRESS, heard, lamp_for
-from tests.identified import resolve_for
+from tests.identified import answered_within, resolve_for
 from tests.lamps.layered import BLANK_LAYER
 
 
@@ -95,7 +95,7 @@ async def test_workshop_activation_requires_controller_ack(hass, lamp, selector,
     lamp.white_balance_position = bytes([50])
     base = lamp.speaks.model.product
     connection = replace(base.connection, pacing=replace(base.pacing, reply=0.1))
-    device = heard(Device(hass, ADDRESS, replace(base, connection=connection)))
+    device = heard(Device(hass, ADDRESS, answered_within(replace(base, connection=connection), 0.3)))
     device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
     try:
         await device.refresh()

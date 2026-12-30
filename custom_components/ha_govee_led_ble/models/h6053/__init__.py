@@ -48,6 +48,7 @@ SCENE_COLOURS = SceneColours(
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    yield spec.upload_answered_after_last_packet(seconds=6.0, packets=100)
     yield spec.brush(RED)
     wait_on_1x_or_2_01 = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
     split = unit.firmware.at_least("1.00.12") and unit.hardware.at_least("1.00.00")
@@ -115,7 +116,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             white_reach=as_picked,
             brightness_reach=as_picked,
         )
-    yield spec.actions(via.swap_bars(then=(Read.COLOUR_MODE, Read.SEGMENTS)))
+    yield spec.actions(via.swap_bars(then=(Read.COLOUR_MODE, Read.SEGMENTS), rearranges=True, button=False))
     yield BAR_POWER
     yield PartStatus(
         individual=False,
@@ -135,9 +136,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
                 compose=composed_scene,
                 confirm_start=False,
                 upload_reply="status",
-            )
-            .with_recolouring(SCENE_COLOURS)
-            .with_before_write_interval(wait_on_1x_or_2_01),
+                before_write_interval=wait_on_1x_or_2_01,
+            ).with_recolouring(SCENE_COLOURS),
             confirm=read.mode,
             speed_names=(("Slow", "Medium", "Fast"),),
             start=via.scene_selector,
@@ -150,6 +150,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
                 operations=frozenset({SceneOperation.PLAIN}),
                 scene_formats=frozenset(),
                 selects_every_scene=False,
+                before_write_interval=0.0,
             ),
             confirm=read.mode,
             speed_names=(("Slow", "Medium", "Fast"),),
@@ -166,6 +167,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         keeps_choices=False,
         start_mode="energetic",
         upload_reply="status",
+        before_write_interval=0.0,
     )
     yield spec.sync(
         via.music_group,
@@ -181,7 +183,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             write_start=via.diy_selector,
             numbered=False,
             confirm_start=False,
-        ).with_before_write_interval(0.12, authored=0.12)
+            before_write_interval=0.12,
+        )
         if protocol_1_1
         else via.upload_then_start(
             slots=DIY_SLOTS,
@@ -189,6 +192,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             write_start=via.diy_selector,
             numbered=False,
             confirm_start=False,
+            before_write_interval=0.0,
         ),
         confirm=read.mode,
     )
