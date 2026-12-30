@@ -123,6 +123,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         confirm_rgb=read.ack,
         confirm_white=read.ack,
         confirm_power=read.power,
+        power_is_on=read.exactly_one,
     )
     scene_wait = 0.12 if unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
     if unit.hardware_1x:

@@ -61,7 +61,7 @@ from custom_components.ha_govee_led_ble.models.static_colour import (
     FlaggedOrLowest,
     colour_from_mode_reply_not_mode_0b,
 )
-from custom_components.ha_govee_led_ble.models.status import EVERY_SECTION
+from custom_components.ha_govee_led_ble.models.status import EVERY_SECTION, exactly_one
 from custom_components.ha_govee_led_ble.models.video import WhiteBalanceScale
 from custom_components.ha_govee_led_ble.models.vocab import (
     ACK,
@@ -2119,7 +2119,7 @@ def test_schema_refuses_unlisted_queries_commands_uploads_and_replies(model: Pro
     used_reply_domains = _used_reply_domains(resolved_all)
     unsolicited = {
         ("H60A6", 0x05): status.Reply(("colour_mode", 0), {"mode": ("unknown", None)}),
-        ("H7029", 0xA3): status.Reply(("gradual", 0), {"gradual": 1}),
+        ("H7029", 0xA3): status.Reply(("gradual", 0)),
     }
     for code in (0x01, 0x04, 0x05, 0x06, 0x07, 0x14, 0x20, 0x21, 0x30, 0x31, 0x32, 0x40, 0x41, 0xA2, 0xA3, 0xA5):
         if code not in used_reply_domains:
@@ -2225,7 +2225,7 @@ def _used_command_ops(resolved_all: tuple[Resolved, ...]) -> set[int]:
             ops.add(0xAE)
         if m.dreamview is not None:
             ops.update({0x60} if m.dreamview.commands.ack_names_setting else {0x43, 0x50, 0x51, 0x52, 0x53, 0x54})
-        if m.dreamview is not None and m.dreamview.same_brightness:
+        if m.dreamview is not None and m.dreamview.same_brightness_is_on:
             ops.add(0x60)
         if m.device_presets is not None:
             record = LampPreset({}, 1, bytes(4))
@@ -2421,6 +2421,7 @@ def test_configured_strings_resolves_the_layout_without_a_physical_count(variabl
             power=via.power,
             brightness=via.percent(confirm=read.ack),
             confirm_power=read.power,
+            power_is_on=exactly_one,
             confirm_rgb=None,
             confirm_white=None,
         )
@@ -2450,6 +2451,7 @@ def test_inherited_music_sensitivity_follows_a_resolved_limit() -> None:
             power=via.power,
             brightness=via.percent(confirm=read.ack),
             confirm_power=read.power,
+            power_is_on=exactly_one,
             confirm_rgb=None,
             confirm_white=None,
         )

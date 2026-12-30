@@ -118,6 +118,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         confirm_rgb=read.ack,
         confirm_white=read.ack,
         confirm_power=read.power,
+        power_is_on=read.exactly_one,
     )
     yield spec.sections(
         14,
@@ -132,6 +133,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         STRIP_DIRECTION,
         via.gradual(
             GRADUAL_CONTROL,
+            is_on=read.exactly_one,
             recover=True,
             required=True,
             readable=True,
@@ -182,7 +184,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         else None,
         whole_brightness=Slider(1, 100, 50) if whole else None,
         white_balance=WHITE_BALANCE,
-        blank_screen=via.blank_screen(SAME_TONE_DETECTION, 10, 300, BLANK_SCREEN_TIMERS, evidence=ACK, start=False)
+        blank_screen=via.blank_screen(
+            SAME_TONE_DETECTION, 10, 300, BLANK_SCREEN_TIMERS, is_on=read.exactly_one, evidence=ACK, start=False
+        )
         if wifi.at_least("1.00.08")
         else None,
         border=None,
@@ -193,14 +197,18 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         yield spec.sync(
             via.video_group,
             max_members=7,
-            same_brightness=True,
+            is_on=read.exactly_one,
+            announced_is_on=read.exactly_one,
+            same_brightness_is_on=read.exactly_one,
             confirm=ACK,
         )
     else:
         yield spec.sync(
             via.separate_group,
             max_members=5,
-            same_brightness=True,
+            is_on=read.exactly_one,
+            announced_is_on=read.exactly_one,
+            same_brightness_is_on=read.exactly_one,
             confirm=ACK,
         )
     yield spec.design(

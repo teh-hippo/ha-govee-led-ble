@@ -15,6 +15,7 @@ from custom_components.ha_govee_led_ble.models.editing import EffectError
 from custom_components.ha_govee_led_ble.models.h605c import connection
 from custom_components.ha_govee_led_ble.models.h605c.video import CaptureRegion, CaptureStyle, InlineVideoState, video
 from custom_components.ha_govee_led_ble.models.registry import MODELS
+from custom_components.ha_govee_led_ble.models.status import exactly_one
 from custom_components.ha_govee_led_ble.models.vocab import (
     ACK,
     Read,
@@ -48,6 +49,7 @@ def _inline(unit, spec, via, read, *, three=True):
         confirm_white=read.ack,
         brightness=via.percent(confirm=read.ack),
         confirm_power=read.power,
+        power_is_on=exactly_one,
     )
     yield spec.video(
         (("movie", "Movie"), ("game", "Game")),

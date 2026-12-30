@@ -114,6 +114,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         confirm_rgb=read.ack,
         confirm_white=read.ack,
         confirm_power=read.power,
+        power_is_on=read.exactly_one,
     )
     yield spec.parts(bottom=(1,), middle=(2,), top=(3,)).controls(
         power=via.indexed_switch, rgb=via.fill_sections, white=white, brightness=via.set_section_levels
@@ -170,7 +171,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.sync(
         via.music_group,
         max_members=10,
-        same_brightness=True,
+        is_on=read.exactly_one,
+        announced_is_on=read.exactly_one,
+        same_brightness_is_on=read.exactly_one,
         confirm=ACK,
     )
     yield spec.design(

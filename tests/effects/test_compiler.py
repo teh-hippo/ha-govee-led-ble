@@ -35,7 +35,7 @@ from custom_components.ha_govee_led_ble.models.product import (
     Specification,
     as_picked,
 )
-from custom_components.ha_govee_led_ble.models.status import Read
+from custom_components.ha_govee_led_ble.models.status import Read, exactly_one
 from custom_components.ha_govee_led_ble.models.video import (
     VideoControl,
     VideoNumber,
@@ -104,6 +104,7 @@ def _music_product(
             confirm_rgb=read.ack,
             confirm_white=None,
             confirm_power=read.power,
+            power_is_on=exactly_one,
         )
         if lights is not None:
             yield spec.layout(lights=read.installed_lights(nominal=lights, physical_limit=0x7FFF))
@@ -310,11 +311,12 @@ def test_black_border_profile_is_optional_typed_and_admitted_by_wifi_firmware() 
             confirm_white=None,
             brightness=via.percent(confirm=read.ack),
             confirm_power=read.power,
+            power_is_on=exactly_one,
         )
         yield spec.video(
             (("movie", "Movie"), ("game", "Game")),
             CAPTURE_REGION_VIDEO,
-            border=via.black_border(start=False) if unit.wifi_firmware.at_least("1.00.11") else None,
+            border=via.black_border(is_on=exactly_one, start=False) if unit.wifi_firmware.at_least("1.00.11") else None,
             sound=False,
             confirm=read.mode,
             mode_settings=frozenset({VideoSetting.CAPTURE_REGION, VideoSetting.SATURATION}),
@@ -928,6 +930,7 @@ def test_firmware_decides_combined_palettes_without_changing_music(firmware: str
             confirm_white=None,
             brightness=via.percent(confirm=read.ack),
             confirm_power=read.power,
+            power_is_on=exactly_one,
         )
         yield spec.reports(read.music(described_music))
         yield spec.music(

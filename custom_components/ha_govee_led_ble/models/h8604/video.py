@@ -10,7 +10,7 @@ from ...protocol.frame import child, schema_root, serialize_frame
 from ...protocol.writers import parts, standard_queries, video_settings
 from ..actions import Action
 from ..own_protocol import OwnProtocol
-from ..status import Read
+from ..status import Read, exactly_one
 from ..video import BlankScreenControl, VideoContract, VideoControl, VideoNumber, VideoSwitch
 from ..vocab import BlankScreenPolicy, SentDelay, VideoSettings
 
@@ -180,6 +180,7 @@ BLANK_SCREEN = BlankScreenControl(
     BlankScreenPolicy(_ONE_DELAY, 30, 0),
     delay=VideoNumber("blank_screen_duration_seconds", "Delay (seconds)", 30, _DELAYS[0], _DELAYS[-1], _DELAYS),
     encode=_blank_screen,
+    is_on=exactly_one,
     evidence=Read.BLANK_SCREEN,
     start=False,
 )
@@ -190,7 +191,9 @@ def _display_setting(model: Resolved, reply: Any) -> Mapping[Any, object]:
     hdr = "video_saturation" in model.reads
     match name:
         case "hdmi_blank_screen":
-            return {Read.BLANK_SCREEN.value: (payload.is_on == 1, BlankScreenPolicy(_ONE_DELAY, payload.seconds, 0))}
+            return {
+                Read.BLANK_SCREEN.value: (exactly_one(payload.is_on), BlankScreenPolicy(_ONE_DELAY, payload.seconds, 0))
+            }
         case "hdmi_input":
             return {name: payload.port, "hdmi_connected": payload.connected}
         case "hdr_calibration":

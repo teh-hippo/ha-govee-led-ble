@@ -184,6 +184,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         confirm_white=trusted_section,
         confirm_rgb=read.ack,
         confirm_power=read.power,
+        power_is_on=read.exactly_one,
     )
     yield spec.sections(
         15,
@@ -198,6 +199,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         yield spec.settings(
             via.gradual_14(
                 GRADUAL_CONTROL,
+                is_on=read.exactly_one,
                 recover=False,
                 required=False,
                 readable=True,
@@ -207,6 +209,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             if segmented
             else via.gradual_14(
                 GRADUAL_CONTROL,
+                is_on=read.exactly_one,
                 recover=True,
                 required=True,
                 readable=True,
@@ -218,6 +221,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         yield spec.settings(
             via.gradual(
                 GRADUAL_CONTROL,
+                is_on=read.exactly_one,
                 recover=True,
                 required=True,
                 readable=True,
@@ -227,6 +231,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             if piece_page
             else via.gradual_14(
                 GRADUAL_CONTROL,
+                is_on=read.exactly_one,
                 recover=True,
                 required=True,
                 readable=True,

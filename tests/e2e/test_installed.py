@@ -26,7 +26,7 @@ from custom_components.ha_govee_led_ble.models.product import (
     Unit,
     as_picked,
 )
-from custom_components.ha_govee_led_ble.models.status import Read
+from custom_components.ha_govee_led_ble.models.status import Read, exactly_one
 from custom_components.ha_govee_led_ble.protocol.converters import RGB_WHITE
 from custom_components.ha_govee_led_ble.runtime.intents import (
     SetLightCount,
@@ -68,6 +68,7 @@ def _counted(
         confirm_rgb=read.ack,
         confirm_white=read.ack,
         confirm_power=read.power,
+        power_is_on=exactly_one,
     )
     yield spec.sections(
         installation.lights.groups(4, limit=56, round_up=round_up),
@@ -94,6 +95,7 @@ def _fixed(unit: Unit, spec: Specification, via: Operations, read: Reports) -> I
         brightness=via.percent(confirm=read.ack),
         rgb=SECTIONED,
         confirm_power=read.power,
+        power_is_on=exactly_one,
         confirm_rgb=read.ack,
         confirm_white=None,
     )

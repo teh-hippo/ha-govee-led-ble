@@ -32,7 +32,7 @@ from custom_components.ha_govee_led_ble.models.product import (
     Unit,
 )
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.status import Read
+from custom_components.ha_govee_led_ble.models.status import Read, exactly_one
 from custom_components.ha_govee_led_ble.protocol.advertisement import ProtocolId
 from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX, REPORT_PREFIX
 from tests.conftest import call, setup_loaded
@@ -353,6 +353,7 @@ async def test_the_light_offers_each_colour_mode_the_lamp_takes(hass, setup_entr
             brightness=via.percent(confirm=read.brightness),
             rgb=SECTIONED if rgb else None,
             confirm_power=read.power,
+            power_is_on=exactly_one,
             confirm_rgb=read.ack,
             confirm_white=None,
         )

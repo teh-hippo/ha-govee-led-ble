@@ -21,7 +21,7 @@ from custom_components.ha_govee_led_ble.models.scenes import (
     ANY_FORMAT,
     FORMAT_ZERO_LAYERED_OPERATIONS,
 )
-from custom_components.ha_govee_led_ble.models.status import Read
+from custom_components.ha_govee_led_ble.models.status import Read, exactly_one
 from custom_components.ha_govee_led_ble.models.vocab import RED
 from custom_components.ha_govee_led_ble.protocol.converters import RGB_WHITE
 from tests.identified import synthetic, with_scenes_of
@@ -59,6 +59,7 @@ def describe(
     yield spec.layout(lights=15)
     yield spec.light(
         confirm_power=read.power,
+        power_is_on=exactly_one,
         power=via.power,
         brightness=via.scaled(6, 254, confirm=read.brightness) if scaled else via.percent(confirm=read.brightness),
         rgb=SECTIONED,

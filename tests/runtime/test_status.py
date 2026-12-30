@@ -14,7 +14,7 @@ from custom_components.ha_govee_led_ble.models.static_colour import (
     signed,
     white_or_its_reported_rgb,
 )
-from custom_components.ha_govee_led_ble.models.status import ColourMode
+from custom_components.ha_govee_led_ble.models.status import ColourMode, exactly_one
 from custom_components.ha_govee_led_ble.models.vocab import Read
 from custom_components.ha_govee_led_ble.protocol.converters import RGB_WHITE, KelvinRange
 from custom_components.ha_govee_led_ble.protocol.transport import (
@@ -57,6 +57,7 @@ def _bulb(unit, spec, via, read, *, layout=colour_from_mode_reply):
         power=via.power,
         brightness=via.percent(confirm=read.ack),
         confirm_power=read.power,
+        power_is_on=exactly_one,
     )
     yield spec.reports(read.mode)
     yield spec.reports(*scheduled(read, Read.POWER, Read.COLOUR_MODE))

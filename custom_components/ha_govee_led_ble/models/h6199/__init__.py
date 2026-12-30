@@ -142,6 +142,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         confirm_rgb=read.ack,
         confirm_white=read.ack,
         confirm_power=read.power,
+        power_is_on=read.exactly_one,
     )
     yield spec.sections(
         15,
@@ -214,7 +215,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.sync(
         via.separate_group,
         max_members=5,
-        same_brightness=one_brightness,
+        is_on=read.exactly_one,
+        announced_is_on=read.exactly_one,
+        same_brightness_is_on=read.exactly_one if one_brightness else None,
         confirm=ACK,
     )
     yield spec.design(
@@ -322,7 +325,9 @@ def _describe_video(
         else None,
         whole_brightness=Slider(1, 100, 50) if whole else None,
         white_balance=white_balance(adjustable=balance and not protocol_1_1),
-        blank_screen=via.blank_screen(SAME_TONE_DETECTION, 10, 300, BLANK_SCREEN_TIMERS, evidence=ACK, start=False)
+        blank_screen=via.blank_screen(
+            SAME_TONE_DETECTION, 10, 300, BLANK_SCREEN_TIMERS, is_on=read.exactly_one, evidence=ACK, start=False
+        )
         if edges
         else None,
         border=None,

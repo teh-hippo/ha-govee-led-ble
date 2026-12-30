@@ -15,7 +15,7 @@ from homeassistant.helpers import entity_registry as er
 from custom_components.ha_govee_led_ble.const import DOMAIN
 from custom_components.ha_govee_led_ble.models.product import Operations, Product
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.status import Read
+from custom_components.ha_govee_led_ble.models.status import Read, exactly_one
 from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX
 from tests.conftest import call, setup_loaded
 from tests.fake_lamp import ADDRESS, WHITE, Domain, Speaks, frame
@@ -335,7 +335,13 @@ async def test_current_limit_is_an_opt_in_read_back_switch(hass, setup_entry, la
         _with_operation(
             PARTS,
             Operations.current_limit(
-                CURRENT_LIMIT, recover=True, required=False, readable=True, trusts_ack=False, ack_each=False
+                CURRENT_LIMIT,
+                is_on=exactly_one,
+                recover=True,
+                required=False,
+                readable=True,
+                trusts_ack=False,
+                ack_each=False,
             ),
         )
         if enabled

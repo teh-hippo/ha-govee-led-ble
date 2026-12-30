@@ -3,10 +3,9 @@
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, replace
 from functools import partial
-from typing import Any
 
 from ..protocol.writers import dreamview, dreamview_module, standard_queries
-from .status import Read, ReadName
+from .status import OnReading, Read, ReadName
 from .vocab import Evidence
 
 _MODULE_READINGS = {
@@ -31,10 +30,6 @@ def _module_query(read: ReadName, *, music_group: bool) -> bytes:
     return dreamview_module.query(_MODULE_SETTINGS[Read(read)], music_group=music_group)
 
 
-def _exactly_one(value: int) -> bool:
-    return value == 1
-
-
 @dataclass(frozen=True, slots=True, kw_only=True)
 class GroupCommands:
     """The group commands a lamp takes, and how it answers. A setting it does not have is None."""
@@ -47,7 +42,6 @@ class GroupCommands:
     saturation: Callable[[int], bytes] | None
     sample: Callable[[str, str], bytes] | None
     sound: Callable[[bool, int], bytes] | None
-    is_on: Callable[[Any], bool]  # what a reported switch means
     readings: Mapping[str, Read]  # the settings it reports by number, and the reading each fills
     ack_names_setting: bool
 
@@ -61,7 +55,6 @@ SEPARATE_GROUP = GroupCommands(
     saturation=dreamview.saturation,
     sample=dreamview.sample,
     sound=dreamview.sound,
-    is_on=bool,
     readings={"same_brightness": Read.DREAMVIEW_SAME_BRIGHTNESS},
     ack_names_setting=False,
 )
@@ -74,7 +67,6 @@ VIDEO_GROUP = GroupCommands(
     saturation=dreamview_module.saturation,
     sample=partial(dreamview_module.sample, movie_first=False),
     sound=dreamview_module.sound,
-    is_on=_exactly_one,
     readings=_MODULE_READINGS,
     ack_names_setting=True,
 )
@@ -86,7 +78,6 @@ MUSIC_GROUP = replace(
     saturation=None,
     sample=None,
     sound=None,
-    is_on=bool,
 )
 
 
@@ -94,7 +85,9 @@ MUSIC_GROUP = replace(
 class DreamView:
     commands: GroupCommands
     max_members: int
-    same_brightness: bool  # one brightness for the whole group
+    is_on: OnReading  # its answer about the group switch, and about sound
+    announced_is_on: OnReading  # the switch as it reports it unasked
+    same_brightness_is_on: OnReading | None  # one brightness for the whole group; None: no such setting
     confirm: Evidence  # any of its settings'
 
     @property
@@ -103,7 +96,7 @@ class DreamView:
         offered = {
             Read.DREAMVIEW_SATURATION: self.commands.saturation is not None,
             Read.DREAMVIEW_SAMPLE: self.commands.sample is not None,
-            Read.DREAMVIEW_SAME_BRIGHTNESS: self.same_brightness,
+            Read.DREAMVIEW_SAME_BRIGHTNESS: self.same_brightness_is_on is not None,
             Read.DREAMVIEW_SOUND: self.commands.sound is not None,
             Read.DREAMVIEW: True,
             Read.DREAMVIEW_MEMBERS: True,

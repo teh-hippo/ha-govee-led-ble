@@ -369,7 +369,7 @@ class DrawingEditor extends LitElement {
         ${this.choices("Mode", mode, this.catalogue.modes,
           mode => this.commit(composition(this.content, mode, this.catalogue)), locked)}
         ${this.colour("Background", this.content.background, background => this.commit({ background }))}
-        ${this.slider("Brightness", this.content.brightness, brightness => this.commit({ brightness }), this.catalogue.brightness_min)}
+        ${this.slider("Brightness", this.content.brightness, brightness => this.commit({ brightness }), this.catalogue.brightness_min, this.catalogue.brightness_max)}
       </section>`;
   }
 
@@ -433,7 +433,7 @@ class DrawingEditor extends LitElement {
 
   private detail() {
     const { target, role, priority, speed, action, brightness, text } = this.layer;
-    const moving = this.catalogue.moving_speed;
+    const { moving_speed: moving, layer_brightness: levels } = this.catalogue;
     const still = moving !== null && speed === 0;
     const shared = !Object.keys(this.catalogue.roles).length;
     const targets = Object.keys(this.catalogue.actions) as DrawingLayer["target"][];
@@ -463,8 +463,8 @@ class DrawingEditor extends LitElement {
             .map(id => html`<option value=${id} .selected=${!still && action === id}>${this.actionName(id)}</option>`)}
         </select>
       </label>
-      ${still ? nothing : this.slider("Effect Speed", speed, speed => this.patch({ speed }), this.catalogue.speed_min)}
-      ${brightness === undefined ? nothing : this.slider("Layer Brightness", brightness, brightness => this.patch({ brightness }), 0)}
+      ${still ? nothing : this.slider("Effect Speed", speed, speed => this.patch({ speed }), this.catalogue.speed_min, this.catalogue.speed_max)}
+      ${brightness === undefined || !levels ? nothing : this.slider("Layer Brightness", brightness, brightness => this.patch({ brightness }), ...levels)}
       ${role === "frame" ? this.timing() : nothing}
       ${mode === "mixed" && ordered(this.catalogue, mode, role)
         ? this.slider("Priority", priority, priority => this.patch({ priority }), 1, this.catalogue.max_layers) : nothing}

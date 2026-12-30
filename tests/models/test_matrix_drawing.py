@@ -175,7 +175,7 @@ def test_rotation_is_a_single_overlay_action() -> None:
     payload = _payload(COORDINATES, content)
     assert parse_exact(schema_root(COORDINATES.schema).MatrixScene, payload).layers.layers[0].body.action == 9
     content["layers"] *= 2
-    with pytest.raises(EffectError, match="rotation"):
+    with pytest.raises(EffectError, match="only on a drawing of one overlay"):
         _payload(COORDINATES, content)
 
 

@@ -63,6 +63,16 @@ REREAD_EVERYTHING: Final = "everything"  # all the state is read again
 EVERY_SECTION: Final = "every section"  # every section the lamp has is read
 READ_BY_NAME: Final = "by read name"  # asked with the standard read of the same name
 
+type OnReading = Callable[[int], bool]  # whether a value the lamp reports means on
+
+
+def exactly_one(value: int) -> bool:
+    return value == 1
+
+
+def not_zero(value: int) -> bool:
+    return value != 0
+
 
 @dataclass(frozen=True, slots=True)
 class SectionsToRead:

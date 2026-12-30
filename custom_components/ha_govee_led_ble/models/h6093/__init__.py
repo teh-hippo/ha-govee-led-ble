@@ -53,6 +53,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         confirm_rgb=None,
         confirm_white=None,
         confirm_power=read.power,
+        power_is_on=read.exactly_one,
     )
     yield spec.part("projection", status.PROJECTION, power=via.part_switch)
     yield spec.settings(

@@ -14,6 +14,7 @@ from custom_components.ha_govee_led_ble.models.catalogue import SceneOperation, 
 from custom_components.ha_govee_led_ble.models.editing import EffectError
 from custom_components.ha_govee_led_ble.models.product import Operations, Reports, Resolved, Specification
 from custom_components.ha_govee_led_ble.models.scenes import SceneMenu, SceneRoute
+from custom_components.ha_govee_led_ble.models.status import exactly_one
 from custom_components.ha_govee_led_ble.protocol.frame import SharedValues, parse, serialize
 from custom_components.ha_govee_led_ble.protocol.transport import Transfer, Upload, uploads
 from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import EffectBodies, layered_effect_body
@@ -87,6 +88,7 @@ async def test_native_scene_speed_sets_every_layer_and_starts_at_its_default(has
                 power=Operations.power,
                 brightness=Operations.percent(confirm=Reports.ack),
                 confirm_power=Reports.power,
+                power_is_on=exactly_one,
                 confirm_rgb=Reports.ack,
                 confirm_white=Reports.ack,
             ),

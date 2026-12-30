@@ -14,7 +14,7 @@ from custom_components.ha_govee_led_ble.models.product import (
     as_picked,
 )
 from custom_components.ha_govee_led_ble.models.scenes import EVERY_SCENE_OPERATION
-from custom_components.ha_govee_led_ble.models.status import READ_BY_NAME, PartStatus, Read
+from custom_components.ha_govee_led_ble.models.status import READ_BY_NAME, PartStatus, Read, exactly_one, not_zero
 from custom_components.ha_govee_led_ble.models.vocab import RED
 from custom_components.ha_govee_led_ble.protocol.converters import RGB_WHITE
 from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import composed_scene
@@ -58,6 +58,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.layout(lights=133)
     yield spec.light(
         confirm_power=read.power,
+        power_is_on=exactly_one,
+        combined_power_is_on=not_zero,
         power=via.power,
         brightness=via.percent(confirm=read.ack),
         rgb=WHOLE if whole else SECTIONED if split else None,
@@ -157,6 +159,8 @@ def _accumulation(unit: Unit, spec: Specification, via: Operations, read: Report
     yield spec.light(
         power=via.power,
         confirm_power=read.power,
+        power_is_on=exactly_one,
+        combined_power_is_on=not_zero,
         brightness=via.percent(confirm=read.ack),
         confirm_rgb=None,
         confirm_white=None,

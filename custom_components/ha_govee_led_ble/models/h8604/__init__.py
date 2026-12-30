@@ -130,6 +130,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         confirm_rgb=read.ack,
         confirm_white=read.ack,
         confirm_power=read.power,
+        power_is_on=read.exactly_one,
     )
     yield spec.sections(
         14,
@@ -151,6 +152,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         ),
         via.gradual(
             GRADUAL_CONTROL,
+            is_on=read.exactly_one,
             recover=True,
             required=True,
             readable=True,
@@ -205,7 +207,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             confirm=Read.RELATIVE_BRIGHTNESS,
         ),
         blank_screen=BLANK_SCREEN,
-        border=via.black_border(start=False),
+        border=via.black_border(is_on=read.exactly_one, start=False),
         controls=controls(hdr=hdr),
         confirm=read.mode,
         mode_settings=frozenset({VideoSetting.CAPTURE_REGION, VideoSetting.SATURATION}),
@@ -216,7 +218,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.sync(
         via.video_group,
         max_members=10,
-        same_brightness=True,
+        is_on=read.exactly_one,
+        announced_is_on=read.exactly_one,
+        same_brightness_is_on=read.exactly_one,
         confirm=ACK,
     )
     yield spec.design(

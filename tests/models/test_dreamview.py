@@ -8,7 +8,7 @@ from custom_components.ha_govee_led_ble.models.vocab import Read
 from custom_components.ha_govee_led_ble.runtime import intents
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from tests.fake_lamp import Domain, frame, lamp_for
-from tests.identified import resolve_for
+from tests.identified import protocol_ids, resolve_for
 
 VIDEO_LAMPS = [
     sku for sku in sorted(MODELS) if (group := lamp_for(sku).model.dreamview) is not None and group.commands.sample
@@ -68,7 +68,7 @@ async def test_game_and_movie_use_each_lamps_own_values(lamp, setup_entry) -> No
 )
 def test_h6199_offers_same_brightness_unless_both_versions_say_it_is_too_old(firmware, hardware, same) -> None:
     model = resolve_for(MODELS["H6199"], protocol="2/1", firmware=firmware, hardware=hardware)
-    assert model.dreamview is not None and bool(model.dreamview.same_brightness) is same
+    assert model.dreamview is not None and (model.dreamview.same_brightness_is_on is not None) is same
 
 
 def test_music_group_limits() -> None:
@@ -76,7 +76,7 @@ def test_music_group_limits() -> None:
         sku: group.max_members
         for sku in MODELS
         for model in MODELS[sku].variants
-        if (group := model.dreamview) is not None and group.commands.sample is None and group.same_brightness
+        if (group := model.dreamview) is not None and group.commands.sample is None and group.same_brightness_is_on
     }
     assert groups == MUSIC_GROUPS
     assert all(resolve_for(MODELS["H6076"], protocol=protocol).dreamview for protocol in ("1/1", "2/1"))
@@ -92,6 +92,16 @@ async def test_a_music_group_is_switched_and_read(lamp, setup_entry) -> None:
     assert isinstance(reply, Reply)
     assert reply.fields == {Read.DREAMVIEW.value: False}
     assert await device.submit(intents.DreamviewSameBrightness(True))
+
+
+@pytest.mark.parametrize("sku", MUSIC_GROUPS)
+def test_a_group_switch_reads_as_on_only_for_the_values_the_lamp_states(sku) -> None:
+    for protocol in {str(each) for each in protocol_ids(MODELS[sku])}:
+        model = resolve_for(MODELS[sku], protocol=protocol)
+        answered, announced = decode(model, frame(0xAA, 0x60, 1, 2)), decode(model, frame(0xEE, 0x60, 1, 2))
+        any_value = sku in ("H6053", "H6072") or (sku, protocol) == ("H6076", "1/1")
+        assert isinstance(answered, Reply) and answered.fields == {Read.DREAMVIEW.value: any_value}, protocol
+        assert isinstance(announced, Reply) and announced.fields == {Read.DREAMVIEW.value: False}
 
 
 @pytest.mark.parametrize("lamp", ["H66A0", "H8604", *MUSIC_GROUPS], indirect=True)

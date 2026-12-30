@@ -14,7 +14,7 @@ from custom_components.ha_govee_led_ble.models.static_colour import (
     white_by_bar,
     white_or_its_reported_rgb,
 )
-from custom_components.ha_govee_led_ble.models.status import Pacing, Read
+from custom_components.ha_govee_led_ble.models.status import Pacing, Read, exactly_one
 from custom_components.ha_govee_led_ble.models.vocab import RED
 from custom_components.ha_govee_led_ble.protocol.converters import RGB_WHITE, Rgb, kelvin_report_rgb, shown_rgb
 from custom_components.ha_govee_led_ble.protocol.writers import standard_commands
@@ -64,6 +64,7 @@ def _pair(unit, spec, via, read, *, size=2, grouped=False, page=3, music_only=Fa
             power=via.power,
             brightness=via.percent(confirm=read.ack),
             confirm_power=read.power,
+            power_is_on=exactly_one,
         )
         yield spec.reports(read.music(style_by_flag))
         yield spec.reports(
@@ -87,6 +88,7 @@ def _pair(unit, spec, via, read, *, size=2, grouped=False, page=3, music_only=Fa
         confirm_rgb=read.ack,
         confirm_white=read.ack,
         confirm_power=read.power,
+        power_is_on=exactly_one,
     )
     yield spec.brush(RED)
     yield spec.sections(

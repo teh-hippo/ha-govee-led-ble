@@ -14,7 +14,7 @@ from custom_components.ha_govee_led_ble.models.identity import (
     RejectReason,
 )
 from custom_components.ha_govee_led_ble.models.product import Declaration, Operations, Reports, Specification, Unit
-from custom_components.ha_govee_led_ble.models.status import Read
+from custom_components.ha_govee_led_ble.models.status import Read, exactly_one
 from custom_components.ha_govee_led_ble.protocol.advertisement import ProtocolId
 from custom_components.ha_govee_led_ble.runtime.identity import Identity, IdentityChangedError, IdentityUnresolvedError
 from tests.identified import synthetic
@@ -38,6 +38,7 @@ def _describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -
         confirm_rgb=None,
         confirm_white=None,
         confirm_power=read.power,
+        power_is_on=exactly_one,
     )
     yield spec.layout(lights=12 if unit.protocol == "10/1" else 4)
     yield spec.reports(

@@ -4,12 +4,14 @@ from functools import partial
 
 from ...protocol.writers import camera_controls, standard_commands, standard_queries
 from ..product import Setting
+from ..status import exactly_one
 from ..vocab import Register, SelectSpec
 
 GRADIENT = Setting(
     "gradient",
     writer=standard_commands.gradual,
     query=standard_queries.gradual,
+    is_on=exactly_one,
     spec=SelectSpec(
         Register.GRADUAL,
         (("off", 0), ("on", 1)),

@@ -8,7 +8,7 @@ from typing import Any, ClassVar, cast
 
 from ..protocol.writers import standard_commands, video_settings
 from .authoring import Slider
-from .status import ReadName
+from .status import OnReading, ReadName
 from .vocab import (
     BlankDetection,
     BlankScreenPolicy,
@@ -282,12 +282,14 @@ class BlankScreenControl:
     timers: BlankScreenTimerChoices | None = None  # None: it takes one delay instead
     delay: VideoNumber | None = None  # one delay in place of a detection and its timers
     encode: Callable[[bool, BlankScreenPolicy], bytes] = field(kw_only=True)
+    is_on: OnReading = field(kw_only=True)
     evidence: Evidence = field(kw_only=True)
     start: bool = field(kw_only=True)  # whether Studio starts with it on
 
 
 @dataclass(frozen=True)
 class BlackBorderControl:
+    is_on: OnReading = field(kw_only=True)
     start: bool = field(kw_only=True)  # whether Studio starts with it on
 
 
@@ -297,6 +299,7 @@ def timed_blank_screen(
     same_tone: int,
     timers: BlankScreenTimerChoices,
     *,
+    is_on: OnReading,
     evidence: Evidence,
     start: bool,
 ) -> BlankScreenControl:
@@ -304,7 +307,8 @@ def timed_blank_screen(
     policy = BlankScreenPolicy(detection.code, low_brightness, same_tone)
     if policy.detection not in {detection.code for detection in timers.detections}:
         raise ValueError("the default blank-screen detection is not offered")
-    return BlankScreenControl(policy, timers, encode=_TimedBlankScreen(timers), evidence=evidence, start=start)
+    encode = _TimedBlankScreen(timers)
+    return BlankScreenControl(policy, timers, encode=encode, is_on=is_on, evidence=evidence, start=start)
 
 
 @dataclass(frozen=True)

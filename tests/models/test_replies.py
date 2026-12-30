@@ -1507,3 +1507,38 @@ def test_a_bar_power_reply_is_the_only_power_poll(sku: str) -> None:
         reply = decode(model, frame(0xAA, domain, *data))
         assert isinstance(reply, Reply)
         assert reply.fields["power"] is expected
+
+
+@pytest.mark.parametrize(
+    ("sku", "how", "any_value"),
+    [
+        ("H70B1", {}, True),
+        *(
+            (sku, {}, False)
+            for sku in ("H1771", "H6020", "H6072", "H6076", "H60A4", "H6159", "H617A", "H7020", "H7025")
+        ),
+        ("H6102", {"firmware": "1.03.00"}, True),
+        ("H6102", {"firmware": "1.03.01"}, False),
+    ],
+)
+def test_power_reads_as_on_only_for_the_values_the_lamp_states(sku, how, any_value) -> None:
+    model = resolve_for(MODELS[sku], **how)
+    for value, on in ((0, False), (1, True), (2, any_value)):
+        reply = decode(model, frame(0xAA, 0x01, value))
+        assert isinstance(reply, Reply) and reply.fields == {"power": on}
+
+
+@pytest.mark.parametrize("sku", ["H1771", "H6020", "H6076", "H60A4", "H60A6", "H60B0", "H7025", "H7046"])
+def test_combined_power_reads_as_on_for_anything_but_zero(sku) -> None:
+    model = resolve_for(MODELS[sku], **({"protocol": "2/1"} if sku == "H6076" else {}))
+    for value in (0, 1, 2):
+        (packet,) = bulk_frames(bytes((1, 1, value)))
+        reply = decode(model, packet, BulkAssembly())
+        assert isinstance(reply, Reply) and reply.fields["power"] is (value != 0)
+
+
+@pytest.mark.parametrize("sku", ["H60A4", "H60B0", "H7025", "H7046"])
+def test_a_combined_record_for_a_setting_the_lamp_lacks_is_passed_over(sku) -> None:
+    (packet,) = bulk_frames(bytes((0xA3, 1, 1, 1, 1, 1)))
+    reply = decode(resolve_for(MODELS[sku]), packet, BulkAssembly())
+    assert isinstance(reply, Reply) and reply.fields == {"power": True}

@@ -10,7 +10,7 @@ from custom_components.ha_govee_led_ble.models.product import (
     Specification,
     Unit,
 )
-from custom_components.ha_govee_led_ble.models.status import READ_BY_NAME, PartStatus, Read
+from custom_components.ha_govee_led_ble.models.status import READ_BY_NAME, PartStatus, Read, not_zero
 from tests.lamps import parts
 from tests.lamps.settings import POWER_ON
 
@@ -24,7 +24,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         confirm=Read.PARTS,
         restore_order="as listed",
     )
-    yield from parts.describe(unit, spec, via, read, status=status)
+    yield from parts.describe(unit, spec, via, read, status=status, combined_power_is_on=not_zero)
     yield spec.settings(
         via.power_return(
             POWER_ON,

@@ -80,6 +80,8 @@ and `read` for what it reports.
   `test_declarations.py`, to make it pass.
 - State `spec.layer_limits(...)` when Studio can edit the lamp's layered effects or scenes.  `effects` limits the user's own
   effects and `scenes` limits edited scenes, to the most the lamp's own scenes hold.
+- State which reported values mean on, with `read.exactly_one` or `read.not_zero`, for power, for power in a combined reply
+  and for every other switch the lamp reports.  One lamp can read the same switch differently in different messages.
 - State `palette_colours` with each scene upload: the fewest and most colours the lamp's own palette scenes hold.
 - State every setting a layer template offers in the lamp's `TemplateEditor`.
 - Pair each editor with its apply operation.  Declaration order is not command order.

@@ -19,7 +19,7 @@ from custom_components.ha_govee_led_ble.models.part_status import individual_swi
 from custom_components.ha_govee_led_ble.models.product import Music, Operations, Video
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.static_colour import flagged, send_section_rgb
-from custom_components.ha_govee_led_ble.models.status import Read
+from custom_components.ha_govee_led_ble.models.status import Read, exactly_one
 from custom_components.ha_govee_led_ble.models.upload_terms import UploadTerms
 from custom_components.ha_govee_led_ble.models.video import (
     Captures,
@@ -155,7 +155,15 @@ def test_a_lamp_is_asked_for_a_register_with_its_own_query() -> None:
         yield from HRGBIC.describe(unit, spec, via, read)
         yield spec.settings(
             replace(
-                via.gradual(GRADUAL, recover=False, required=True, readable=True, trusts_ack=False, ack_each=False),
+                via.gradual(
+                    GRADUAL,
+                    is_on=exactly_one,
+                    recover=False,
+                    required=True,
+                    readable=True,
+                    trusts_ack=False,
+                    ack_each=False,
+                ),
                 query=own_query,
             )
         )
@@ -267,10 +275,12 @@ def test_blank_screen_starts_on_the_detection_the_lamp_states(detection) -> None
     timers = BlankScreenTimerChoices(
         (LOW_BRIGHTNESS_DETECTION, SAME_TONE_DETECTION), (10,), (20,), SentDelay(5, 300, 10), SentDelay(120, 1800, 300)
     )
-    control = timed_blank_screen(detection, 10, 20, timers, evidence=ACK, start=True)
+    control = timed_blank_screen(detection, 10, 20, timers, is_on=exactly_one, evidence=ACK, start=True)
     assert control.policy.detection == detection.code
     with pytest.raises(ValueError, match="detection is not offered"):
-        timed_blank_screen(detection, 10, 20, timers._replace(detections=()), evidence=ACK, start=True)
+        timed_blank_screen(
+            detection, 10, 20, timers._replace(detections=()), is_on=exactly_one, evidence=ACK, start=True
+        )
 
 
 def test_the_logo_takes_the_least_brightness_its_lamp_states() -> None:
@@ -286,7 +296,7 @@ def test_video_switches_start_as_the_lamp_states(start: bool) -> None:
         for item in BORDER_VIDEO.describe(unit, spec, via, read):
             if isinstance(item, Video) and item.blank_screen:
                 blank = replace(item.blank_screen, start=start)
-                yield replace(item, blank_screen=blank, border=via.black_border(start=start))
+                yield replace(item, blank_screen=blank, border=via.black_border(is_on=exactly_one, start=start))
             else:
                 yield item
 

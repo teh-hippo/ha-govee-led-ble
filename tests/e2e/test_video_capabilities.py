@@ -24,6 +24,7 @@ from custom_components.ha_govee_led_ble.const import CONF_CONNECTION_MODE, CONNE
 from custom_components.ha_govee_led_ble.effects.templates import video_template
 from custom_components.ha_govee_led_ble.models.product import Product
 from custom_components.ha_govee_led_ble.models.registry import MODELS
+from custom_components.ha_govee_led_ble.models.status import exactly_one
 from custom_components.ha_govee_led_ble.models.video import Captures, PictureVideo
 from custom_components.ha_govee_led_ble.models.vocab import VideoSetting
 from custom_components.ha_govee_led_ble.protocol.transport import (
@@ -134,6 +135,7 @@ def test_selectable_video_catalogue(title, label, names, partial) -> None:
             confirm_white=None,
             brightness=via.percent(confirm=read.ack),
             confirm_power=read.power,
+            power_is_on=exactly_one,
         )
         fresh = replace(cast(PictureVideo, CAPTURE_REGION_VIDEO.fresh), start=captures.start_value)
         contract = replace(CAPTURE_REGION_VIDEO, captures=captures, fresh=fresh, area_labels=None)

@@ -12,7 +12,7 @@ from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.templates import video_template
 from custom_components.ha_govee_led_ble.models.authoring import Slider
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.status import Read
+from custom_components.ha_govee_led_ble.models.status import Read, exactly_one
 from custom_components.ha_govee_led_ble.models.video import PictureVideo
 from custom_components.ha_govee_led_ble.models.vocab import ACK, SAME_TONE_DETECTION, VideoSetting
 from custom_components.ha_govee_led_ble.protocol.converters import RGB_WHITE
@@ -46,13 +46,16 @@ def _picture(unit, spec, via, read, *, settings=False):
         confirm_white=read.ack,
         brightness=via.percent(confirm=read.ack),
         confirm_power=read.power,
+        power_is_on=exactly_one,
     )
     yield spec.video(
         (("movie", "Movie"), ("game", "Game")),
         _FORGETFUL,
         sound=True,
         edges=via.edge_levels(preserve_pair=False, editor=Slider(1, 100, 50), confirm=ACK) if settings else None,
-        blank_screen=via.blank_screen(SAME_TONE_DETECTION, 10, 120, BLANK_SCREEN_TIMERS, evidence=ACK, start=False)
+        blank_screen=via.blank_screen(
+            SAME_TONE_DETECTION, 10, 120, BLANK_SCREEN_TIMERS, is_on=exactly_one, evidence=ACK, start=False
+        )
         if settings
         else None,
         border=None,

@@ -191,6 +191,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         confirm_rgb=read.ack,
         confirm_white=read.ack,
         confirm_power=read.power,
+        power_is_on=read.exactly_one if segmented else read.not_zero,
     )
     if segmented:
         yield spec.sections(
@@ -206,6 +207,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             yield spec.settings(
                 via.gradual_14(
                     GRADUAL_CONTROL,
+                    is_on=read.exactly_one,
                     recover=False,
                     required=False,
                     readable=True,
@@ -217,6 +219,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             yield spec.settings(
                 via.gradual_14(
                     GRADUAL_CONTROL,
+                    is_on=read.exactly_one,
                     recover=True,
                     required=True,
                     readable=True,
@@ -226,6 +229,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
                 if protocol_1
                 else via.gradual(
                     GRADUAL_CONTROL,
+                    is_on=read.exactly_one,
                     recover=True,
                     required=True,
                     readable=True,
@@ -237,6 +241,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         yield spec.settings(
             via.current_limit(
                 CURRENT_LIMIT_CONTROL,
+                is_on=read.exactly_one,
                 recover=not heartbeat_only,
                 required=False,
                 readable=True,
