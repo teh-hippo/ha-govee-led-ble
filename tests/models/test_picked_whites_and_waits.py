@@ -67,13 +67,10 @@ def test_catalogue_scene_uploads_wait_on_the_oldest_hardware(sku: str, hardware:
     assert model.scenes.before_write_interval == wait
 
 
-@pytest.mark.parametrize(("sku", "painted"), [("H705A", True), ("H705F", True), ("H70C2", False)])
-def test_layered_and_painted_uploads_wait_on_hardware_1(sku: str, painted: bool) -> None:
+@pytest.mark.parametrize("sku", ["H705A", "H705F", "H70C2"])
+def test_layered_uploads_wait_on_hardware_1(sku: str) -> None:
     for hardware, wait in (("1.00.01", 0.12), ("2.01.00", 0.0)):
-        model = resolve_for(MODELS[sku], hardware=hardware)
-        assert before_write_interval(model, LAYERED) == wait
-        if painted:
-            assert before_write_interval(model, PAINT) == wait
+        assert before_write_interval(resolve_for(MODELS[sku], hardware=hardware), LAYERED) == wait
 
 
 @pytest.mark.parametrize("sku", ["H7020", "H7029"])
@@ -83,9 +80,9 @@ def test_only_template_layers_wait_on_hardware_1(sku: str) -> None:
     assert before_write_interval(model, LayeredEffect((), 508, scene=True, reply="status")) == 0.12
 
 
-@pytest.mark.parametrize("sku", ["H6076", "H607C"])
-def test_paint_waits_on_hardware_1(sku: str) -> None:
-    for hardware, wait in (("1.00.01", 0.12), ("2.01.00", 0.0)):
+@pytest.mark.parametrize(("sku", "on_2_01"), [("H6076", 0.0), ("H607C", 0.12), ("H705A", 0.12), ("H705F", 0.12)])
+def test_paint_waits_on_the_oldest_hardware(sku: str, on_2_01: float) -> None:
+    for hardware, wait in (("1.00.01", 0.12), ("2.01.00", on_2_01), ("2.02.00", 0.0), ("3.02.01", 0.0)):
         assert before_write_interval(resolve_for(MODELS[sku], hardware=hardware), PAINT) == wait
 
 

@@ -219,7 +219,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             write_start=via.diy_selector,
             numbered=False,
             confirm_start=False,
-            before_write_interval=wait_on_1x,
+            before_write_interval=wait_on_1x_or_2_01,
         ),
         confirm=read.mode,
     )
