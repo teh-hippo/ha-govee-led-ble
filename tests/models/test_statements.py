@@ -14,6 +14,7 @@ from custom_components.ha_govee_led_ble.models.music import (
 from custom_components.ha_govee_led_ble.models.product import Observation, Observations, Resolved
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.report_routes import bind_reports
+from custom_components.ha_govee_led_ble.models.scenes import SceneOffer
 from custom_components.ha_govee_led_ble.models.vocab import Read, Register
 from custom_components.ha_govee_led_ble.runtime import intents
 from custom_components.ha_govee_led_ble.runtime.intents import controls
@@ -107,8 +108,7 @@ def test_a_lamp_that_edits_scene_layers_states_how_an_edited_scene_starts() -> N
         and model.scenes.edited_start is not None
         and any(preset.scene_code is not None for preset in model.layered_presets)
     )
-    scenes = model.scenes
-    declarations = tuple(replace(d, edited_start=None) if d is scenes else d for d in model.declarations)
+    declarations = tuple(replace(d, edited_start=None) if isinstance(d, SceneOffer) else d for d in model.declarations)
     with pytest.raises(ValueError, match="how an edited scene starts"):
         bind_designs(replace(model, declarations=declarations))
 

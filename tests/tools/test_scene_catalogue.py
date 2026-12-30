@@ -20,7 +20,7 @@ from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import (
     layered_effect_body,
     layered_scene,
 )
-from tools.scene_catalogue import build_catalogue, render
+from tools.scene_catalogue import build_catalogue, changed_overrides, render
 from tools.scene_catalogue.__main__ import run
 
 SKU = "H0001"
@@ -232,12 +232,7 @@ def test_builds_the_catalogue_the_loader_reads(tmp_path: Path) -> None:
     catalogue = build_catalogue(_raw(), SKU)
     effects = catalogue["effects"]
 
-    assert [(e["name"], e.get("effect_name")) for e in effects] == [
-        ("Sunrise", None),
-        ("Tide", "Calm"),
-        ("Tide", "#1"),
-        ("Special", None),
-    ]
+    assert [effect["name"] for effect in effects] == ["Sunrise", "Tide-Calm", "Tide-#1", "Special"]
     assert effects[0]["speed"] == {
         "default_index": 1,
         "pages": [{"page": 0, "move_in": [2, 4, 6], "brightness": [{"block": 0, "values": [1, 2, 3]}]}],
@@ -248,6 +243,26 @@ def test_builds_the_catalogue_the_loader_reads(tmp_path: Path) -> None:
     out.parent.mkdir()
     out.write_text(render(catalogue), encoding="utf-8")
     assert json.loads(out.read_text(encoding="utf-8")) == catalogue
+
+
+def test_a_shared_name_gains_its_category_then_its_ids() -> None:
+    raw = _raw()
+    life = raw["data"]["categories"][0]
+    life["scenes"][2]["sceneName"] = "sunrise"
+    raw["data"]["categories"].append(
+        {
+            "categoryId": 8,
+            "categoryName": "Natural",
+            "scenes": [{"sceneId": 4, "sceneName": "Sunrise", "lightEffects": [_effect(41)]}],
+        }
+    )
+    assert [effect["name"] for effect in build_catalogue(raw, SKU)["effects"]] == [
+        "Sunrise [Life, 1:11]",
+        "Tide-Calm",
+        "Tide-#1",
+        "sunrise [Life, 3:31]",
+        "Sunrise [Natural]",
+    ]
 
 
 def test_loader_accepts_the_written_file(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
@@ -439,6 +454,19 @@ def test_refresh_refuses_a_changed_entry_that_holds_overrides(monkeypatch: pytes
 
     run(SKU, replay=False, allow_override_loss=True, models_dir=tmp_path / "models", raw_dir=raw_dir)
     assert "shared_identity" not in json.loads(out.read_text(encoding="utf-8"))["effects"][1]
+
+
+def test_a_new_scene_sharing_a_held_name_leaves_the_held_scene_unchanged() -> None:
+    grown = _raw()
+    listed = grown["data"]["categories"][0]["scenes"]
+    listed.append({**listed[1], "sceneId": 99})
+    before, after = build_catalogue(_raw(), SKU), build_catalogue(grown, SKU)
+    for catalogue in (before, after):
+        catalogue["effects"][1]["shared_identity"] = "native:tide"
+    assert before["effects"][1]["name"] != after["effects"][1]["name"]
+    assert changed_overrides(after, before) == []
+    after["effects"][1]["code"] = 7
+    assert changed_overrides(after, before) == [(2, 21)]
 
 
 SCRIPT = Path(__file__).parents[2] / "scripts" / "refresh-scene-catalogues.sh"

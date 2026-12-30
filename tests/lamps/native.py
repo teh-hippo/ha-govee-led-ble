@@ -13,28 +13,27 @@ from custom_components.ha_govee_led_ble.models.product import (
     Unit,
     as_picked,
 )
-from custom_components.ha_govee_led_ble.models.scenes import EVERY_SCENE_OPERATION, SceneMenu
+from custom_components.ha_govee_led_ble.models.scenes import EVERY_SCENE_OPERATION
 from custom_components.ha_govee_led_ble.models.status import READ_BY_NAME, PartStatus, Read
 from custom_components.ha_govee_led_ble.models.vocab import RED
 from custom_components.ha_govee_led_ble.protocol.converters import RGB_WHITE
 from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import composed_scene
-from tests.identified import synthetic
+from tests.identified import synthetic, with_scenes_of
 from tests.lamps import choices
 from tests.lamps.colour import SECTIONED, WHOLE
 from tests.lamps.connection import PLAIN
 from tests.lamps.settings import POWER_ON
 
 
-def _scene_menu() -> SceneMenu:
+def _scene_folder() -> str:
     models = Path(__file__).parents[2] / "custom_components" / "ha_govee_led_ble" / "models"
     for path in sorted(models.glob("*/scenes.json")):
         scenes = json.loads(path.read_text(encoding="utf-8"))["effects"]
         if any(scene.get("scene_type") == 5 and "layer_speeds" in scene.get("speed", {}) for scene in scenes):
-            return SceneMenu(path.parent.name)
+            return path.parent.name
     raise RuntimeError("Missing native scene test catalogue")
 
 
-_SCENES = _scene_menu()
 _NATIVE = choices.editor("native_diy")
 _PART_STATUS = PartStatus(
     query=READ_BY_NAME,
@@ -100,7 +99,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         )
     )
     yield spec.scenes(
-        _SCENES,
+        unit.menu.scenes,
         via.scenes_by_upload(
             operations=EVERY_SCENE_OPERATION,
             scene_formats=frozenset({0, 1}),
@@ -176,7 +175,7 @@ def _accumulation(unit: Unit, spec: Specification, via: Operations, read: Report
         )
     )
     yield spec.scenes(
-        _SCENES,
+        unit.menu.scenes,
         via.scenes_by_upload(
             operations=EVERY_SCENE_OPERATION,
             scene_formats=frozenset({0, 1}),
@@ -211,5 +210,5 @@ def _accumulation(unit: Unit, spec: Specification, via: Operations, read: Report
     )
 
 
-NATIVE = synthetic("HNATIVE", describe, PLAIN, protocols=("1/1", "1/2", "1/3", "1/0"))
+NATIVE = with_scenes_of(synthetic("HNATIVE", describe, PLAIN, protocols=("1/1", "1/2", "1/3", "1/0")), _scene_folder())
 ACCUMULATION = replace(NATIVE, sku="HACCUMULATION", describe=_accumulation)

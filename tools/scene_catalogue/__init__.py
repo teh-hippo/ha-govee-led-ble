@@ -6,6 +6,7 @@ import base64
 import json
 import urllib.parse
 import urllib.request
+from collections import Counter
 from typing import Any, cast
 
 from custom_components.ha_govee_led_ble.models.catalogue import SceneType
@@ -204,6 +205,23 @@ def _directions(effect: dict[str, Any], speed_info: dict[str, Any]) -> list[int]
     return [int(code) for code in (config.get("direction") or {}).get("supportDirections", ())]
 
 
+def name_scenes(categories: list[dict[str, Any]], effects: list[dict[str, Any]]) -> None:
+    """Give each scene the one name it is listed by; a name several share gains its category, then its ids."""
+    for effect in effects:
+        if variant := effect.pop("effect_name", ""):
+            effect["name"] = f"{effect['name']}-{variant}"
+    keys = [" ".join(effect["name"].split()).casefold() for effect in effects]
+    named = Counter(keys)
+    in_category = Counter((key, effect["category_id"]) for key, effect in zip(keys, effects, strict=True))
+    called = {category["id"]: category["name"] for category in categories}
+    for key, effect in zip(keys, effects, strict=True):
+        if named[key] > 1:
+            qualifier = called[effect["category_id"]]
+            if in_category[key, effect["category_id"]] > 1:
+                qualifier = f"{qualifier}, {effect['scene_id']}:{effect['effect_id']}"
+            effect["name"] = f"{effect['name']} [{qualifier}]"
+
+
 def build_catalogue(raw: dict[str, Any], sku: str) -> dict[str, Any]:
     if raw.get("status") != 200:
         raise ValueError(f"{sku}: download refused, status={raw.get('status')} message={raw.get('message')!r}")
@@ -257,6 +275,7 @@ def build_catalogue(raw: dict[str, Any], sku: str) -> dict[str, Any]:
                         entry["directions"] = directions
                 effects.append(entry)
     normalise(sku, categories, effects)
+    name_scenes(categories, effects)
     if not effects:
         raise ValueError(f"{sku}: the download holds no scenes")
     return {"schema_version": 1, "sku": sku, "categories": categories, "effects": effects}
@@ -272,13 +291,16 @@ def removed_identities(catalogue: dict[str, Any], previous: dict[str, Any]) -> l
 
 
 def changed_overrides(catalogue: dict[str, Any], previous: dict[str, Any]) -> list[tuple[int, int]]:
+    """Held entries that differ in more than their name, which depends on the scenes beside them."""
     if previous.get("sku") != catalogue["sku"]:
         return []
     now = {_identity(effect): effect for effect in catalogue["effects"]}
     return sorted(
         _identity(old)
         for old in previous.get("effects", [])
-        if OVERRIDE_FIELDS.intersection(old) and _identity(old) in now and old != now[_identity(old)]
+        if OVERRIDE_FIELDS.intersection(old)
+        and _identity(old) in now
+        and old | {"name": ""} != now[_identity(old)] | {"name": ""}
     )
 
 

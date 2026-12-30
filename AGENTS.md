@@ -36,6 +36,9 @@ After confirming a fault, check every identity and model that makes the same cho
 - A lamp's folder explains the lamp.  Its declaration names what happens, readable without opening shared code.
 - Models own their behaviour.  Everything particular to a lamp is written in its folder: limits, starting
   values, menus, labels and rules.  Write them there even when every lamp has the same ones.
+- The exception is an effect the reference lists once for many lamps, such as `0 Fade`.  We list it once too.
+  Each lamp's folder says which of these effects it offers, with their styles, limits and starting values.
+  A lamp whose effect has another number or name writes its own.
 - Shared code is a set of verbs, such as "send this colour" or "upload these layers".  A model picks a
   verb and gives it every particular.  A verb never supplies, guesses or falls back to one, and never
   asks which lamp it is working for.

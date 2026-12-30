@@ -24,7 +24,7 @@ from custom_components.ha_govee_led_ble.models.product import (
     Unit,
     as_picked,
 )
-from custom_components.ha_govee_led_ble.models.scenes import EVERY_SCENE_OPERATION, SceneMenu
+from custom_components.ha_govee_led_ble.models.scenes import EVERY_SCENE_OPERATION
 from custom_components.ha_govee_led_ble.models.status import Read
 from custom_components.ha_govee_led_ble.models.video import WhiteBalanceScale, WhiteBalanceSteps
 from custom_components.ha_govee_led_ble.models.vocab import (
@@ -40,7 +40,7 @@ from custom_components.ha_govee_led_ble.models.vocab import (
 from custom_components.ha_govee_led_ble.protocol.converters import RGB_WHITE
 from custom_components.ha_govee_led_ble.protocol.writers import camera_controls, standard_commands, standard_queries
 from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import composed_scene
-from tests.identified import synthetic
+from tests.identified import synthetic, with_scenes_of
 from tests.lamps import choices
 from tests.lamps.colour import SECTIONED
 from tests.lamps.connection import PACING, PLAIN
@@ -101,16 +101,15 @@ _STRIP_DIRECTION = Setting(
 )
 
 
-def _scene_menu() -> SceneMenu:
+def _scene_folder() -> str:
     models = Path(__file__).parents[2] / "custom_components" / "ha_govee_led_ble" / "models"
     for path in sorted(models.glob("*/scenes.json")):
         schema = (path.parent / f"{path.parent.name}.ksy").read_text(encoding="utf-8")
         if "dreamview" in schema and "video" in schema:
-            return SceneMenu(path.parent.name)
+            return path.parent.name
     raise RuntimeError("Missing video test catalogue")
 
 
-_SCENES = _scene_menu()
 _CAMERA = choices.camera()
 assert isinstance(_CAMERA.white_balance, WhiteBalanceSteps)
 _WHITE_BALANCE = replace(_CAMERA.white_balance, adjustable=True)
@@ -232,7 +231,7 @@ def describe(
     )
     if expanded:
         yield spec.scenes(
-            _SCENES,
+            unit.menu.scenes,
             via.scenes_by_upload(
                 operations=EVERY_SCENE_OPERATION,
                 scene_formats=frozenset({0, 1}),
@@ -249,7 +248,7 @@ def describe(
         )
     else:
         yield spec.scenes(
-            _SCENES.only(0, 1, 4, 5, 7, 8, 9, 10, 15, 16, 21, 22),
+            unit.menu.scenes.only(0, 1, 4, 5, 7, 8, 9, 10, 15, 16, 21, 22),
             via.scenes_by_code(
                 operations=frozenset({SceneOperation.PLAIN}),
                 scene_formats=frozenset(),
@@ -411,7 +410,11 @@ def _picture(unit: Unit, spec: Specification, via: Operations, read: Reports, *,
     )
 
 
-HVIDEO = synthetic("HVIDEO", describe, PLAIN, protocols=_PROTOCOLS, reads=_READS)
+HVIDEO = with_scenes_of(synthetic("HVIDEO", describe, PLAIN, protocols=_PROTOCOLS, reads=_READS), _scene_folder())
 _FAST = replace(PLAIN, pacing=replace(PACING, reply=0.02, read=0.02))
-BORDER_VIDEO = synthetic("HVIDEO", partial(_picture, border=True), _FAST, protocols=_PROTOCOLS, reads=_READS)
-DIRECT_VIDEO = synthetic("HVIDEO", partial(_picture, border=False), _FAST, protocols=_PROTOCOLS, reads=_READS)
+BORDER_VIDEO = with_scenes_of(
+    synthetic("HVIDEO", partial(_picture, border=True), _FAST, protocols=_PROTOCOLS, reads=_READS), _scene_folder()
+)
+DIRECT_VIDEO = with_scenes_of(
+    synthetic("HVIDEO", partial(_picture, border=False), _FAST, protocols=_PROTOCOLS, reads=_READS), _scene_folder()
+)

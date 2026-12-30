@@ -19,7 +19,6 @@ from custom_components.ha_govee_led_ble.models.scenes import (
     ANY_FORMAT,
     EVERY_SCENE_OPERATION,
     FORMAT_ZERO_LAYERED_OPERATIONS,
-    SceneMenu,
 )
 from custom_components.ha_govee_led_ble.models.status import Read
 from custom_components.ha_govee_led_ble.models.vocab import (
@@ -29,6 +28,7 @@ from custom_components.ha_govee_led_ble.models.vocab import (
 )
 from custom_components.ha_govee_led_ble.protocol.converters import RGB_WHITE
 from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import composed_scene
+from tests.identified import with_scenes_of
 from tests.lamps import HRGBIC, choices
 from tests.lamps.colour import SECTIONED
 from tests.lamps.connection import PACING, PLAIN
@@ -39,16 +39,15 @@ from tests.lamps.recipes import LONG_STRIP, day_and_night_mode, fountain_mode, h
 DIY_SLOTS = (1, 240)
 
 
-def _forest_menu() -> SceneMenu:
+def _forest_folder() -> str:
     models = Path(__file__).parents[2] / "custom_components" / "ha_govee_led_ble" / "models"
     for path in sorted(models.glob("*/scenes.json")):
         scenes = json.loads(path.read_text(encoding="utf-8"))["effects"]
         if any(scene.get("scene_id") == 1013 and scene.get("effect_id") == 11836 for scene in scenes):
-            return SceneMenu(path.parent.name)
+            return path.parent.name
     raise RuntimeError("Missing Forest test catalogue")
 
 
-_FOREST = _forest_menu()
 _COMPACT_MUSIC = choices.music("meteor", start=None).programmes
 _COUNTED_MUSIC = choices.music("combined", start=None).programmes
 _ACCUMULATION = choices.editor("accumulation")
@@ -119,7 +118,7 @@ def _studio(unit: Unit, spec: Specification, via: Operations, read: Reports) -> 
         brightness_reach=as_picked,
     )
     yield spec.scenes(
-        _FOREST,
+        unit.menu.scenes,
         via.scenes_by_upload(
             operations=EVERY_SCENE_OPERATION,
             scene_formats=frozenset({0, 1}),
@@ -342,7 +341,7 @@ def _accumulation(unit: Unit, spec: Specification, via: Operations, read: Report
 _LIVE = replace(PLAIN, pacing=replace(PACING, reply=0.05, read=0.1, state_poll=0, segment_poll=0))
 COMPACT = replace(HRGBIC, sku="HZCOMPACT", describe=_compact, connection=_LIVE)
 COUNTED = replace(HRGBIC, describe=_counted, connection=_LIVE)
-STUDIO = replace(HRGBIC, describe=_studio)
+STUDIO = with_scenes_of(replace(HRGBIC, describe=_studio), _forest_folder())
 STANDARD = replace(HRGBIC, describe=_standard, connection=_LIVE)
 PRESET = replace(
     HRGBIC,

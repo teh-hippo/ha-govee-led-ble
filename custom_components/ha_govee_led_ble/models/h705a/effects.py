@@ -1,12 +1,10 @@
 """H705A menus: music, palettes and layered presets."""
 
-from dataclasses import replace
-
 from ...protocol.writers import effect_bodies
 from ...protocol.writers.counted_palette_music import music_body, selector
 from ...protocol.writers.effect_bodies import QuantitySelection
 from .. import music_labels
-from ..authoring import SAME_FAMILIES
+from ..authoring import SAME_FAMILIES, PaletteEffect, PaletteSubstyle
 from ..layer_patterns import edit_spin
 from ..layered_presets import (
     Colours,
@@ -25,7 +23,6 @@ from ..vocab import (
     GREEN,
     ORANGE,
     PALETTE_BLINKING,
-    PALETTE_FADE,
     PALETTE_FLOW,
     PALETTE_JUMPING,
     PALETTE_MARQUEE,
@@ -52,9 +49,20 @@ _DIRECTION = MusicParameterSpec.choice(
     labels={"clockwise": "Clockwise", "counterclockwise": "Counterclockwise"},
 )
 
+GRADIENT = PaletteEffect(
+    0,
+    "fade",
+    "Gradient",
+    (
+        PaletteSubstyle(0, "whole", "Whole"),
+        PaletteSubstyle(1, "sections", "Subsection"),
+        PaletteSubstyle(2, "cycle", "Cycle"),
+    ),
+    "speed",
+)
 PALETTE = PaletteSpec(
     families=(
-        replace(PALETTE_FADE, label="Gradient").offer(
+        GRADIENT.offer(
             "whole",
             "sections",
             "cycle",
