@@ -4,8 +4,8 @@ const directions = [0, 1, 2, 3, 4, 5, 6, 7, 8];
 const names = Object.fromEntries(["Flash", "Up", "Down", "Left", "Right", "Upper left", "Upper right", "Lower left", "Lower right",
   "Clockwise", "Anticlockwise", "None"].map((name, action) => [action, name]));
 const plain = {
-  speed_min: 1, moving_speed: null, brightness_min: 1, cells: null, rows: null, modes: ["overlay", "animation", "mixed"], roles: {}, mixed_roles: ["overlay", "frame"], actions: { all: directions }, action_names: names,
-  layer_brightness: false, targets: {}, kept_on_move: false, single_actions: [], ordered: [], duration_min: 100, duration_max: 30000, durations: null, text: null, pictures: false, apply_to_all: false,
+  speed_min: 1, speed_max: 100, moving_speed: null, brightness_min: 1, brightness_max: 100, cells: null, rows: null, modes: ["overlay", "animation", "mixed"], roles: {}, mixed_roles: ["overlay", "frame"], actions: { all: directions }, action_names: names,
+  layer_brightness: null, targets: {}, kept_on_move: false, single_actions: [], ordered: [], duration_min: 100, duration_max: 30000, duration_step: 10, durations: null, text: null, pictures: false, apply_to_all: false,
   ink: [255, 0, 0], gradient: { colours: [[255, 0, 0], [0, 0, 255]], fewest: 2, most: 3, areas: [
     { left: 0, top: 0, columns: 1, rows: 1, smallest: null, directions: [{ label: "Up", shape: "up", groups: [] }] },
   ] },

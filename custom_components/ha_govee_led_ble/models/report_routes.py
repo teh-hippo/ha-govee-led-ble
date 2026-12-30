@@ -81,6 +81,8 @@ def bind_reports(model: Resolved) -> StandardStatus:
         raise TypeError("Expected a combined read report")
     reads, polled = _schedule(model, reports, parts)
     light = model.light
+    if (bulk is not None or bool(connection.bulk_connect)) != (light.combined_power_is_on is not None):
+        raise ValueError(f"{model.sku} must state combined_power_is_on exactly when it has a combined read")
     mode = reports.get("mode")
     power_refresh = connection.power_refresh
     if (after := reports.get("after_power_change")) is not None:

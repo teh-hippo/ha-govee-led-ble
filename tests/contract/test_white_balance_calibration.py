@@ -11,6 +11,7 @@ from custom_components.ha_govee_led_ble import button, sensor
 from custom_components.ha_govee_led_ble.models.actions import Action, Completion
 from custom_components.ha_govee_led_ble.models.own_protocol import OwnProtocol
 from custom_components.ha_govee_led_ble.models.product import Specification
+from custom_components.ha_govee_led_ble.models.status import exactly_one
 from custom_components.ha_govee_led_ble.models.vocab import SensorSpec
 from custom_components.ha_govee_led_ble.runtime.commands import CalibrationUncertainError
 from custom_components.ha_govee_led_ble.runtime.intents import RunAction
@@ -47,6 +48,7 @@ async def test_calibration_entities_keep_unknown_and_do_not_infer_completion(has
                     power=via.power,
                     brightness=via.percent(confirm=read.ack),
                     confirm_power=read.power,
+                    power_is_on=exactly_one,
                     confirm_rgb=None,
                     confirm_white=None,
                 ),

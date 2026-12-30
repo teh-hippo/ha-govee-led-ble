@@ -49,12 +49,16 @@ export interface DrawingCatalogue {
   max_layers: number;
   duration_min: number;
   duration_max: number;
+  duration_step: number;
   durations: number[] | null;
   speed_min: number;
+  speed_max: number;
   /** The speed a still layer takes when it starts moving; null where there are no still layers. */
   moving_speed: number | null;
   brightness_min: number;
-  layer_brightness: boolean;
+  brightness_max: number;
+  /** The lowest and highest brightness of a layer; null where layers have none of their own. */
+  layer_brightness: [low: number, high: number] | null;
   /** The colour the brush starts with. */
   ink: RGB;
   gradient: DrawingGradient;
@@ -92,19 +96,19 @@ export function blankDrawing(catalogue: DrawingCatalogue): DrawingContent {
 // Keep roughly half the travel for durations below five seconds.
 const durationCurve = 2.6;
 
-function durationStep(milliseconds: number) {
-  return milliseconds >= 10000 ? 1000 : milliseconds >= 1000 ? 500 : 10;
+function durationStep(milliseconds: number, smallest: number) {
+  return milliseconds >= 10000 ? 1000 : milliseconds >= 1000 ? 500 : smallest;
 }
 
-function adjacentDuration(duration: number, increase: boolean, minimum: number, maximum: number) {
-  const step = durationStep(increase ? duration : duration - 1);
+function adjacentDuration(duration: number, increase: boolean, minimum: number, maximum: number, smallest: number) {
+  const step = durationStep(increase ? duration : duration - 1, smallest);
   const next = increase ? Math.floor(duration / step) + 1 : Math.ceil(duration / step) - 1;
   return Math.min(maximum, Math.max(minimum, next * step));
 }
 
-export function durationAt(percent: number, minimum: number, maximum: number) {
+export function durationAt(percent: number, minimum: number, maximum: number, smallest: number) {
   const milliseconds = minimum + (maximum - minimum) * (percent / 100) ** durationCurve;
-  const step = durationStep(milliseconds);
+  const step = durationStep(milliseconds, smallest);
   return step * Math.round(milliseconds / step);
 }
 
@@ -112,14 +116,14 @@ export function durationPosition(duration: number, minimum: number, maximum: num
   return 100 * ((duration - minimum) / (maximum - minimum)) ** (1 / durationCurve);
 }
 
-export function durationScale({ duration_min: minimum, duration_max: maximum, durations }:
-  Pick<DrawingCatalogue, "duration_min" | "duration_max" | "durations">) {
+export function durationScale({ duration_min: minimum, duration_max: maximum, duration_step: smallest, durations }:
+  Pick<DrawingCatalogue, "duration_min" | "duration_max" | "duration_step" | "durations">) {
   if (!durations) {
     return {
       maximum: 100, step: 0.01,
       position: (duration: number) => durationPosition(duration, minimum, maximum),
-      at: (position: number) => durationAt(position, minimum, maximum),
-      adjacent: (duration: number, increase: boolean) => adjacentDuration(duration, increase, minimum, maximum),
+      at: (position: number) => durationAt(position, minimum, maximum, smallest),
+      adjacent: (duration: number, increase: boolean) => adjacentDuration(duration, increase, minimum, maximum, smallest),
     };
   }
   const nearest = (duration: number) => durations.reduce((best, listed, index) =>
@@ -288,7 +292,6 @@ function rgb(value: unknown) {
 const modes: readonly unknown[] = ["overlay", "animation", "mixed"];
 const roles: readonly unknown[] = ["overlay", "frame", "background", "foreground"];
 const byteMax = 255;
-const durationMax = 0xffff * 10;
 
 /** Check the shape of a drawing.  What a particular light accepts is for the integration to decide. */
 export function decodeDrawing(value: unknown): DrawingContent {
@@ -306,8 +309,7 @@ export function decodeDrawing(value: unknown): DrawingContent {
     const written = Object.hasOwn(layer, "text");
     integer(layer.action, 0, byteMax);
     integer(layer.speed, 0, 100);
-    integer(layer.duration, 10, durationMax);
-    check(Number(layer.duration) % 10 === 0);
+    integer(layer.duration, 1, Number.MAX_SAFE_INTEGER);
     integer(layer.priority, 1, 255);
     check(Array.isArray(layer.pixels));
     if (written) {
@@ -354,12 +356,13 @@ function decodeGradient(value: unknown, size: number) {
 }
 
 export function decodeDrawingCatalogue(value: unknown): DrawingCatalogue {
-  fields(value, ["width", "height", "max_layers", "duration_min", "duration_max", "durations", "speed_min", "moving_speed",
-    "brightness_min", "layer_brightness", "ink", "gradient", "cells", "rows",
+  fields(value, ["width", "height", "max_layers", "duration_min", "duration_max", "duration_step", "durations", "speed_min", "speed_max", "moving_speed",
+    "brightness_min", "brightness_max", "layer_brightness", "ink", "gradient", "cells", "rows",
     "modes", "roles", "mixed_roles", "actions", "action_names", "targets", "kept_on_move", "single_actions", "ordered", "text", "pictures", "apply_to_all", "content"]);
   for (const key of ["width", "height", "max_layers"]) integer(value[key], 1, 255);
-  integer(value.duration_min, 10, durationMax);
-  integer(value.duration_max, Number(value.duration_min), durationMax);
+  integer(value.duration_min, 1, Number.MAX_SAFE_INTEGER);
+  integer(value.duration_max, Number(value.duration_min), Number.MAX_SAFE_INTEGER);
+  integer(value.duration_step, 1, Number(value.duration_max));
   const durations = value.durations;
   if (durations !== null) {
     check(Array.isArray(durations) && durations.length > 1);
@@ -367,10 +370,18 @@ export function decodeDrawingCatalogue(value: unknown): DrawingCatalogue {
       integer(duration, index ? Number(durations[index - 1]) + 1 : Number(value.duration_min), Number(value.duration_max)));
   }
   integer(value.speed_min, 0, 100);
+  integer(value.speed_max, Number(value.speed_min), 100);
   if (value.moving_speed !== null) integer(value.moving_speed, 0, 100);
   integer(value.brightness_min, 0, 100);
+  integer(value.brightness_max, Number(value.brightness_min), 100);
+  const levels = value.layer_brightness;
+  if (levels !== null) {
+    check(Array.isArray(levels) && levels.length === 2);
+    integer(levels[0], 0, 100);
+    integer(levels[1], levels[0], 100);
+  }
   rgb(value.ink);
-  check(["layer_brightness", "pictures", "kept_on_move", "apply_to_all"].every(key => typeof value[key] === "boolean"));
+  check(["pictures", "kept_on_move", "apply_to_all"].every(key => typeof value[key] === "boolean"));
   const size = Number(value.width) * Number(value.height);
   decodeGradient(value.gradient, size);
   if (value.cells !== null) integer(value.cells, 1, size);
@@ -415,6 +426,6 @@ export function decodeDrawingCatalogue(value: unknown): DrawingCatalogue {
   }
   const content = decodeDrawing(value.content);
   check(content.layers[0].pixels.length === size);
-  check(content.layers.every(layer => Object.hasOwn(layer, "brightness") === value.layer_brightness));
+  check(content.layers.every(layer => Object.hasOwn(layer, "brightness") === (levels !== null)));
   return { ...structuredClone(value), content } as unknown as DrawingCatalogue;
 }

@@ -98,11 +98,13 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         confirm_rgb=read.ack,
         confirm_white=read.ack,
         confirm_power=read.power,
+        power_is_on=read.exactly_one,
     )
     if pair == "1/1":
         yield spec.settings(
             via.current_limit(
                 CURRENT_LIMIT_CONTROL,
+                is_on=read.exactly_one,
                 recover=True,
                 required=False,
                 readable=True,

@@ -20,7 +20,7 @@ from custom_components.ha_govee_led_ble.models.scenes import (
     EVERY_SCENE_OPERATION,
     FORMAT_ZERO_LAYERED_OPERATIONS,
 )
-from custom_components.ha_govee_led_ble.models.status import Read
+from custom_components.ha_govee_led_ble.models.status import Read, exactly_one
 from custom_components.ha_govee_led_ble.models.vocab import (
     RED,
     MusicMode,
@@ -99,6 +99,7 @@ def _studio(unit: Unit, spec: Specification, via: Operations, read: Reports) -> 
     yield spec.layout(lights=15)
     yield spec.light(
         confirm_power=read.power,
+        power_is_on=exactly_one,
         power=via.power,
         brightness=via.percent(confirm=read.brightness),
         rgb=SECTIONED,
@@ -222,6 +223,7 @@ def _compact(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.upload_answered_after_last_packet(seconds=6.0, packets=100)
     yield spec.light(
         confirm_power=read.power,
+        power_is_on=exactly_one,
         power=via.power,
         brightness=via.percent(confirm=read.brightness),
         rgb=SECTIONED,
@@ -252,6 +254,7 @@ def _counted(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.upload_answered_after_last_packet(seconds=6.0, packets=100)
     yield spec.light(
         confirm_power=read.power,
+        power_is_on=exactly_one,
         power=via.power,
         brightness=via.percent(confirm=read.brightness),
         rgb=SECTIONED,
@@ -283,6 +286,7 @@ def _standard(unit: Unit, spec: Specification, via: Operations, read: Reports) -
     yield spec.layout(lights=15)
     yield spec.light(
         confirm_power=read.power,
+        power_is_on=exactly_one,
         power=via.power,
         brightness=via.percent(confirm=read.brightness),
         rgb=SECTIONED,
@@ -313,6 +317,7 @@ def _accumulation(unit: Unit, spec: Specification, via: Operations, read: Report
     yield spec.upload_answered_after_last_packet(seconds=6.0, packets=100)
     yield spec.light(
         confirm_power=read.power,
+        power_is_on=exactly_one,
         power=via.power,
         brightness=via.percent(confirm=read.brightness),
         rgb=SECTIONED,

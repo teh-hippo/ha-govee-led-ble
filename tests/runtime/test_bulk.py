@@ -18,7 +18,7 @@ from custom_components.ha_govee_led_ble.models.product import (
     Unit,
     as_picked,
 )
-from custom_components.ha_govee_led_ble.models.status import Read
+from custom_components.ha_govee_led_ble.models.status import Read, exactly_one, not_zero
 from custom_components.ha_govee_led_ble.models.vocab import Register
 from custom_components.ha_govee_led_ble.protocol.transport import BulkAssembly
 from custom_components.ha_govee_led_ble.runtime.device import Device
@@ -41,6 +41,8 @@ def _gradual(
         brightness=via.percent(confirm=read.brightness if strict else read.mode),
         rgb=colour,
         confirm_power=read.power,
+        power_is_on=exactly_one,
+        combined_power_is_on=not_zero,
         confirm_rgb=read.ack,
         confirm_white=None,
     )
@@ -54,7 +56,9 @@ def _gradual(
         brightness_reach=as_picked,
     )
     yield spec.settings(
-        via.gradual(GRADUAL, recover=True, required=True, readable=True, trusts_ack=False, ack_each=False)
+        via.gradual(
+            GRADUAL, is_on=exactly_one, recover=True, required=True, readable=True, trusts_ack=False, ack_each=False
+        )
     )
     yield spec.reports(read.mode, read.sections(3, colour_only=False, colour=None))
     yield spec.reports(read.bulk(Read.SEGMENTS, Read.GRADUAL, partial=not strict))

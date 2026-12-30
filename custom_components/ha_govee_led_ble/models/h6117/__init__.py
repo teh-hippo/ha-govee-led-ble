@@ -191,6 +191,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         confirm_rgb=read.ack,
         confirm_white=read.ack,
         confirm_power=read.power,
+        power_is_on=read.exactly_one,
     )
     if segmented:
         # The page for hardware before 1.00.02 dims sections on 2/x and 3/1 but reads back only their colours.
@@ -207,6 +208,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         yield spec.settings(
             via.gradual(
                 GRADUAL_CONTROL,
+                is_on=read.exactly_one,
                 recover=shared_reader and not heartbeat_only,
                 required=shared_reader and not heartbeat_only,
                 readable=True,

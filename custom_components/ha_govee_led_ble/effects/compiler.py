@@ -42,7 +42,6 @@ from .layers import preset_layer_content
 
 _PAINT_COUNT_MAX = 0xFF
 _DIY_CODE_MAX = 0xFFFF  # DIY codes travel as two bytes
-_BULB_COLOURS = 3
 _PALETTE_CONTENT = frozenset({"kind", "family", "style", "effects", "speed", "palette", "secondary"})
 _SECONDS_MAX = 0xFFFF  # blank-screen delays travel as two bytes
 _BLANK_POLICY = (
@@ -697,10 +696,10 @@ def _segment_colour(model: Resolved, value: object, scale: int) -> Rgb | intents
 
     if not isinstance(value, Sequence) or not value or not isinstance(value[0], Sequence):
         return scaled(value)
-    if not model.settable_colour.write_bulbs:
+    if not (bulbs := model.settable_colour.bulbs):
         raise EffectError(f"{model.sku} takes one colour for each segment")
-    if len(value) != _BULB_COLOURS:
-        raise EffectError(f"a bulb needs one colour or {_BULB_COLOURS}")
+    if len(value) != len(bulbs.zones):
+        raise EffectError(f"a bulb needs one colour or {len(bulbs.zones)}")
     top, middle, bottom = map(scaled, value)
     return top if top == middle == bottom else (top, middle, bottom)
 

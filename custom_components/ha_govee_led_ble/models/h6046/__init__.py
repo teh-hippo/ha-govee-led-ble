@@ -87,6 +87,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         confirm_rgb=read.ack,
         confirm_white=read.ack,
         confirm_power=read.power,
+        power_is_on=read.exactly_one,
     )
     yield bars.controls(
         power=via.bar_switch(left_bar=0, right_bar=4),

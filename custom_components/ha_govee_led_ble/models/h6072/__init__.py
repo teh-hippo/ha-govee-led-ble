@@ -115,6 +115,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         confirm_rgb=read.ack,
         confirm_white=read.ack,
         confirm_power=read.power,
+        power_is_on=read.exactly_one,
     )
     yield spec.sections(
         8,
@@ -128,6 +129,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.settings(
         via.gradual(
             GRADUAL_CONTROL,
+            is_on=read.exactly_one,
             recover=True,
             required=True,
             readable=True,
@@ -180,7 +182,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.sync(
         via.music_group,
         max_members=5,
-        same_brightness=True,
+        is_on=read.not_zero,
+        announced_is_on=read.exactly_one,
+        same_brightness_is_on=read.exactly_one,
         confirm=ACK,
     )
     yield spec.design(

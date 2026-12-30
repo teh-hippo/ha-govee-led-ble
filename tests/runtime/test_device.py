@@ -28,7 +28,7 @@ from custom_components.ha_govee_led_ble.models.product import Observations, Sect
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.scenes import EVERY_SCENE_OPERATION, SceneOffer
 from custom_components.ha_govee_led_ble.models.static_colour import send_section_rgb_and_kelvin, white_by_bar
-from custom_components.ha_govee_led_ble.models.status import NO_PART_STATUS, READ_BY_NAME
+from custom_components.ha_govee_led_ble.models.status import NO_PART_STATUS, READ_BY_NAME, exactly_one
 from custom_components.ha_govee_led_ble.models.vocab import (
     RED,
     ConnectRead,
@@ -141,6 +141,7 @@ def _combined(unit, spec, via, read, *, mask=True, kelvin=False):
         confirm_rgb=read.ack,
         confirm_white=read.ack,
         confirm_power=read.power,
+        power_is_on=exactly_one,
     )
     yield spec.brush(RED)
     yield spec.sections(
@@ -258,6 +259,7 @@ def _counted(unit, spec, via, read, *, fixed=False, capacity=20):
         confirm_rgb=read.ack,
         confirm_white=read.ack,
         confirm_power=read.power,
+        power_is_on=exactly_one,
     )
     yield spec.brush(RED)
     yield spec.sections(
@@ -880,7 +882,13 @@ async def test_current_limit_confirmation_needs_fresh_readback(
         yield from PARTS.describe(unit, spec, via, read)
         yield spec.settings(
             via.current_limit(
-                CURRENT_LIMIT, recover=True, required=False, readable=True, trusts_ack=False, ack_each=False
+                CURRENT_LIMIT,
+                is_on=exactly_one,
+                recover=True,
+                required=False,
+                readable=True,
+                trusts_ack=False,
+                ack_each=False,
             )
         )
 

@@ -22,7 +22,7 @@ from custom_components.ha_govee_led_ble.models.scenes import (
     SceneRoutes,
     bind_scenes,
 )
-from custom_components.ha_govee_led_ble.models.status import Connection, Read
+from custom_components.ha_govee_led_ble.models.status import Connection, Read, exactly_one
 from custom_components.ha_govee_led_ble.protocol.advertisement import ProtocolId
 from custom_components.ha_govee_led_ble.runtime.identity import Identity
 from tests.identified import resolve_for, synthetic
@@ -45,6 +45,7 @@ def _conditional(unit: Unit, spec: Specification, via: Operations, read: Reports
         confirm_rgb=None,
         confirm_white=None,
         confirm_power=read.power,
+        power_is_on=exactly_one,
     )
     if (
         unit.firmware.at_least("1.02.00")
@@ -97,6 +98,7 @@ def _installed(unit: Unit, spec: Specification, via: Operations, read: Reports) 
         confirm_rgb=None,
         confirm_white=None,
         confirm_power=read.power,
+        power_is_on=exactly_one,
     )
     yield spec.sections(
         installation.lights,

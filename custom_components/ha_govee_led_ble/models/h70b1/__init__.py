@@ -70,6 +70,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         confirm_rgb=read.ack,
         confirm_white=read.ack,
         confirm_power=read.power,
+        power_is_on=read.not_zero,
     )
     yield spec.settings(CURTAIN_DIRECTION)
 

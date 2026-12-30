@@ -5,8 +5,6 @@ from ...models.product import Resolved
 from .effects import saved_upload
 from .requests import SceneGroups, SetSceneGroupLayout
 
-_SIGNED_CODE_LIMIT = 32768
-
 
 def _scenes(model: Resolved, intent: SceneGroups) -> tuple[Scene, ...]:
     if model.scene_grouping is None or model.scenes is None:
@@ -27,14 +25,10 @@ def _scenes(model: Resolved, intent: SceneGroups) -> tuple[Scene, ...]:
     return tuple(found)
 
 
-def _reported_code(scene: Scene) -> int:
-    """Group replies use signed codes; the catalogue and assignments use unsigned codes."""
-    return scene.code if scene.code < _SIGNED_CODE_LIMIT else scene.code - 2 * _SIGNED_CODE_LIMIT
-
-
 def group_codes(model: Resolved, intent: SceneGroups) -> tuple[int, ...]:
-    codes = tuple(_reported_code(scene) for scene in _scenes(model, intent))
+    scenes = _scenes(model, intent)
     assert model.scene_grouping is not None
+    codes = tuple(map(model.scene_grouping.reported_code, scenes))
     return codes + (0,) * (model.scene_grouping.most - len(codes))
 
 
@@ -50,7 +44,7 @@ def resumed_groups(model: Resolved, codes: object) -> SceneGroups | None:
         candidates = [
             key
             for key, scene in catalogue.by_name.items()
-            if _reported_code(scene) == code and catalogue.accepts_group(scene)
+            if model.scene_grouping.reported_code(scene) == code and catalogue.accepts_group(scene)
         ]
         if len(candidates) != 1:
             return None

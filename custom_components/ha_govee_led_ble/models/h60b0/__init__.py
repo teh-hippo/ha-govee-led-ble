@@ -87,6 +87,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         confirm_rgb=Read.SEGMENTS,
         confirm_white=Read.SEGMENTS,
         confirm_power=read.power,
+        power_is_on=read.exactly_one,
+        combined_power_is_on=read.not_zero,
     )
     yield spec.parts(top=(9,), side=tuple(range(1, 9))).controls(
         power=via.part_switch(top=1, side=2), rgb=via.fill_sections, white=white, brightness=via.set_section_levels
@@ -145,7 +147,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.sync(
         via.music_group,
         max_members=5,
-        same_brightness=True,
+        is_on=read.exactly_one,
+        announced_is_on=read.exactly_one,
+        same_brightness_is_on=read.exactly_one,
         confirm=ACK,
     )
     if unit.protocol == "1/3":

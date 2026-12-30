@@ -11,7 +11,6 @@ from .authoring import Slider
 from .editing import Editor, EffectError, integer, rgb
 
 _UPLOAD_HEADER = 3  # marker, frame count and subtype
-_DURATION_STEP = 10
 _MODES = {mode.name: mode for mode in DrawingMode}
 
 
@@ -164,10 +163,12 @@ class Drawing:
     canvas: Canvas
     write: Callable[[Canvas, Rgb, int, int, tuple[Layer, ...]], bytes]
     duration: Slider  # in milliseconds
+    duration_step: int = field(kw_only=True)
     actions: Mapping[str, tuple[int, ...]]  # by target, in menu order
     speed: int
     start_action: int = field(kw_only=True)  # what a new layer does
-    slowest: int  # the least speed the editor offers
+    slowest: int  # the speeds the editor offers
+    fastest: int = field(kw_only=True)
     modes: tuple[str, ...]
     start_mode: str = field(kw_only=True)  # what a new drawing is
     colour: Rgb  # of the first painted cell, over the background
@@ -179,7 +180,7 @@ class Drawing:
     targets: Targets | None = None
     # The speed a still layer takes when it starts moving; None where the lamp has no still layers.
     moving_speed: int | None = field(kw_only=True)
-    layer_brightness: int | None = None  # where each layer has its own brightness, from 0, what it starts at
+    layer_brightness: Slider | None = None  # where each layer has its own brightness
     mixed: Mapping[str, int] = field(default_factory=dict)  # the layers each role holds, where they are limited
     mixed_roles: tuple[str, ...] = ()  # the roles of a mixed drawing
     ordered: tuple[tuple[str, str], ...] = ()  # the modes and roles whose layers take a priority
@@ -215,7 +216,7 @@ class Drawing:
             "duration": self.duration.start,
             "priority": 1,
             "pixels": [list(self.colour), *([None] * (canvas.width * canvas.height - 1))],
-        } | ({"brightness": self.layer_brightness} if self.layer_brightness is not None else {})
+        } | ({"brightness": self.layer_brightness.start} if self.layer_brightness else {})
         return {
             "drawing": {
                 "width": canvas.width,
@@ -223,11 +224,14 @@ class Drawing:
                 "max_layers": canvas.layers,
                 "duration_min": self.duration.low,
                 "duration_max": self.duration.high,
+                "duration_step": self.duration_step,
                 "durations": list(self.durations) or None,
                 "speed_min": self.slowest,
+                "speed_max": self.fastest,
                 "brightness_min": self.brightness.low,
+                "brightness_max": self.brightness.high,
                 "moving_speed": self.moving_speed,
-                "layer_brightness": self.layer_brightness is not None,
+                "layer_brightness": [levels.low, levels.high] if (levels := self.layer_brightness) else None,
                 "cells": canvas.cells,
                 "gradient": self.gradient.studio(canvas.positions),
                 "rows": list(canvas.rows) or None,
@@ -262,7 +266,7 @@ class Drawing:
     def _layer(self, value: object, mode: str) -> Layer:
         written = self.text is not None and isinstance(value, Mapping) and "text" in value
         keys = ("role", "target", "action", "speed", "duration", "priority", "pixels", *(("text",) if written else ()))
-        raw = _fields(value, *keys, *(("brightness",) if self.layer_brightness is not None else ()))
+        raw = _fields(value, *keys, *(("brightness",) if (levels := self.layer_brightness) else ()))
         role, target = raw["role"], raw["target"]
         if role not in self._roles(mode):
             raise EffectError("invalid drawing layer role")
@@ -283,19 +287,19 @@ class Drawing:
         duration = integer(raw, "duration", self.duration.low, self.duration.high)
         if self.durations and duration not in self.durations:
             raise EffectError("This light does not offer that drawing duration")
-        if duration % _DURATION_STEP:
-            raise EffectError("drawing duration must use 10 ms steps")
+        if duration % self.duration_step:
+            raise EffectError(f"drawing duration must use {self.duration_step} ms steps")
         if written and raw["pixels"] != []:
             raise EffectError("a text layer has no painted cells")
         return Layer(
             role,
             target,
             action,
-            integer(raw, "speed", self.canvas.speed_min, 100),
+            integer(raw, "speed", self.canvas.speed_min, self.fastest),
             duration,
             integer(raw, "priority", 1, self.canvas.layers if (mode, role) in self.ordered else 1),
             () if written else _pixels(raw["pixels"], self.canvas, covers),
-            integer(raw, "brightness", 0, 100) if self.layer_brightness is not None else None,
+            integer(raw, "brightness", levels.low, levels.high) if levels else None,
             text,
         )
 
@@ -319,7 +323,7 @@ class Drawing:
         if any(layer.pixels[index] for layer in layers if layer.pixels for index in outside):
             raise EffectError(f"this drawing has only {len(canvas.positions)} cells")
         if (mode != "overlay" or len(layers) != 1) and any(layer.action in self.single_actions for layer in layers):
-            raise EffectError("rotation requires one overlay")
+            raise EffectError("this movement works only on a drawing of one overlay")
         for role, maximum in capacity.items():
             if sum(layer.role == role for layer in layers) > maximum:
                 raise EffectError(f"too many drawing layers for {role}")

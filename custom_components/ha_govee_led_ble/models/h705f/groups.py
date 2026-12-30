@@ -20,6 +20,7 @@ _SHARED = schema_root("standard_commands")
 _MOST = int(_WIRE.Limit.max_groups)
 _REVERSED_BITS = 8
 _EDITOR_PADDING = 16
+_SIGNED_CODE_LIMIT = 1 << 15
 _BODIES = {
     SceneType.PALETTE: (_SUBTYPE.palette_scene, _WIRE.PaletteScene),
     SceneType.LAYERED: (_SUBTYPE.layered_effect, _WIRE.LayeredEffect),
@@ -59,6 +60,11 @@ def _start(count: int) -> bytes:
     return serialize_frame(root)
 
 
+def _reported_code(scene: Scene) -> int:
+    """Its reply uses signed codes; the catalogue and assignments use unsigned codes."""
+    return scene.code if scene.code < _SIGNED_CODE_LIMIT else scene.code - 2 * _SIGNED_CODE_LIMIT
+
+
 def _editor(action: Any) -> bytes:
     root, body = _command(_WIRE.CommandOp.scene_group_editor, _WIRE.Editor)
     body.action, body.padding = action, [0] * _EDITOR_PADDING
@@ -87,6 +93,7 @@ GROUPS = SceneGrouping(
     10,
     _assign,
     _start,
+    _reported_code,
     _arrange,
     confirm=Read.COLOUR_MODE,
     layout_confirm=Read.SCENE_GROUPS,

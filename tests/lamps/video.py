@@ -25,7 +25,7 @@ from custom_components.ha_govee_led_ble.models.product import (
     as_picked,
 )
 from custom_components.ha_govee_led_ble.models.scenes import EVERY_SCENE_OPERATION
-from custom_components.ha_govee_led_ble.models.status import Read
+from custom_components.ha_govee_led_ble.models.status import Read, exactly_one
 from custom_components.ha_govee_led_ble.models.video import WhiteBalanceScale, WhiteBalanceSteps
 from custom_components.ha_govee_led_ble.models.vocab import (
     ACK,
@@ -78,6 +78,7 @@ _GRADIENT = Setting(
         reported_in=Register.GRADUAL,
     ),
     required=True,
+    is_on=exactly_one,
     recover=True,
     readable=True,
     trusts_ack=False,
@@ -188,6 +189,7 @@ def describe(
     yield spec.layout(lights=15)
     yield spec.light(
         confirm_power=read.power,
+        power_is_on=exactly_one,
         power=via.power,
         brightness=via.scaled(20, 254, confirm=read.brightness)
         if protocol_1_1
@@ -289,7 +291,9 @@ def describe(
         sound=expanded,
         edges=via.edge_levels(preserve_pair=False, editor=Slider(1, 100, 50), confirm=ACK) if edges else None,
         white_balance=_WHITE_BALANCE if balance else None,
-        blank_screen=via.blank_screen(SAME_TONE_DETECTION, 10, 120, BLANK_SCREEN_TIMERS, evidence=ACK, start=False)
+        blank_screen=via.blank_screen(
+            SAME_TONE_DETECTION, 10, 120, BLANK_SCREEN_TIMERS, is_on=exactly_one, evidence=ACK, start=False
+        )
         if edges
         else None,
         border=None,
@@ -297,7 +301,14 @@ def describe(
         mode_settings=_MODE_SETTINGS,
     )
     one_brightness = fw.at_least("1.09.00") and hw.at_least("3.02.01")
-    yield spec.sync(via.separate_group, max_members=5, same_brightness=one_brightness, confirm=ACK)
+    yield spec.sync(
+        via.separate_group,
+        max_members=5,
+        is_on=exactly_one,
+        announced_is_on=exactly_one,
+        same_brightness_is_on=exactly_one if one_brightness else None,
+        confirm=ACK,
+    )
     yield spec.design(
         unit.menu.narrowed_palettes(choices.PALETTE, combined=True, listed_families=frozenset({"video"})),
         via.counted_upload_then_start(
@@ -372,6 +383,7 @@ def _picture(unit: Unit, spec: Specification, via: Operations, read: Reports, *,
     yield spec.upload_answered_after_last_packet(seconds=6.0, packets=100)
     yield spec.light(
         confirm_power=read.power,
+        power_is_on=exactly_one,
         power=via.power,
         brightness=via.percent(confirm=read.brightness),
         rgb=SECTIONED,
@@ -392,8 +404,10 @@ def _picture(unit: Unit, spec: Specification, via: Operations, read: Reports, *,
     yield spec.video(
         (("movie", "Movie"), ("game", "Game")),
         _CAMERA.contract,
-        border=via.black_border(start=False) if border else None,
-        blank_screen=via.blank_screen(SAME_TONE_DETECTION, 10, 120, BLANK_SCREEN_TIMERS, evidence=ACK, start=False)
+        border=via.black_border(is_on=exactly_one, start=False) if border else None,
+        blank_screen=via.blank_screen(
+            SAME_TONE_DETECTION, 10, 120, BLANK_SCREEN_TIMERS, is_on=exactly_one, evidence=ACK, start=False
+        )
         if border
         else None,
         white_balance=None

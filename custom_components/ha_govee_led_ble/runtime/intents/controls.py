@@ -283,7 +283,7 @@ def _dreamview(m: Resolved, intent: Intent) -> bytes:
         case DreamviewSaturation() | DreamviewSample() | DreamviewSound():
             raise ValueError(f"{m.sku} has no DreamView video settings")
         case DreamviewSameBrightness(enabled):
-            if not group.same_brightness:
+            if group.same_brightness_is_on is None:
                 raise ValueError(f"{m.sku} with this identity has no single DreamView brightness")
             return commands.same_brightness(enabled)
         case DreamviewMemberBrightness(position, level):

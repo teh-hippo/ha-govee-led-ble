@@ -6,7 +6,7 @@ from typing import Any
 
 from kaitaistruct import KaitaiStructError
 
-from ..models.dreamview import GroupCommands
+from ..models.dreamview import DreamView
 from ..models.music_replies import InlineMusicObservation
 from ..models.part_status import packed_switches
 from ..models.product import Resolved
@@ -20,6 +20,7 @@ from ..models.vocab import (
     Control,
     Geometry,
     Read,
+    Register,
     SensorSpec,
     Start,
     part_mask_bits,
@@ -222,7 +223,7 @@ def _decode_query(model: Resolved, body: Any, factory_geometry: Callable[[], Geo
     domain, data = body.domain.name, body.body
     match domain:
         case Read.POWER:
-            return Reply((domain, 0), {"power": data.is_on == 1})
+            return Reply((domain, 0), {"power": model.light.power_is_on(data.is_on)})
         case Read.BRIGHTNESS:
             return Reply((domain, 0), {"brightness": model.status.brightness_reply(data.percent)})
         case Read.COLOUR_MODE:
@@ -253,9 +254,9 @@ def _decode_query(model: Resolved, body: Any, factory_geometry: Callable[[], Geo
             colours = enumerate(data.colours, _first(data.group_size, data.group))
             return Reply((domain, 0), {("colour", n): _rgb(colour) for n, colour in colours})
         case Read.GRADUAL | "gradual_14":
-            return Reply((domain, 0), {Read.GRADUAL.value: int(data.value == 1)})
-        case Read.CURRENT_LIMIT if Read.CURRENT_LIMIT in model.reads:
-            return Reply((domain, 0), {domain: int(data.value == 1)})
+            return Reply((domain, 0), _switch_field(model, Register.GRADUAL, data.value))
+        case Read.CURRENT_LIMIT:
+            return Reply((domain, 0), _switch_field(model, Register.CURRENT_LIMIT, data.value))
         case Read.POWER_ON_BEHAVIOUR if Read.POWER_ON_BEHAVIOUR in model.reads:
             return Reply((domain, 0), {domain: int(data.state)})
         case Read.LAMP_PRESETS:
@@ -272,12 +273,12 @@ def _decode_query(model: Resolved, body: Any, factory_geometry: Callable[[], Geo
             return Reply((domain, int(data.setting)), _display_setting(model, data))
         case "dreamview_module":
             key = (domain, int(data.setting))
-            commands = model.dreamview.commands if model.dreamview else None
-            if commands and (reading := commands.readings.get(getattr(data.setting, "name", ""))):
-                return Reply(key, _dreamview_fields(commands, reading, data.body))
+            group = model.dreamview
+            if group and (reading := group.commands.readings.get(getattr(data.setting, "name", ""))):
+                return Reply(key, _dreamview_fields(group, reading, data.body))
             return Reply(key)
         case _ if domain.startswith(Read.DREAMVIEW) and model.dreamview:
-            return Reply((domain, 0), _dreamview_fields(model.dreamview.commands, domain, data))
+            return Reply((domain, 0), _dreamview_fields(model.dreamview, domain, data))
         case Read.RELATIVE_BRIGHTNESS if model.video is not None:
             edge_fields: dict[FieldKey, object] = {domain: tuple(data.edges[: len(VIDEO_ZONES)])}
             if model.video.preserve_edge_pair:
@@ -287,6 +288,15 @@ def _decode_query(model: Resolved, body: Any, factory_geometry: Callable[[], Geo
         case _ if domain in model.setting_reads and hasattr(data, "value"):
             return Reply((domain, 0), {domain: data.value})
     return Reply((domain, 0))
+
+
+def _switch_field(model: Resolved, register: Register, value: int) -> dict[FieldKey, object]:
+    """What a reported switch means to the lamp; nothing where the lamp does not read that setting."""
+    setting = model.setting(register)
+    if setting is None or model.register_read(register) not in model.reads:
+        return {}
+    assert setting.is_on is not None
+    return {register.value: int(setting.is_on(value))}
 
 
 def _version_text(reported: bytes) -> str:
@@ -331,23 +341,23 @@ def _report(model: Resolved, body: Any) -> dict[FieldKey, object]:
     if report == "members" and model.dreamview:
         return {"dreamview_members": tuple(body.body.connected)}
     if report == Read.DREAMVIEW and model.dreamview and getattr(body.body.kind, "name", None) == "switch":
-        return {"dreamview": model.dreamview.commands.is_on(body.body.is_on)}
+        return {"dreamview": model.dreamview.announced_is_on(body.body.is_on)}
     return {}
 
 
-def _dreamview_fields(commands: GroupCommands, domain: str, data: Any) -> dict[FieldKey, object]:
+def _dreamview_fields(group: DreamView, domain: str, data: Any) -> dict[FieldKey, object]:
     """Map direct queries and module settings to the same DreamView reads."""
     match domain:
         case Read.DREAMVIEW:
-            return {domain: commands.is_on(data.value)}
+            return {domain: group.is_on(data.value)}
         case Read.DREAMVIEW_SAME_BRIGHTNESS:
-            return {domain: data.value == 1}
+            return {domain: group.same_brightness_is_on(data.value)} if group.same_brightness_is_on else {}
         case Read.DREAMVIEW_SATURATION:
             return {domain: data.value}
         case Read.DREAMVIEW_SAMPLE:
             return {domain: (_name(data.area), _name(data.content))}
         case Read.DREAMVIEW_SOUND:
-            return {domain: (commands.is_on(data.is_on), data.softness)}
+            return {domain: (group.is_on(data.is_on), data.softness)}
         case Read.DREAMVIEW_MEMBERS:
             return {domain: tuple(data.connected)}
         case Read.DREAMVIEW_BRIGHTNESS:
@@ -421,12 +431,12 @@ def _colour_mode_reply(model: Resolved, data: Any) -> Reply:
         except KaitaiStructError, EOFError:
             return _unknown_mode()
         if hasattr(body, "gradual") and Read.GRADUAL in model.reads:
-            return replace(reply, fields={**reply.fields, Read.GRADUAL.value: int(body.gradual == 1)})
+            return replace(reply, fields={**reply.fields, **_switch_field(model, Register.GRADUAL, body.gradual)})
         return reply
     reported = _mode(mode, body)
     fields: dict[FieldKey, object] = {"mode": reported, **_video_settings(model, data)}
     if hasattr(body, "gradual") and Read.GRADUAL in model.reads:
-        fields[Read.GRADUAL.value] = int(body.gradual == 1)
+        fields |= _switch_field(model, Register.GRADUAL, body.gradual)
     return Reply((Read.COLOUR_MODE.value, 0), fields)
 
 
@@ -459,16 +469,17 @@ def _display_setting(model: Resolved, data: Any) -> dict[FieldKey, object]:
         return {Read.WHITE_BALANCE.value: balance.observe(payload)}
     if name not in model.reads:
         return {}
+    border, blank = (model.video.black_border, model.video.blank_screen) if model.video else (None, None)
     match name:
         case Read.BLACK_BORDER:
-            return {name: payload.is_on == 1}
+            return {name: border.is_on(payload.is_on)} if border else {}
         case Read.WHOLE_RELATIVE_BRIGHTNESS:
             return {name: payload.level}
         case Read.BLANK_SCREEN:
             low_brightness, same_tone = BlankScreenDetection.low_brightness, BlankScreenDetection.same_tone
             detection = low_brightness if payload.detection == low_brightness else same_tone
             policy = BlankScreenPolicy(int(detection), payload.low_brightness_seconds, payload.same_tone_seconds)
-            return {name: (payload.is_on == 1, policy)}
+            return {name: (blank.is_on(payload.is_on), policy)} if blank else {}
     return {}
 
 
@@ -528,7 +539,8 @@ def _bulk_fields(model: Resolved, name: str | None, body: Any) -> dict[FieldKey,
         return dict(switches(model, body) or {})
     match name:
         case Read.POWER:
-            return {"power": bool(body.is_on)}
+            assert model.light.combined_power_is_on is not None
+            return {"power": model.light.combined_power_is_on(body.is_on)}
         case Read.BRIGHTNESS:
             return {"brightness": model.status.brightness_reply(body.percent)}
         case Read.COLOUR_MODE:
@@ -543,10 +555,10 @@ def _bulk_fields(model: Resolved, name: str | None, body: Any) -> dict[FieldKey,
                 for p in model.parts
                 if p.enable < len(body.parts)
             }
-        case Read.POWER_ON_BEHAVIOUR | Read.GRADUAL:
-            if name not in model.reads:
-                return {}
-            return {name: int(body.value == 1) if name == Read.GRADUAL else int(body.state)}
+        case Read.GRADUAL:
+            return _switch_field(model, Register.GRADUAL, body.value) if name in model.reads else {}
+        case Read.POWER_ON_BEHAVIOUR:
+            return {name: int(body.state)} if name in model.reads else {}
     return None
 
 

@@ -17,7 +17,7 @@ from custom_components.ha_govee_led_ble.models.product import (
     Unit,
     as_picked,
 )
-from custom_components.ha_govee_led_ble.models.status import Read
+from custom_components.ha_govee_led_ble.models.status import Read, exactly_one
 from custom_components.ha_govee_led_ble.models.vocab import RED
 from custom_components.ha_govee_led_ble.protocol.converters import RGB_WHITE
 from tests.identified import synthetic
@@ -57,6 +57,7 @@ def _strip(unit: Unit, spec: Specification, via: Operations, read: Reports) -> I
     yield spec.layout(lights=15)
     yield spec.light(
         confirm_power=read.power,
+        power_is_on=exactly_one,
         power=via.power,
         brightness=via.percent(confirm=read.brightness),
         rgb=SECTIONED,
@@ -157,6 +158,7 @@ def _receiver(unit: Unit, spec: Specification, via: Operations, read: Reports) -
         power=via.power,
         brightness=via.percent(confirm=read.ack),
         confirm_power=read.power,
+        power_is_on=exactly_one,
         confirm_rgb=None,
         confirm_white=None,
     )

@@ -67,12 +67,15 @@ from .status import (
     Clock,
     Connection,
     ConnectRead,
+    OnReading,
     Pacing,
     PartStatus,
     PolledRead,
     Read,
     ReadName,
     StandardStatus,
+    exactly_one,
+    not_zero,
 )
 from .upload_terms import AfterLastPacket, FromFirstPacket, LayeredReply, UploadDeadline
 from .versions import ReportedVersion
@@ -167,6 +170,11 @@ class Setting(Operation):
     required: bool = field(kw_only=True)  # set-up fails when a returning lamp leaves its read unanswered
     trusts_ack: bool = field(kw_only=True)  # confirmed by the lamp accepting it, though it can be read
     ack_each: bool = field(kw_only=True)  # each frame waits for the one before it to be acknowledged
+    is_on: OnReading | None = None  # for a switch that shared code reads
+
+    def __post_init__(self) -> None:
+        if getattr(self.spec, "register", None) in (Register.GRADUAL, Register.CURRENT_LIMIT) and not self.is_on:
+            raise ValueError(f"{self.name} states which reported values mean on")
 
 
 @dataclass(frozen=True, slots=True)
@@ -218,6 +226,8 @@ class Controls:
     power: Callable[[bool], bytes] = field(kw_only=True)
     brightness: Brightness = field(kw_only=True)
     confirm_power: Observation = field(kw_only=True)
+    power_is_on: OnReading = field(kw_only=True)
+    combined_power_is_on: OnReading | None = field(default=None, kw_only=True)  # None: no combined reply
     rgb: StaticColour | None = None
     white: White | None = None
     confirm_rgb: ColourRead | Observation | None = field(kw_only=True)  # None without the control
@@ -521,6 +531,8 @@ class Reports:
         """The reads after power changed outside the integration, whichever way it went."""
         return Observation("after_power_change", reads)
 
+    exactly_one = staticmethod(exactly_one)
+    not_zero = staticmethod(not_zero)
     power = Observation("power")
     scene = Observation("scene")
 
@@ -593,6 +605,7 @@ def _setting(name: str, writer: Callable[..., Any], query: Callable[[], bytes] |
         readable: bool,
         trusts_ack: bool,
         ack_each: bool,
+        is_on: OnReading | None = None,
     ) -> Setting:
         return Setting(
             name,
@@ -604,6 +617,7 @@ def _setting(name: str, writer: Callable[..., Any], query: Callable[[], bytes] |
             readable=readable,
             trusts_ack=trusts_ack,
             ack_each=ack_each,
+            is_on=is_on,
         )
 
     return declared

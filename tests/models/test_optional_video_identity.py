@@ -9,7 +9,7 @@ from homeassistant.helpers import entity_registry as er
 
 from custom_components.ha_govee_led_ble.models.h66a0.video import CALIBRATE_WHITE_BALANCE, OWN_WITH_CALIBRATION
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.status import Read
+from custom_components.ha_govee_led_ble.models.status import Read, exactly_one
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.intents import BlackBorder, RunAction, VideoIntent
 from tests.fake_lamp import ADDRESS, Domain, frame, heard, lamp_for
@@ -28,6 +28,7 @@ def _calibration(unit, spec, via, read):
         confirm_white=None,
         brightness=via.percent(confirm=read.ack),
         confirm_power=read.power,
+        power_is_on=exactly_one,
     )
     if unit.wifi_hardware.one_of("6.01.00") and unit.wifi_firmware.below("1.00.22"):
         yield spec.actions(CALIBRATE_WHITE_BALANCE)

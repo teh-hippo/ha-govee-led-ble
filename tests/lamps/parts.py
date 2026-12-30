@@ -12,7 +12,7 @@ from custom_components.ha_govee_led_ble.models.product import (
     Unit,
     as_picked,
 )
-from custom_components.ha_govee_led_ble.models.status import PartStatus, Read
+from custom_components.ha_govee_led_ble.models.status import OnReading, PartStatus, Read, exactly_one
 from custom_components.ha_govee_led_ble.models.vocab import ACK
 from custom_components.ha_govee_led_ble.protocol.converters import RGB_WHITE
 from tests.identified import synthetic
@@ -43,11 +43,14 @@ def describe(
     panel_name: str = "panel",
     gradual_14: bool = False,
     status: PartStatus = SWITCHES,
+    combined_power_is_on: OnReading | None = None,
 ) -> Iterator[Declaration]:
     yield spec.upload_answered_after_last_packet(seconds=6.0, packets=100)
     white = via.kelvin(2700, 6500, direct_rgb=RGB_WHITE, palette_aliases=False)
     yield spec.light(
         confirm_power=read.power,
+        power_is_on=exactly_one,
+        combined_power_is_on=combined_power_is_on,
         power=via.power,
         brightness=via.percent(confirm=read.brightness),
         rgb=SECTIONED,
@@ -66,7 +69,11 @@ def describe(
         brightness_reach=as_picked,
     )
     gradual = via.gradual_14 if gradual_14 else via.gradual
-    yield spec.settings(gradual(GRADUAL, recover=True, required=True, readable=True, trusts_ack=False, ack_each=False))
+    yield spec.settings(
+        gradual(
+            GRADUAL, is_on=exactly_one, recover=True, required=True, readable=True, trusts_ack=False, ack_each=False
+        )
+    )
     yield spec.reports(read.mode, read.sections(3, colour_only=False, colour=None))
     yield spec.reports(
         read.on_connect(Read.POWER, Read.BRIGHTNESS, Read.COLOUR_MODE, Read.SEGMENTS),
@@ -106,6 +113,7 @@ def _indexed(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         power=via.power,
         brightness=via.percent(confirm=read.ack),
         confirm_power=read.power,
+        power_is_on=exactly_one,
         confirm_rgb=None,
         confirm_white=None,
     )

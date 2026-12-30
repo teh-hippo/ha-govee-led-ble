@@ -53,7 +53,6 @@ RUNTIME_NUMBERS = {
     "_RESEND_INTERVAL",
     "_STALE_CODES",
     # How a message is laid out.
-    "_SIGNED_CODE_LIMIT",
     "_STATUS_BYTES",
     "_UPLOAD_ACK_STATUS_END",
     "_VERSION_TRIM",

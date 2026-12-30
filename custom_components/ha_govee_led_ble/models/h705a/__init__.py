@@ -121,6 +121,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         confirm_rgb=read.ack,
         confirm_white=read.ack,
         confirm_power=read.power,
+        power_is_on=read.exactly_one,
     )
     yield spec.sections(
         lights.groups(4, limit=56, round_up=False),
@@ -135,6 +136,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.settings(
         via.gradual(
             GRADUAL_CONTROL,
+            is_on=read.exactly_one,
             recover=True,
             required=True,
             readable=True,
