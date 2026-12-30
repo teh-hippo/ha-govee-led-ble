@@ -10,7 +10,7 @@ from ..layered_presets import LayerCounts
 from ..music_replies import described_music
 from ..product import Declaration, Operations, Reports, Specification, Unit, as_picked
 from ..scenes import EVERY_SCENE_OPERATION, SceneColours
-from ..status import EVERY_SECTION, REREAD_EVERYTHING, Connection, Pacing, Read
+from ..status import EVERY_SECTION, REREAD_EVERYTHING, Addresses, Connection, Pacing, Read
 from ..vocab import (
     ACK,
     RED,
@@ -34,6 +34,11 @@ hardware = as_reported
 protocols = ("1/1", "1/2")
 name_chosen = False
 connection = Connection(
+    addresses=Addresses(
+        service="00010203-0405-0607-0809-0a0b0c0d1910",
+        write="00010203-0405-0607-0809-0a0b0c0d2b11",
+        read="00010203-0405-0607-0809-0a0b0c0d2b10",
+    ),
     section_pages_report_static_appearance_in_any_mode=False,
     pacing=Pacing(
         identity_interval=0.0,
@@ -76,7 +81,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             bulbs=12,
             nominal=36,
             reported=range(1, 10),
-            physical_limit=224,
+            physical_limit=0xFFF,
             visible_default=True,
             enabled_default=True,
             reported_in=Read.CONFIGURED_STRINGS,
@@ -86,7 +91,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         yield spec.settings(installation)
         lights = installation.lights
     else:
-        lights = read.installed_lights(nominal=36, maximum=108, physical_limit=224)
+        lights = read.installed_lights(nominal=36, physical_limit=0xFFF)
 
     yield spec.layout(lights=lights)
     yield spec.colour_pieces(read.reported_lights // 4)

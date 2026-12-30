@@ -106,7 +106,7 @@ def _music_product(
             confirm_power=read.power,
         )
         if lights is not None:
-            yield spec.layout(lights=read.installed_lights(nominal=lights))
+            yield spec.layout(lights=read.installed_lights(nominal=lights, physical_limit=0x7FFF))
         yield spec.brush(RED)
         yield spec.sections(
             sections,
@@ -1610,8 +1610,6 @@ def test_rgbic_music_scales_bounds_and_wire_tails_across_light_counts() -> None:
 
 @pytest.mark.parametrize("sections", [SectionLayout(per_section=2, max_sections=15, round_up=True), 14])
 def test_reported_count_sets_music_and_segment_bounds(sections) -> None:
-    if isinstance(sections, SectionLayout):
-        sections = replace(sections, max_lights=20)
     strip = _music_product(strip_music, sections=sections, lights=20)
     reported = resolve_for(strip, lights=13)
 

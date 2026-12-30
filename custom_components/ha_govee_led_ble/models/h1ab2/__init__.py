@@ -10,7 +10,7 @@ from ..layered_presets import LayerCounts
 from ..music_replies import described_music
 from ..product import Declaration, Operations, Reports, Specification, Unit, as_picked
 from ..scenes import EVERY_SCENE_OPERATION, SceneColours
-from ..status import EVERY_SECTION, REREAD_EVERYTHING, Connection, Pacing, Read
+from ..status import EVERY_SECTION, REREAD_EVERYTHING, Addresses, Connection, Pacing, Read
 from ..vocab import (
     ACK,
     RED,
@@ -39,6 +39,11 @@ protocols = ("1/1", "1/2")
 name_chosen = False
 identity_reads = connect_reads(query="physical_ic_count", versions=("firmware", "hardware"))
 connection = Connection(
+    addresses=Addresses(
+        service="00010203-0405-0607-0809-0a0b0c0d1910",
+        write="00010203-0405-0607-0809-0a0b0c0d2b11",
+        read="00010203-0405-0607-0809-0a0b0c0d2b10",
+    ),
     section_pages_report_static_appearance_in_any_mode=True,
     pacing=Pacing(
         identity_interval=0.0,
@@ -83,7 +88,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.brush(RED)
     wait_on_1x = 0.12 if unit.hardware_1x else 0.0
     wait_on_1x_or_2_01 = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
-    lights = read.installed_lights(nominal=50, physical_limit=32767)
+    lights = read.installed_lights(nominal=50, physical_limit=0xFFF)
     white = via.kelvin(1000, 10000, palette_aliases=True, direct_rgb=RGB_WHITE)
     colour = white_swatch_sent_as_kelvin(
         send_section_rgb_and_kelvin, white.kelvin, read=colour_from_section_pages, agrees=white_or_its_reported_rgb

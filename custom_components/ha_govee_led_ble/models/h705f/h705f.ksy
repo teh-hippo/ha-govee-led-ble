@@ -1096,6 +1096,10 @@ types:
         type: s2be
       - id: unknown_tail
         size-eos: true
+    instances:
+      count_unreadable:
+        value: count >= 0x1000
+        doc: Rereading so large a count fails, so the count stays as it was.
   flag_reply:
     doc: Only the first byte is the value.
     seq:

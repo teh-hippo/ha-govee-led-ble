@@ -117,8 +117,8 @@ Paths are relative to `custom_components/ha_govee_led_ble/`.  Imports only point
   and go while the identity is read.  Rules only decide what a lamp may do now.
 - **Geometry comes from the lamp's replies or the user's setting, never an advertisement.**  Its sources are the installed
   count, the light-count calibration and the number of strings times the lights on each.  An accepted count also replaces
-  the physical light count where the sections are fixed; it does not change those sections.  Check a reported count against
-  the factory geometry before using it.
+  the physical light count where the sections are fixed; it does not change those sections.  The lamp states
+  the highest count to accept.
 - `runtime/status.py` decodes every model's replies into the same `Reply` and `Ack` values.
 
 ### 3.1 Identity and rules
@@ -194,6 +194,8 @@ The lamp determines the wire format.  Changing the cipher in Home Assistant alon
 | `Commands` | Turning a request into checked frames, waiting for evidence, and who last asked for a change |
 | `Status` | Decoding replies with the layout the lamp chose |
 
+- The lamp states its Bluetooth service and the addresses to write to and listen on.  Writes ask for confirmation only
+  where the lamp takes no other kind.
 - A subscribe or write that takes more than 10 s fails and ends the link.
 - A write Bluetooth refuses while the link stays up is sent again up to three times, 0.1 s apart.  One that timed out or
   lost the link may have arrived, so it is never repeated.

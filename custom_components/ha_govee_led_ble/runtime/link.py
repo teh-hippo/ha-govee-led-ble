@@ -12,13 +12,8 @@ from bleak.exc import BleakCharacteristicNotFoundError, BleakDBusError, BleakErr
 from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
 from homeassistant.helpers.event import async_call_later
 
-from ..protocol.transport import (
-    BYTE_INDEX_UPLOAD_PREFIX,
-    ENCRYPTION_UUID,
-    LIGHT_SERVICE_UUID,
-    READ_UUID,
-    WRITE_UUID,
-)
+from ..models.status import Addresses
+from ..protocol.transport import BYTE_INDEX_UPLOAD_PREFIX, ENCRYPTION_UUID
 from .ble_connection import (
     DBUS_NO_REPLY,
     DISCONNECT_TIMEOUT,
@@ -31,9 +26,13 @@ from .identity import IdentityChangedError
 from .trace import Trace, exception_outcome
 
 _CONNECTIONS = count(1)
-_WRITE_RESPONSE = False
 GATT_TIMEOUT = 10  # seconds a subscribe or write may take; the reference's 0.8 is too short for a Bluetooth proxy
-_RESENDS, _RESEND_INTERVAL = 3, 0.1  # a send Bluetooth refuses on a live link, as the reference
+_RESENDS, _RESEND_INTERVAL = 3, 0.1  # a send our own Bluetooth refuses on a live link: the lamp never saw it
+
+
+def _confirmed(writer: BleakGATTCharacteristic) -> bool:
+    """Ask for confirmation only from a lamp that takes no other kind of write."""
+    return "write" in writer.properties and "write-without-response" not in writer.properties
 
 
 class Link:
@@ -49,6 +48,7 @@ class Link:
         idle_release: float,
         on_subscribe: Callable[[], None],
         *,
+        addresses: Addresses,
         handshake_timeout: float,
         latch: EncryptionLatch,
     ) -> None:
@@ -58,6 +58,7 @@ class Link:
         self.trace = Trace()
         self.hold = False
         self.idle_release = idle_release
+        self._addresses = addresses
         self._handshake_timeout = handshake_timeout
         self._on_subscribe = on_subscribe
         self._on_frame = on_frame
@@ -79,7 +80,7 @@ class Link:
         return {
             "write": "write" in properties if properties is not None else None,
             "write_without_response": "write-without-response" in properties if properties is not None else None,
-            "response": _WRITE_RESPONSE,
+            "response": _confirmed(writer) if writer is not None else None,
             "max_write_without_response_size": writer.max_write_without_response_size if writer is not None else None,
         }
 
@@ -133,12 +134,12 @@ class Link:
         self._closing = self.hass.async_create_background_task(_run(), "govee retire client")
 
     async def _prepare(self, client: BleakClient) -> BleakGATTCharacteristic:
-        service = client.services.get_service(LIGHT_SERVICE_UUID)
-        if service is None or (reader := service.get_characteristic(READ_UUID)) is None:
-            raise BleakCharacteristicNotFoundError(READ_UUID)
-        self._writer = service.get_characteristic(WRITE_UUID)
+        service = client.services.get_service(self._addresses.service)
+        if service is None or (reader := service.get_characteristic(self._addresses.read)) is None:
+            raise BleakCharacteristicNotFoundError(self._addresses.read)
+        self._writer = service.get_characteristic(self._addresses.write)
         if self._writer is None:
-            raise BleakCharacteristicNotFoundError(WRITE_UUID)
+            raise BleakCharacteristicNotFoundError(self._addresses.write)
         raw_marker = None
         if (marker := service.get_characteristic(ENCRYPTION_UUID)) is not None:
             async with asyncio.timeout(self._handshake_timeout):
@@ -202,7 +203,7 @@ class Link:
         generation = self.generation
         self.trace.record(generation, "write_start", stage="handshake_write", length=len(request))
         assert self._writer is not None
-        await client.write_gatt_char(self._writer, request, response=_WRITE_RESPONSE)
+        await client.write_gatt_char(self._writer, request, response=_confirmed(self._writer))
         self.trace.record(generation, "write_return", stage="handshake_write", length=len(request))
 
     def _receive(
@@ -268,7 +269,7 @@ class Link:
                 guard()
             try:
                 async with asyncio.timeout(GATT_TIMEOUT):
-                    await client.write_gatt_char(writer, packet, response=_WRITE_RESPONSE)
+                    await client.write_gatt_char(writer, packet, response=_confirmed(writer))
                 return
             except BleakError as err:
                 live = self._client is client and client.is_connected

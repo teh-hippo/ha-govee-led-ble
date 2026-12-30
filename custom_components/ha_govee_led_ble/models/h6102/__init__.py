@@ -23,6 +23,7 @@ from ..scenes import ALL_LAYERED_OPERATIONS, ANY_FORMAT, FORMAT_ZERO_LAYERED_OPE
 from ..status import (
     EVERY_SECTION,
     REREAD_EVERYTHING,
+    Addresses,
     ColourMode,
     Connection,
     Pacing,
@@ -97,6 +98,11 @@ _FLAGGED_WHITES = KelvinRange(1000, 10000, palette_aliases=True)  # what a flagg
 identity_reads = connect_reads(versions=("firmware", "hardware"))
 name_chosen_reads = identity_reads
 connection = Connection(
+    addresses=Addresses(
+        service="00010203-0405-0607-0809-0a0b0c0d1910",
+        write="00010203-0405-0607-0809-0a0b0c0d2b11",
+        read="00010203-0405-0607-0809-0a0b0c0d2b10",
+    ),
     section_pages_report_static_appearance_in_any_mode=False,
     pacing=Pacing(
         identity_interval=0.0,

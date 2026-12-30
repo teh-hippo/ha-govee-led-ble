@@ -35,6 +35,7 @@ from ..scenes import ALL_LAYERED_OPERATIONS, ANY_FORMAT, FORMAT_ZERO_LAYERED_OPE
 from ..status import (
     EVERY_SECTION,
     REREAD_EVERYTHING,
+    Addresses,
     ColourMode,
     Connection,
     Pacing,
@@ -78,6 +79,11 @@ _FLAGGED_WHITES = KelvinRange(1000, 10000, palette_aliases=True)  # what a flagg
 identity_reads = connect_reads(versions=("firmware", "hardware"))
 name_chosen_reads = identity_reads
 connection = Connection(
+    addresses=Addresses(
+        service="00010203-0405-0607-0809-0a0b0c0d1910",
+        write="00010203-0405-0607-0809-0a0b0c0d2b11",
+        read="00010203-0405-0607-0809-0a0b0c0d2b10",
+    ),
     section_pages_report_static_appearance_in_any_mode=False,
     pacing=Pacing(
         identity_interval=0.0,
@@ -149,10 +155,10 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     lights = 50
     # The reported count is a signed 16-bit value the sketch tab takes as it is.  Below 1.03.01 the device page never
     # reads it.
-    reported = 32767 if unit.name_chosen else None
-    sketched = read.installed_lights(nominal=lights, physical_limit=reported) if heartbeat_only else Lights(lights)
+    limit = 32767
+    sketched = read.installed_lights(nominal=lights, physical_limit=limit) if heartbeat_only else Lights(lights)
 
-    yield spec.layout(lights=Lights(lights, physical_limit=reported))
+    yield spec.layout(lights=Lights(lights, physical_limit=limit if unit.name_chosen else None))
     yield from (
         spec.upload_answered_after_last_packet(seconds=6.0, packets=100),
         spec.brush(RED),

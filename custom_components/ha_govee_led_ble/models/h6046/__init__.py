@@ -9,7 +9,7 @@ from ..identity import Advertised, Decision, as_reported, connect_reads, listed_
 from ..layered_presets import LayerCounts
 from ..product import Declaration, Operations, Reports, Specification, Unit, as_picked
 from ..scenes import EVERY_SCENE_OPERATION, SceneColours
-from ..status import EVERY_SECTION, REREAD_EVERYTHING, Clock, Connection, Pacing, PartStatus, Read
+from ..status import EVERY_SECTION, REREAD_EVERYTHING, Addresses, Clock, Connection, Pacing, PartStatus, Read
 from ..vocab import RED, RGB_WHITE, BarColours, PolledRead, Span
 from .bar_power import BAR_POWER
 from .blank_layer import BLANK_LAYER, FILL_PATTERNS, MOVE_DISTANCE
@@ -24,6 +24,11 @@ protocols = ("1/1", "2/1", "2/2")
 name_chosen = False
 identity_reads = connect_reads(versions=("firmware", "hardware"))
 connection = Connection(
+    addresses=Addresses(
+        service="00010203-0405-0607-0809-0a0b0c0d1910",
+        write="00010203-0405-0607-0809-0a0b0c0d2b11",
+        read="00010203-0405-0607-0809-0a0b0c0d2b10",
+    ),
     section_pages_report_static_appearance_in_any_mode=True,
     pacing=Pacing(
         identity_interval=0.0,

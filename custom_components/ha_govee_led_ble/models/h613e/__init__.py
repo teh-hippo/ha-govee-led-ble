@@ -6,7 +6,7 @@ from ..catalogue import SceneOperation
 from ..identity import Advertised, Decision, as_reported, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..scenes import ANY_FORMAT, EVERY_SCENE_OPERATION, RGB_SCENE_OPERATIONS
-from ..status import EVERY_SECTION, REREAD_EVERYTHING, Connection, Pacing, Read
+from ..status import EVERY_SECTION, REREAD_EVERYTHING, Addresses, Connection, Pacing, Read
 from ..vocab import (
     RGB_WHITE,
     Span,
@@ -32,6 +32,11 @@ protocols = ("10/1", "10/2", "65535/255")
 name_chosen = False
 identity_reads = connect_reads(versions=("firmware", "hardware"))
 connection = Connection(
+    addresses=Addresses(
+        service="00010203-0405-0607-0809-0a0b0c0d1910",
+        write="00010203-0405-0607-0809-0a0b0c0d2b11",
+        read="00010203-0405-0607-0809-0a0b0c0d2b10",
+    ),
     section_pages_report_static_appearance_in_any_mode=False,
     pacing=Pacing(
         identity_interval=0.0,

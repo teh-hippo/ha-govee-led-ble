@@ -4,6 +4,7 @@ from custom_components.ha_govee_led_ble.models.product import Observation, Repor
 from custom_components.ha_govee_led_ble.models.status import (
     EVERY_SECTION,
     REREAD_EVERYTHING,
+    Addresses,
     Connection,
     Pacing,
     Read,
@@ -20,6 +21,11 @@ PACING = Pacing(
     handshake=6.0,
 )
 PLAIN = Connection(
+    addresses=Addresses(
+        service="00010203-0405-0607-0809-0a0b0c0d1910",
+        write="00010203-0405-0607-0809-0a0b0c0d2b11",
+        read="00010203-0405-0607-0809-0a0b0c0d2b10",
+    ),
     section_pages_report_static_appearance_in_any_mode=False,
     pacing=PACING,
     power_refresh=REREAD_EVERYTHING,

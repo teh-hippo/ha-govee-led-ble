@@ -328,6 +328,8 @@ def music_body(code: int, palette: Sequence[Rgb], settings: Mapping[str, int | s
         tail = root.tail = child(record, root)
         for name, value in settings.items():
             wire_value = fields[name][value] if isinstance(value, str) else value
+            if type(wire_value) is int:
+                wire_value &= 0xFF  # a very long strip's sums pass one byte, and the reference sends the low one
             setattr(tail, name, rgb_node(tail, wire_value) if isinstance(wire_value, tuple) else wire_value)
     else:
         root.tail = b""

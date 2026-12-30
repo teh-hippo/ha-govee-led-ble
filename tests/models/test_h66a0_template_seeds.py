@@ -9,6 +9,7 @@ import pytest
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.templates import layered_template
 from custom_components.ha_govee_led_ble.models.editing import EffectError
+from custom_components.ha_govee_led_ble.models.h66a0.presets import layers
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.protocol.writers import standard_commands
 from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import layered_effect_body
@@ -79,7 +80,7 @@ def test_invalid_settings_are_not_uploaded(preset, patch) -> None:
 
 def test_a_template_needs_a_usable_light_count_and_a_lamp_that_offers_it() -> None:
     with pytest.raises(ValueError, match="two-byte IC count"):
-        _ = resolve_for(PRODUCT, lights=65536).layered_presets
+        layers(65536)
     draft = layered_template(resolve_for(PRODUCT, lights=81), 17)
     with pytest.raises(EffectError, match="H1AB2 does not offer this template"):
         compile_content(resolve_for(MODELS["H1AB2"]), draft)

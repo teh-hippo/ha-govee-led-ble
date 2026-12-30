@@ -52,6 +52,7 @@ def _counted(
         1,
         LIGHTS,
         nominal=LIGHTS,
+        physical_limit=LIGHTS,
         spec=LIGHT_COUNT,
         confirm=Read.PHYSICAL_IC_COUNT,
         reread=(Read.POWER, Read.COLOUR_MODE, Read.SEGMENTS),

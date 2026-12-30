@@ -358,7 +358,7 @@ def describe(
         )
     yield spec.reports(
         read.mode,
-        read.camera_status(_CAMERA_SENSOR),
+        read.camera_status(_CAMERA_SENSOR, only_in="video"),
         read.sections(4, colour_only=protocol_1_1, colour=None),
         read.video,
     )

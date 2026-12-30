@@ -13,7 +13,6 @@ class SectionLayout:
     per_section: int
     max_sections: int
     round_up: bool
-    max_lights: int | None = None
 
     def count(self, lights: int) -> int:
         raw = (lights + self.per_section - 1) // self.per_section if self.round_up else lights // self.per_section

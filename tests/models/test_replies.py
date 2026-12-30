@@ -276,7 +276,8 @@ def test_h612a_counts_both_outputs_but_notifications_already_have_the_total() ->
     assert isinstance(query, Reply) and isinstance(report, Reply)
     assert query.identity == report.identity == {"physical_ic_count": "14"}
     assert query.key != report.key
-    assert decode(model, frame(0xEE, 0x22, 0, 21)) is None
+    beyond = decode(model, frame(0xEE, 0x22, 0, 21))
+    assert isinstance(beyond, Reply) and beyond.identity == {"physical_ic_count": "21"}
 
 
 @pytest.mark.parametrize(("protocol", "firmware"), [(None, "1.06.00"), (None, "1.03.00"), ("1/1", "1.06.00")])

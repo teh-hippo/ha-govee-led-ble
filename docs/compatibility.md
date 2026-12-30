@@ -64,7 +64,10 @@ H613B, H613C, H613D and H613E require a complete Bluetooth advertisement with co
 If an existing strip is unavailable, check that the adapter or proxy receives the manufacturer data, not just the name.
 
 A lamp reporting a version that is not a number now finishes setup, reading it as 0.
-H61E5, H61F5, H1A42, H1A43, H1AB2, H612A and H7046 keep their known light count when they report 0x1000 or more; other lamps read the count as reported.
+H61E5, H61F5, H1A42, H1A43, H1AB2, H612A, H7046, H705A and H705F keep their known light count when they report 0x1000 or more; other lamps read the count as reported.
+H605C, H6097, H6099, H612A, H61F5, H66A0, H7046, H705A and H705F no longer cap a reported light count.
+A music setting worked out from more lights than one byte can hold is sent as its remainder after 256.
+A lamp that takes only confirmed Bluetooth writes is now sent those.
 An upload's acknowledgement may arrive up to 6 s after the last packet, and 6 s longer for every 100 packets in the whole request.
 H6102 below firmware 1.03.01 has 3 s for every four packets, counted from the first.
 After an upload is left unanswered, the next request reconnects instead of failing.

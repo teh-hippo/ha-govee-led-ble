@@ -43,12 +43,9 @@ from custom_components.ha_govee_led_ble.protocol.transport import (
     COUNTED_UPLOAD_PREFIX,
     ENCRYPTION_UUID,
     FINAL_BYTE_INDEX,
-    LIGHT_SERVICE_UUID,
     QUERY_PREFIX,
-    READ_UUID,
     REPORT_PREFIX,
     WORD_INDEX_UPLOAD_PREFIX,
-    WRITE_UUID,
     BulkAssembly,
 )
 from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import Subtype
@@ -61,6 +58,9 @@ from tests.frames import frame
 from tests.identified import identified
 lazy from tests.lamps import SYNTHETIC_MODELS
 
+LIGHT_SERVICE_UUID = "00010203-0405-0607-0809-0a0b0c0d1910"
+READ_UUID = "00010203-0405-0607-0809-0a0b0c0d2b10"
+WRITE_UUID = "00010203-0405-0607-0809-0a0b0c0d2b11"
 OTA_SERVICE_UUID = "00010203-0405-0607-0809-0a0b0c0d1912"
 V1_SESSION_KEY = bytes(range(0x10, 0x20))
 HandshakeAction = Literal[
@@ -243,6 +243,7 @@ class Lamp:
     upload_ack_delay = 0.0  # seconds before a finished byte-index upload is answered
     layered_reply_prefix: int | None = None
     missing_light_characteristic: str | None = None
+    write_properties: tuple[CharacteristicPropertyName, ...] = ("write-without-response",)
     defer_notifications = False
     on_write: Callable[[bytes], None] | None = None  # told each frame as the lamp takes it
 
@@ -824,6 +825,7 @@ class FakeClient(MockBleakClient):  # type: ignore[misc]
         self._max_notify = self.lamp.max_notification_size
         self.raw_written: list[bytes] = []
         self.raw_notified: list[bytes] = []
+        self.confirmed: list[bool] = []  # whether each write asked for confirmation
         self.cipher: tuple[bytes, bytes, bytes] | None = None
         self._split_v2 = False
         self._fragment = b""
@@ -837,18 +839,18 @@ class FakeClient(MockBleakClient):  # type: ignore[misc]
             service = BleakGATTService(None, handle * 10, service_uuid)
             self._services.add_service(service)
             light = service_uuid == LIGHT_SERVICE_UUID
-            properties: dict[str, CharacteristicPropertyName] = {
-                READ_UUID: "notify",
-                WRITE_UUID: "write-without-response" if light else "write",
+            properties: dict[str, tuple[CharacteristicPropertyName, ...]] = {
+                READ_UUID: ("notify",),
+                WRITE_UUID: self.lamp.write_properties if light else ("write",),
             }
             if not light or self.lamp.marker is not None:
-                properties[ENCRYPTION_UUID] = "read"
-            for offset, (uuid, prop) in enumerate(properties.items(), 1):
+                properties[ENCRYPTION_UUID] = ("read",)
+            for offset, (uuid, offered) in enumerate(properties.items(), 1):
                 if light and uuid == self.lamp.missing_light_characteristic:
                     continue
                 self._services.add_characteristic(
                     BleakGATTCharacteristic(
-                        None, service.handle + offset, uuid, [prop], lambda: self._max_write, service
+                        None, service.handle + offset, uuid, list(offered), lambda: self._max_write, service
                     )
                 )
         self.lamp.clients.append(self)
@@ -901,6 +903,7 @@ class FakeClient(MockBleakClient):  # type: ignore[misc]
 
     async def write_gatt_char(self, characteristic, data, response=False) -> None:
         self._target(characteristic, WRITE_UUID)
+        self.confirmed.append(response)
         if error := self.lamp.fail.get("write"):
             raise error
         if self.lamp.write_started is not None:

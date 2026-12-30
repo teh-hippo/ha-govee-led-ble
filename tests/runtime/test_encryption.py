@@ -20,10 +20,10 @@ from custom_components.ha_govee_led_ble.models.vocab import Capability
 from custom_components.ha_govee_led_ble.protocol.encryption_v1 import HANDSHAKE_KEY as V1_HANDSHAKE_KEY
 from custom_components.ha_govee_led_ble.protocol.encryption_v1 import V1_SCHEME, v1_transform
 from custom_components.ha_govee_led_ble.protocol.encryption_v2 import HANDSHAKE_MAGIC, V2_SCHEME, seal
-from custom_components.ha_govee_led_ble.protocol.transport import READ_UUID, REPORT_PREFIX, WRITE_UUID
+from custom_components.ha_govee_led_ble.protocol.transport import REPORT_PREFIX
 from custom_components.ha_govee_led_ble.runtime.encryption import EncryptionLatch, EncryptionSession, SessionError
 from tests.conftest import call, setup_loaded
-from tests.fake_lamp import ADDRESS, FakeClient, Speaks, frame, lamp_for
+from tests.fake_lamp import ADDRESS, READ_UUID, WRITE_UUID, FakeClient, Speaks, frame, lamp_for
 from tests.lamps import SYNTHETIC_MODELS
 
 MODEL = next(
