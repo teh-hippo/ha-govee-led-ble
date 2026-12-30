@@ -900,7 +900,7 @@ dev = [
     { name = "bleak", specifier = "==3.1.0" },
     { name = "mypy", specifier = ">=1.15" },
     { name = "pytest-cov", specifier = ">=7.1" },
-    { name = "pytest-homeassistant", extras = ["bluetooth"], specifier = "==2026.12.2" },
+    { name = "pytest-homeassistant", extras = ["bluetooth"], specifier = "==2026.12.4" },
     { name = "pytest-xdist", specifier = ">=3.8" },
     { name = "pyyaml", specifier = ">=6.0" },
     { name = "ruff", specifier = ">=0.9" },
@@ -981,7 +981,7 @@ wheels = [
 
 [[package]]
 name = "homeassistant"
-version = "2026.12.2"
+version = "2026.12.4"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "aiodns" },
@@ -1037,9 +1037,9 @@ dependencies = [
     { name = "yarl" },
     { name = "zeroconf" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/76/ce/7ff877d652aed3667401f3541459afe6404571a10eacd2a7711c842f1c22/homeassistant-2026.12.2.tar.gz", hash = "sha256:9e313211eda7f6c51b82550d132a22556deb410db7cb9e5727a7362a28dfe517", size = 45101887, upload-time = "2026-12-10T20:50:29.111Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/93/68/52b2284bf2e337356bb52f2856b7e36c25e3701680999a95468c639964e7/homeassistant-2026.12.4.tar.gz", hash = "sha256:6ed33630357e11c541640d67f3863630c590ed50b50cd96a99a0b43df4e5f435", size = 46047407, upload-time = "2026-12-28T20:09:32.701Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/d6/81/64b96a81f15c64595a240c7daf5eab7cb960e575a5217adabdb0a4f7d4b2/homeassistant-2026.12.2-py3-none-any.whl", hash = "sha256:ba1da4daddd82935861078a7dfd118e8e9565b0e0a38bc670c9aa559870ef6e6", size = 71966924, upload-time = "2026-12-10T20:50:22.834Z" },
+    { url = "https://files.pythonhosted.org/packages/9b/1b/2dd08f86551873b86766d2d560829b5de7144c0acde2680a0e5232b566de/homeassistant-2026.12.4-py3-none-any.whl", hash = "sha256:6ae7df2b2a90bae19524e4b20333c69bc7823c8c89f63f9a9c76f37e4eaff586", size = 73319319, upload-time = "2026-12-28T20:09:24.408Z" },
 ]
 
 [[package]]
@@ -1835,11 +1835,14 @@ wheels = [
 
 [[package]]
 name = "pytest-homeassistant"
-version = "2026.12.2"
+version = "2026.12.4"
 source = { registry = "https://pypi.org/simple" }
 dependencies = [
     { name = "bleak-retry-connector" },
+    { name = "bluetooth-adapters" },
+    { name = "bluetooth-auto-recovery" },
     { name = "freezegun" },
+    { name = "habluetooth" },
     { name = "homeassistant" },
     { name = "paho-mqtt" },
     { name = "pytest" },
@@ -1852,19 +1855,16 @@ dependencies = [
     { name = "respx" },
     { name = "syrupy" },
 ]
-sdist = { url = "https://files.pythonhosted.org/packages/84/e7/75aa9793d65af696c5c70f27d0ed97f5b08d84c3224dfe329dda66c6e3ac/pytest_homeassistant-2026.12.2.tar.gz", hash = "sha256:38241e786b5356eb8a24a7fbfc85cbb77242dbb2cf19b69c40b9c20c1d2142af", size = 133365, upload-time = "2026-12-10T20:50:36.743Z" }
+sdist = { url = "https://files.pythonhosted.org/packages/f0/4c/31b19132486f5cc459da89dab84b533436c57badff981d53dab789ce8c7d/pytest_homeassistant-2026.12.4.tar.gz", hash = "sha256:68cce7bee80befac24d1e8a0f6c475a9f7613ebd7a65d3a3b1076f8fd06a650e", size = 133512, upload-time = "2026-12-28T20:09:40.508Z" }
 wheels = [
-    { url = "https://files.pythonhosted.org/packages/cc/0e/2b448ecd078507416e506a2c629a228032622815f837fded6d788aa14dfa/pytest_homeassistant-2026.12.2-py3-none-any.whl", hash = "sha256:8fd08210579cf36e1d2be31c640050b59019ff8bbb2fd7a7e8dcb9a334b66731", size = 182018, upload-time = "2026-12-10T20:50:27.241Z" },
+    { url = "https://files.pythonhosted.org/packages/da/2c/2492c723d0d52bf02dbae0c1d983765cd5c957b9446c32da86d418fd9970/pytest_homeassistant-2026.12.4-py3-none-any.whl", hash = "sha256:d2042342f4b7cfacf0dd431efdc35356030e54962cb43cae4dcbde6f58a9819b", size = 182135, upload-time = "2026-12-28T20:09:28.895Z" },
 ]
 
 [package.optional-dependencies]
 bluetooth = [
     { name = "aiohasupervisor" },
     { name = "aiousbwatcher" },
-    { name = "bluetooth-adapters" },
-    { name = "bluetooth-auto-recovery" },
     { name = "bluetooth-data-tools" },
-    { name = "habluetooth" },
     { name = "serialx" },
 ]
 
