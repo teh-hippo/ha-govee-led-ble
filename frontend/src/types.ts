@@ -90,6 +90,7 @@ export interface SceneGroup {
 export interface SceneGroupsCatalogue {
   groups: SceneGroup[];
   scenes: (SceneRef & { name: string })[];
+  directions: [string, string];
   layout: { max_groups: number; min_group_lights: number; min_lights_to_split: number };
 }
 
@@ -248,6 +249,7 @@ export interface ColourSection {
   background: RGB | null;
 }
 export interface SpatialControls {
+  label: string;
   speed: Limits;
   palette: Limits;
   advanced: boolean;
@@ -417,7 +419,7 @@ export interface MusicPalette {
 }
 export interface MusicSettings {
   available: boolean;
-  style: boolean;
+  style_labels?: [string, string];
   calm_default: boolean;
   colour: boolean;
   colour_default?: RGB;
@@ -440,11 +442,17 @@ export interface RetainedMusicEdit {
 export type RelativeBrightness = Record<string, number>;
 export type VideoRelativeBrightnessEdge = "left" | "top" | "right" | "bottom";
 export interface VideoBlankScreenPolicySpec {
-  detections: { value: number; label: string }[];
-  timer_choices: { low_brightness: number[]; same_tone: number[] };
+  detections: {
+    value: number;
+    label: string;
+    delay: {
+      key: "blank_screen_low_brightness_duration_seconds" | "blank_screen_same_tone_duration_seconds";
+      label: string;
+      choices: number[];
+      default: number;
+    };
+  }[];
   default_detection: number;
-  default_low_brightness_seconds: number;
-  default_same_tone_seconds: number;
 }
 export type VideoScalarControl =
   | { kind: "switch"; default: boolean }

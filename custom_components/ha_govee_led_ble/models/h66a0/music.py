@@ -39,7 +39,7 @@ _BLOOM = MusicMode(
     "bloom",
     MusicCode.bloom,
     MusicPreset(MUSIC_PALETTE, {"no_rhythm_speed": 10, "rhythm_speed": 80}),
-    supports_calm=True,
+    style_labels=("Dynamic", "Soft"),
     default_calm=True,
     calm_settings={True: {"rhythm_speed": 20}, False: {"rhythm_speed": 80}},
     colour_modes=(),
@@ -59,7 +59,7 @@ _LIVE = (
         MusicCode.energetic,
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
-        supports_calm=False,
+        style_labels=None,
         label=music_labels.ENERGIC,
         default_calm=False,
         sensitivity_alone=False,
@@ -69,7 +69,7 @@ _LIVE = (
     MusicMode(
         "rhythm",
         MusicCode.rhythm,
-        supports_calm=True,
+        style_labels=("Dynamic", "Soft"),
         default_calm=True,
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
@@ -83,7 +83,7 @@ _LIVE = (
         MusicCode.spectrum,
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
-        supports_calm=False,
+        style_labels=None,
         label=music_labels.SPECTRUM,
         default_calm=False,
         sensitivity_alone=False,
@@ -95,7 +95,7 @@ _LIVE = (
         MusicCode.rolling,
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
-        supports_calm=False,
+        style_labels=None,
         label=music_labels.ROLLING,
         default_calm=False,
         sensitivity_alone=False,
@@ -110,7 +110,7 @@ _OWN = counted_palette(
         MusicPreset(MUSIC_PALETTE, {}),
         colour_modes=(),
         default_colour_mode=None,
-        supports_calm=False,
+        style_labels=None,
         label=music_labels.SPLASH,
         palette_range=(1, 8),
         default_calm=False,
@@ -124,7 +124,7 @@ _OWN = counted_palette(
         MusicPreset(MUSIC_PALETTE, {}),
         colour_modes=(),
         default_colour_mode=None,
-        supports_calm=False,
+        style_labels=None,
         label=music_labels.SPRING,
         palette_range=(1, 8),
         default_calm=False,
@@ -142,11 +142,12 @@ _OWN = counted_palette(
                 _CHANGE.single,
                 _CHANGE.multi,
                 labels={"single": "Single", "multi": "Multi"},
+                label="Colour switching mode",
             )
         },
         colour_modes=(),
         default_colour_mode=None,
-        supports_calm=False,
+        style_labels=None,
         label=music_labels.COLOR_PAINTING,
         palette_range=(1, 8),
         default_calm=False,
@@ -165,11 +166,12 @@ _OWN = counted_palette(
                 _WIRE.BeatDirection.counterclockwise,
                 _WIRE.BeatDirection.centre,
                 labels={"clockwise": "Clockwise", "counterclockwise": "Counterclockwise", "centre": "Centre"},
+                label="Direction",
             )
         },
         colour_modes=(),
         default_colour_mode=None,
-        supports_calm=False,
+        style_labels=None,
         label=music_labels.BEAT,
         palette_range=(1, 8),
         default_calm=False,
@@ -184,7 +186,7 @@ _OWN = counted_palette(
         palette_range=(2, 8),
         colour_modes=(),
         default_colour_mode=None,
-        supports_calm=False,
+        style_labels=None,
         label=music_labels.WINDMILL,
         default_calm=False,
         sensitivity_alone=True,
@@ -201,11 +203,12 @@ _OWN = counted_palette(
                 _WIRE.FlowDirection.left,
                 _WIRE.FlowDirection.right,
                 labels={"left": "Left", "right": "Right"},
+                label="Direction",
             )
         },
         colour_modes=(),
         default_colour_mode=None,
-        supports_calm=False,
+        style_labels=None,
         label=music_labels.FLOWING_LIGHT,
         palette_range=(1, 8),
         default_calm=False,
@@ -224,6 +227,8 @@ _LONG_STRIP = 30  # lights
 def _separation(lights: int) -> MusicMode:
     speeds = SeparationGradient(99, 98) if lights >= _LONG_STRIP else SeparationGradient(97, 94)
     return separation(
+        point_label="Separation point",
+        gradient_label="Gradient",
         code=MusicCode.separation,
         label=music_labels.SEPARATION,
         point=Span(1, 5, 3),
@@ -239,6 +244,8 @@ def _separation(lights: int) -> MusicMode:
 
 def _hopping(lights: int) -> MusicMode:
     return hopping(
+        background_label="Background colour",
+        brightness_label="Relative brightness",
         code=MusicCode.hopping,
         label=music_labels.HOPPING,
         background=None,
@@ -264,6 +271,7 @@ def _fountain(lights: int) -> MusicMode:
     else:
         straight, two_way, speed = (1, lights // 3), (1, lights // 4), 80
     return fountain(
+        setting_label="Direction",
         code=MusicCode.fountain,
         label=music_labels.FOUNTAIN,
         pieces={"clockwise": straight, "counterclockwise": straight, "two_way": two_way},
@@ -288,6 +296,8 @@ def _piano_keys(lights: int) -> MusicMode:
     speed = 35 if lights >= _LONG_STRIP else 10
     fewest_off = 1 if lights >= _LONG_STRIP else max(1, (lights + 3) // 4)
     return piano_keys(
+        gradient_label="Gradient",
+        keys_label="Number of keys",
         code=MusicCode.piano_keys,
         label=music_labels.PIANO_KEYS,
         keys=keys,
@@ -310,6 +320,9 @@ def _day_and_night(lights: int) -> MusicMode:
     speed = Span(1, 50, 20 if lights >= _LONG_STRIP else 10)
     return day_and_night(
         pieces,
+        count_label="Number of segments",
+        speed_label="Speed",
+        gradient_label="Gradient",
         code=MusicCode.day_and_night,
         label=music_labels.DAY_AND_NIGHT,
         count=count,

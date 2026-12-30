@@ -13,7 +13,7 @@ import type { SliderControlChange } from "./slider-control";
 import "./slider-control";
 import {
   cloneMusicProfileContent,
-  MUSIC_STYLE_HELP,
+  musicStyleHelp,
   musicStyleCalm,
   musicStyleValue,
 } from "./profile-model";
@@ -167,14 +167,14 @@ export class GoveeMusicProfileEditor extends LitElement {
               `
             : nothing}
 
-          ${this.settings?.style
+          ${this.settings?.style_labels
             ? html`
                 <label class="field">
                   <span class="field-label-with-help">
                     <span>Style</span>
                     <govee-info-control
-                      .label=${MUSIC_STYLE_HELP.label}
-                      .text=${MUSIC_STYLE_HELP.text}
+                      .label=${musicStyleHelp(this.settings.style_labels).label}
+                      .text=${musicStyleHelp(this.settings.style_labels).text}
                     ></govee-info-control>
                   </span>
                   <select
@@ -192,14 +192,14 @@ export class GoveeMusicProfileEditor extends LitElement {
                       .selected=${musicStyleValue(this.content.calm ?? this.settings.calm_default) ===
                       "dynamic"}
                     >
-                      Dynamic
+                      ${this.settings.style_labels[0]}
                     </option>
                     <option
                       value="calm"
                       .selected=${musicStyleValue(this.content.calm ?? this.settings.calm_default) ===
                       "calm"}
                     >
-                      Calm
+                      ${this.settings.style_labels[1]}
                     </option>
                   </select>
                 </label>
@@ -221,7 +221,7 @@ export class GoveeMusicProfileEditor extends LitElement {
             retainedSettings,
             (key, value) => { this.retainedParameters = { ...this.retainedParameters, [key]: value }; },
           )}
-          ${retainedSettings?.style ? html`
+          ${retainedSettings?.style_labels ? html`
             <label class="field">Style
               <select aria-label="Retained music style" ?disabled=${this.disabled}
                 @change=${(event: Event) => {
@@ -229,8 +229,8 @@ export class GoveeMusicProfileEditor extends LitElement {
                   this.retainedCalm = value === "preserve" ? undefined : value === "calm";
                 }}>
                 <option value="preserve" .selected=${this.retainedCalm === undefined}>Preserve</option>
-                <option value="dynamic" .selected=${this.retainedCalm === false}>Dynamic</option>
-                <option value="calm" .selected=${this.retainedCalm === true}>Calm</option>
+                <option value="dynamic" .selected=${this.retainedCalm === false}>${retainedSettings.style_labels[0]}</option>
+                <option value="calm" .selected=${this.retainedCalm === true}>${retainedSettings.style_labels[1]}</option>
               </select>
             </label>` : nothing}
           <button type="button" ?disabled=${this.disabled ||
@@ -458,7 +458,7 @@ export class GoveeMusicProfileEditor extends LitElement {
 
   private styleChanged(calm: boolean): void {
     this.updateContent((content) => {
-      if (!this.settings?.style) {
+      if (!this.settings?.style_labels) {
         return content;
       }
       content.calm = calm;

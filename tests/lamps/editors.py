@@ -35,6 +35,7 @@ from tests.lamps.connection import PACING, PLAIN
 from tests.lamps.layered import BLANK_LAYER, FILL_PATTERNS, MOVE_DISTANCE, twinkles
 from tests.lamps.music import BLOOM, ENERGETIC_WITH_PALETTE, SHINY, STANDARD_MUSIC_MODES, strip_music
 from tests.lamps.recipes import LONG_STRIP, day_and_night_mode, fountain_mode, hopping_mode, piano_mode, separation_mode
+from tests.lamps.speeds import SPEED_NAMES
 
 DIY_SLOTS = (1, 240)
 
@@ -140,7 +141,7 @@ def _studio(unit: Unit, spec: Specification, via: Operations, read: Reports) -> 
             before_write_interval=0.0,
         ),
         confirm=read.mode,
-        speed_names=(("Slow", "Medium", "Fast"), ("Slowest", "Slow", "Fast", "Fastest")),
+        speed_names=SPEED_NAMES,
         start=via.scene_selector,
         edited_start=None,
     )

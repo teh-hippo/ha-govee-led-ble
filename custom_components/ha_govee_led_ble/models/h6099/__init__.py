@@ -4,6 +4,7 @@ from collections.abc import Iterator
 
 from ...protocol.writers.recolour import LAYERED_SCENE, PALETTE_SCENE
 from ..catalogue import SceneType
+from ..geometry import capped_or_normal
 from ..identity import Advertised, Decision, as_reported, connect_reads, listed_rules
 from ..layered_presets import LayerCounts
 from ..music_replies import described_music
@@ -14,7 +15,6 @@ from ..vocab import (
     ACK,
     RED,
     RGB_WHITE,
-    SAME_TONE_DETECTION,
     Register,
     SelectSpec,
     SensorSpec,
@@ -31,7 +31,7 @@ from .blank_layer import BLANK_LAYER, FILL_PATTERNS, MOVE_DISTANCE
 from .effects import PALETTE
 from .music import music
 from .paint import PAINT
-from .video import BLANK_SCREEN_TIMERS, VIDEO, WHITE_BALANCE
+from .video import BLANK_SCREEN_TIMERS, NAMES, SAME_TONE_DETECTION, VIDEO, WHITE_BALANCE
 
 DIY_SLOTS = (1, 240)
 
@@ -106,7 +106,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
     wait_on_1x = 0.12 if unit.hardware_1x else 0.0
     wait_on_1x_or_2_01 = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
-    lights = read.installed_lights(nominal=50, physical_limit=32767)
+    lights = read.installed_lights(nominal=50, physical_limit=32767, odd_count=capped_or_normal)
 
     yield spec.layout(lights=lights)
     yield spec.colour_pieces(14)
@@ -188,7 +188,12 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             before_write_interval=wait_on_1x_or_2_01,
         ).with_recolouring(SCENE_COLOURS),
         confirm=read.mode,
-        speed_names=(("Slow", "Medium", "Fast"), ("Slowest", "Slow", "Fast", "Fastest")),
+        speed_names=(
+            ("Slow", "Medium", "Fast"),
+            ("Slowest", "Slow", "Fast", "Fastest"),
+            ("Speed 1", "Speed 2", "Speed 3", "Speed 4", "Speed 5"),
+            ("Speed 1", "Speed 2", "Speed 3", "Speed 4", "Speed 5", "Speed 6", "Speed 7"),
+        ),
         start=via.scene_selector,
         edited_start=None,
     )
@@ -221,6 +226,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         border=via.black_border(is_on=read.exactly_one, start=False)
         if unit.wifi_firmware.at_least("1.00.11")
         else None,
+        names=NAMES,
         confirm=read.mode,
         mode_settings=frozenset({VideoSetting.CAPTURE_REGION, VideoSetting.SATURATION}),
     )

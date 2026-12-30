@@ -36,25 +36,23 @@ _STYLE = {
         _WIRE.Style.dynamic,
         _WIRE.Style.soft,
         labels={"dynamic": "Dynamic", "soft": "Soft"},
+        label="Style",
     )
 }
 
-_GRADIENT = {
-    "gradient": MusicParameterSpec(
-        "switch",
-        True,
-        allow_none=False,
-    )
-}
 
-_VERTICAL_GRADIENT = {
-    **_GRADIENT,
+def _gradient(label: str, *, start: bool) -> dict[str, MusicParameterSpec]:
+    return {"gradient": MusicParameterSpec("switch", start, allow_none=False, label=label)}
+
+
+_VERTICAL = {
     "direction": MusicParameterSpec.choice(
         _UP,
         _WIRE.VerticalDirection.up,
         _WIRE.VerticalDirection.down,
         labels={"up": "Up", "down": "Down"},
-    ),
+        label="Direction",
+    )
 }
 
 
@@ -69,7 +67,7 @@ def _mode(
         default_colour_mode=None,
         parameters=parameters,
         palette_range=(minimum_colours, 8),
-        supports_calm=False,
+        style_labels=None,
         label=label,
         default_calm=False,
         sensitivity_alone=True,
@@ -81,23 +79,31 @@ def _mode(
 MUSIC = counted_palette(
     _mode("energetic", music_labels.ENERGIC, _STYLE, style=_SOFT),
     _mode("rhythm", music_labels.RHYTHM, _STYLE, style=_SOFT),
-    _mode("spectrum", music_labels.SPECTRUM, _GRADIENT, 3, gradient=1),
-    _mode("rolling", music_labels.LIGHT_WAVES, _VERTICAL_GRADIENT, 2, gradient=1, direction=_UP),
-    _mode("separation", music_labels.COLOR_PAINTING, _GRADIENT, 2, gradient=1),
+    _mode("spectrum", music_labels.SPECTRUM, _gradient("Colourful Effects", start=True), 3, gradient=1),
+    _mode(
+        "rolling",
+        music_labels.LIGHT_WAVES,
+        _gradient("Fault Effect", start=True) | _VERTICAL,
+        2,
+        gradient=1,
+        direction=_UP,
+    ),
+    _mode("separation", music_labels.COLOR_PAINTING, _gradient("Disperse Effect", start=True), 2, gradient=1),
     _mode(
         "hopping",
         music_labels.HOPPING,
-        {
-            "gradient": MusicParameterSpec(
-                "switch",
-                False,
-                allow_none=False,
-            )
-        },
+        _gradient("Colourful Effects", start=False),
         gradient=0,
         companion=25,
     ),
-    _mode("fountain", music_labels.DANDELION, _VERTICAL_GRADIENT, 2, gradient=1, direction=_UP),
+    _mode(
+        "fountain",
+        music_labels.DANDELION,
+        _gradient("Colourful Effects", start=True) | _VERTICAL,
+        2,
+        gradient=1,
+        direction=_UP,
+    ),
     _mode(
         "meteor",
         music_labels.METEOR_SHOWER,
@@ -107,6 +113,7 @@ MUSIC = counted_palette(
                 _WIRE.HorizontalDirection.left,
                 _WIRE.HorizontalDirection.right,
                 labels={"left": "Left", "right": "Right"},
+                label="Direction",
             )
         },
         direction=_LEFT,

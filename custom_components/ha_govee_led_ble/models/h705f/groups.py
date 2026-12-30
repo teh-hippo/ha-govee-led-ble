@@ -95,6 +95,7 @@ GROUPS = SceneGrouping(
     _start,
     _reported_code,
     _arrange,
+    direction_labels=("Power to the end", "The end to the power"),
     confirm=Read.COLOUR_MODE,
     layout_confirm=Read.SCENE_GROUPS,
     layout_reread=(Read.COLOUR_MODE,),

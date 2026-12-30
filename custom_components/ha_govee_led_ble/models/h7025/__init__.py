@@ -90,6 +90,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         nominal=15,
         reported=range(1, 128),
         physical_limit=56,
+        odd_count=None,
         visible_default=True,
         enabled_default=True,
         reported_in=Read.CONFIGURED_STRINGS,

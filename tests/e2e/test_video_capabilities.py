@@ -41,7 +41,7 @@ from tests.fake_lamp import HEALTHY, Domain, Lamp, Speaks, frame
 from tests.identified import resolve_for
 from tests.lamps import BORDER_VIDEO, DIRECT_VIDEO
 from tests.lamps import HVIDEO as MODEL
-from tests.lamps.picture import CAPTURE_REGION_VIDEO
+from tests.lamps.picture import CAPTURE_REGION_VIDEO, NAMES
 from tests.lamps.video import describe
 from tests.studio_client import apply_custom_effect, live, saved, ws
 
@@ -138,12 +138,13 @@ def test_selectable_video_catalogue(title, label, names, partial) -> None:
             power_is_on=exactly_one,
         )
         fresh = replace(cast(PictureVideo, CAPTURE_REGION_VIDEO.fresh), start=captures.start_value)
-        contract = replace(CAPTURE_REGION_VIDEO, captures=captures, fresh=fresh, area_labels=None)
+        contract = replace(CAPTURE_REGION_VIDEO, captures=captures, fresh=fresh, areas=None)
         yield spec.video(
             (("movie", "Movie"),),
             contract,
             border=None,
             sound=False,
+            names=NAMES,
             confirm=read.mode,
             mode_settings=frozenset({VideoSetting.CAPTURE_REGION, VideoSetting.SATURATION}),
         )
@@ -485,8 +486,8 @@ async def test_a_video_profile_sets_the_mode_and_its_settings(hass, setup_entry,
                         "kind": "select",
                         "default": False,
                         "options": [
-                            {"value": True, "label": "Full screen"},
-                            {"value": False, "label": "Part screen"},
+                            {"value": True, "label": "All"},
+                            {"value": False, "label": "Part"},
                         ],
                     },
                 }
@@ -528,13 +529,28 @@ async def test_a_video_profile_sets_the_mode_and_its_settings(hass, setup_entry,
             ],
             "blank_screen_policy": {
                 "default_detection": 2,
-                "default_low_brightness_seconds": 10,
-                "default_same_tone_seconds": 120,
-                "detections": [{"value": 1, "label": "Low brightness"}, {"value": 2, "label": "Same tone"}],
-                "timer_choices": {
-                    "low_brightness": [*range(5, 60), 60, 120, 180, 240, 300],
-                    "same_tone": list(range(120, 1801, 60)),
-                },
+                "detections": [
+                    {
+                        "value": 1,
+                        "label": "Low brightness",
+                        "delay": {
+                            "key": "blank_screen_low_brightness_duration_seconds",
+                            "label": "Duration",
+                            "choices": [*range(5, 60), 60, 120, 180, 240, 300],
+                            "default": 10,
+                        },
+                    },
+                    {
+                        "value": 2,
+                        "label": "Same tone",
+                        "delay": {
+                            "key": "blank_screen_same_tone_duration_seconds",
+                            "label": "Duration",
+                            "choices": list(range(120, 1801, 60)),
+                            "default": 120,
+                        },
+                    },
+                ],
             },
         },
         {
@@ -795,10 +811,11 @@ async def test_black_border_profile_omission_preserves_independent_settings(
         (device,) = (await ws(client, "devices"))["result"]["devices"]
         settings = {setting["id"]: setting for setting in device["catalogue"]["video"]["settings"]}
         assert "black_border" in settings
-        assert settings["blank_screen"]["blank_screen_policy"]["timer_choices"] == {
-            "low_brightness": [*range(5, 60), 60, 120, 180, 240, 300],
-            "same_tone": list(range(120, 1801, 60)),
-        }
+        detections = settings["blank_screen"]["blank_screen_policy"]["detections"]
+        assert [detection["delay"]["choices"] for detection in detections] == [
+            [*range(5, 60), 60, 120, 180, 240, 300],
+            list(range(120, 1801, 60)),
+        ]
         registry = er.async_get(hass)
         assert not any(
             row.unique_id.endswith("_black_border")

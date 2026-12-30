@@ -87,13 +87,13 @@ test("blank-screen policy editing is explicit", async ({ page }) => {
   await expect(page.getByLabel("Blank-screen detection", {exact: true})).toHaveCount(0);
   await page.getByLabel("Edit blank-screen policy", {exact: true}).check();
   await page.getByLabel("Blank-screen detection", {exact: true}).selectOption("1");
-  await page.getByLabel("Low-brightness seconds", {exact: true}).selectOption("300");
-  await page.getByLabel("Same-tone seconds", {exact: true}).selectOption("600");
+  await page.getByLabel("Low Brightness: Duration", {exact: true}).selectOption("300");
+  await page.getByLabel("Same Hue: Duration", {exact: true}).selectOption("600");
   await page.getByLabel("Blank screen", {exact: true}).check();
   await page.getByLabel("Blank screen", {exact: true}).uncheck();
   await expect(page.getByLabel("Blank-screen detection", {exact: true})).toHaveValue("1");
-  await expect(page.getByLabel("Low-brightness seconds", {exact: true})).toHaveValue("300");
-  await expect(page.getByLabel("Same-tone seconds", {exact: true})).toHaveValue("600");
+  await expect(page.getByLabel("Low Brightness: Duration", {exact: true})).toHaveValue("300");
+  await expect(page.getByLabel("Same Hue: Duration", {exact: true})).toHaveValue("600");
   await page.getByLabel("Edit blank-screen policy", {exact: true}).uncheck();
   await expect(page.getByLabel("Blank-screen detection", {exact: true})).toHaveCount(0);
 });
@@ -104,12 +104,13 @@ test("blank-screen timer pickers save only selected durations in seconds", async
     const editor = document.querySelector<GoveeVideoProfileEditor>("govee-video-profile-editor")!;
     editor.settings = editor.settings.map(setting => setting.kind !== "scalar" || !setting.blank_screen_policy ? setting : {
       ...setting, blank_screen_policy: { ...setting.blank_screen_policy,
-        timer_choices: { low_brightness: [10, 59, 60, 300], same_tone: [120, 1800] } },
+        detections: setting.blank_screen_policy.detections.map(detection => detection.value !== 2 ? detection
+          : { ...detection, delay: { ...detection.delay, choices: [120, 1800] } }) },
     });
   });
   await page.getByLabel("Edit blank-screen policy").check();
-  const low = page.getByLabel("Low-brightness seconds");
-  const same = page.getByLabel("Same-tone seconds");
+  const low = page.getByLabel("Low Brightness: Duration");
+  const same = page.getByLabel("Same Hue: Duration");
   await expect(low.locator("option")).toHaveCount(4);
   await expect(same.locator("option")).toHaveCount(2);
   await low.selectOption({ label: "5 min" });

@@ -7,10 +7,10 @@ import { cloneRgb } from "./ui-utils";
 
 export type MusicStyleValue = "dynamic" | "calm";
 
-export const MUSIC_STYLE_HELP = {
+export const musicStyleHelp = ([dynamic, soft]: [string, string]) => ({
   label: "Style information",
-  text: "Dynamic uses the effect's more active response.  Calm uses a more restrained response.",
-} as const;
+  text: `${dynamic} uses the effect's more active response.  ${soft} uses a more restrained response.`,
+});
 
 export function musicStyleValue(calm: boolean | null): MusicStyleValue {
   return calm === true ? "calm" : "dynamic";

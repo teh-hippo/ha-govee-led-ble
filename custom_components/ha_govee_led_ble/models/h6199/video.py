@@ -6,11 +6,10 @@ from typing import Any
 from ...protocol.converters import PERCENT_MAX
 from ...protocol.frame import child, schema_root, serialize_frame
 from ..authoring import Slider
-from ..video import VideoContract, WhiteBalanceSteps
+from ..video import AreaNames, VideoContract, VideoNames, WhiteBalanceSteps
 from ..vocab import (
     ACK,
-    LOW_BRIGHTNESS_DETECTION,
-    SAME_TONE_DETECTION,
+    BlankDetection,
     BlankScreenTimerChoices,
     SentDelay,
     VideoSettings,
@@ -55,7 +54,7 @@ def video(*, brightness: Slider | None) -> VideoContract:
         compose=_compose,
         levels=(1, 100),
         authoring=VideoSettings(whole_screen=False, saturation=50, sound_effects=False, softness=50, brightness=50),
-        area_labels=("Full screen", "Part screen"),
+        areas=AreaNames("Capture region", "Capture area", "All", "Part"),
         brightness=brightness,
         confirms=("brightness",) if brightness is not None else (),
         partial_edits=False,
@@ -99,10 +98,23 @@ def white_balance(*, adjustable: bool) -> WhiteBalanceSteps:
     )
 
 
+LOW_BRIGHTNESS_DETECTION = BlankDetection(1, "Low Brightness", "Duration")
+SAME_TONE_DETECTION = BlankDetection(2, "Same Hue", "Duration")
 BLANK_SCREEN_TIMERS = BlankScreenTimerChoices(
     detections=(LOW_BRIGHTNESS_DETECTION, SAME_TONE_DETECTION),
     low_brightness=(*range(5, 60), *range(60, 301, 60)),
     same_tone=tuple(range(120, 1801, 60)),
     low_brightness_sent=SentDelay(5, 300, 10),
     same_tone_sent=SentDelay(120, 1800, 300),
+)
+
+NAMES = VideoNames(
+    saturation="Saturation",
+    sound_effects="Sound Effects",
+    softness="Softness",
+    relative_brightness="Relative brightness",
+    whole_relative_brightness="Relative brightness",
+    white_balance="White Balance",
+    blank_screen="Blank Screen Settings",
+    black_border=None,
 )

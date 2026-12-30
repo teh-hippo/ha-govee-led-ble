@@ -39,7 +39,7 @@ from .effects import (
     EffectRoute,
     Start,
 )
-from .geometry import ConfiguredStrings, Geometry, SceneGroupLayout, SectionLayout
+from .geometry import ConfiguredStrings, CountRule, Geometry, SceneGroupLayout, SectionLayout
 from .identity import (
     Advertised,
     AwaitAdvertisement,
@@ -79,7 +79,15 @@ from .status import (
 )
 from .upload_terms import AfterLastPacket, FromFirstPacket, LayeredReply, UploadDeadline
 from .versions import ReportedVersion
-from .video import BlackBorderControl, BlankScreenControl, VideoContract, VideoControl, WhiteBalance, timed_blank_screen
+from .video import (
+    BlackBorderControl,
+    BlankScreenControl,
+    VideoContract,
+    VideoControl,
+    VideoNames,
+    WhiteBalance,
+    timed_blank_screen,
+)
 from .video import Video as VideoOptions
 from .video_routes import bind_video
 from .vocab import (
@@ -403,6 +411,7 @@ class Music:
 class Video:
     modes: tuple[tuple[str, str], ...]  # each mode and the name it takes
     contract: VideoContract
+    names: VideoNames = field(kw_only=True)
     confirm: Observation = field(kw_only=True)
     mode_settings: frozenset[VideoSetting] = field(kw_only=True)  # the settings its mode command takes
     blank_screen: BlankScreenControl | None = None
@@ -418,7 +427,12 @@ class Video:
 class Lights:
     count: int | None
     strings: ConfiguredStrings | None = None
-    physical_limit: int | None = None  # the most a reply may count; None: the lamp reports no count
+    physical_limit: int | None = None  # the most lights the lamp takes
+    odd_count: CountRule | None = None  # None: the lamp's page never reads a light count
+
+    def __post_init__(self) -> None:
+        if self.odd_count is not None and self.physical_limit is None:
+            raise ValueError("a rule for an unusable light count needs the most the lamp takes")
 
     def groups(self, size: int, *, limit: int, round_up: bool) -> SectionLayout:
         return SectionLayout(size, limit, round_up)
@@ -567,11 +581,11 @@ class Reports:
         """The light count the lamp reported, or 0 before it reports one."""
         return self.physical or 0
 
-    def installed_lights(self, *, nominal: int, physical_limit: int) -> Lights:
+    def installed_lights(self, *, nominal: int, physical_limit: int, odd_count: CountRule | None) -> Lights:
         value = self.physical
         if value is None or not 1 <= value <= physical_limit:
             value = nominal
-        return Lights(value, physical_limit=physical_limit)
+        return Lights(value, physical_limit=physical_limit, odd_count=odd_count)
 
     def strings(
         self,
@@ -581,11 +595,12 @@ class Reports:
         nominal: int,
         reported: range,
         physical_limit: int,
+        odd_count: CountRule | None,
     ) -> Lights:
         capacity = min(max(reported) * bulbs, physical_limit)
         value = self.configured
         length = min(value * bulbs, capacity) if value is not None and value in reported else nominal
-        lights = self.installed_lights(nominal=length, physical_limit=physical_limit)
+        lights = self.installed_lights(nominal=length, physical_limit=physical_limit, odd_count=odd_count)
         return replace(lights, strings=ConfiguredStrings(bulbs, tuple(counts), max(reported)))
 
 
@@ -707,6 +722,7 @@ class Operations(SceneRoutes):
         nominal: int,
         reported: range,
         physical_limit: int,
+        odd_count: CountRule | None,
         visible_default: bool,
         enabled_default: bool,
         reported_in: ReadName,
@@ -714,7 +730,12 @@ class Operations(SceneRoutes):
         confirm: Evidence,
     ) -> Installation:
         lights = self.reports.strings(
-            counts, bulbs=bulbs, nominal=nominal, reported=reported, physical_limit=physical_limit
+            counts,
+            bulbs=bulbs,
+            nominal=nominal,
+            reported=reported,
+            physical_limit=physical_limit,
+            odd_count=odd_count,
         )
         assert lights.strings is not None
         spec = SelectSpec(
@@ -733,13 +754,14 @@ class Operations(SceneRoutes):
         *,
         nominal: int,
         physical_limit: int,
+        odd_count: CountRule,
         spec: ControlSpec,
         confirm: Evidence,
         reread: tuple[ReadName, ...],
     ) -> Installation:
         """Calibrate any count by locating the last light, which a cancel abandons."""
         counts = range(minimum, maximum + 1)
-        lights = self.reports.installed_lights(nominal=nominal, physical_limit=physical_limit)
+        lights = self.reports.installed_lights(nominal=nominal, physical_limit=physical_limit, odd_count=odd_count)
         return Installation(
             lights,
             counts,
@@ -1245,7 +1267,7 @@ class Resolved:
             count = count.groups(1, limit=count.physical_limit or _known(count.count), round_up=True)
         if layout is None:
             return Geometry(count)
-        return Geometry(count, layout.count, layout.strings, layout.physical_limit)
+        return Geometry(count, layout.count, layout.strings, layout.physical_limit, layout.odd_count)
 
     @property
     def segments(self) -> int:

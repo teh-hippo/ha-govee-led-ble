@@ -116,7 +116,7 @@ def _family(
     )
 
 
-_DIRECTION = {"direction": _Setting("Direction", 1, 1, 2, ("Clockwise", "Anticlockwise"))}
+_DIRECTION = {"direction": _Setting("Direction", 1, 1, 2, ("Clockwise", "Counterclockwise"))}
 _SPRAY = {"spray_width": _Setting("Amount of spots", 3, 1, 5), "spray_gap": _Setting("Spot interval", 3, 2, 5)}
 
 PALETTE = PaletteSpec(

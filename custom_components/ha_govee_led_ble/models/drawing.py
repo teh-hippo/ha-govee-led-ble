@@ -106,8 +106,12 @@ class TextRules:
     actions: tuple[int, ...]  # in menu order
     action: int
     colour: Rgb
+    size_names: Mapping[str, str] = field(kw_only=True)
+    position_names: Mapping[str, str] = field(kw_only=True)
 
     def __post_init__(self) -> None:
+        if not (set(self.sizes) <= self.size_names.keys() and set(self.positions) <= self.position_names.keys()):
+            raise ValueError("drawing text names each size and position it offers")
         if self.size not in self.sizes or self.position not in self.positions:
             raise ValueError("new drawing text starts at a size or position that is not offered")
 
@@ -119,6 +123,8 @@ class TextRules:
             "sizes": list(self.sizes),
             "size": self.size,
             "positions": list(self.positions),
+            "size_names": dict(self.size_names),
+            "position_names": dict(self.position_names),
             "position": self.position,
             "actions": list(self.actions),
             "action": self.action,
@@ -171,6 +177,9 @@ class Drawing:
     fastest: int = field(kw_only=True)
     modes: tuple[str, ...]
     start_mode: str = field(kw_only=True)  # what a new drawing is
+    mode_names: Mapping[str, str] = field(kw_only=True)
+    role_names: Mapping[str, str] = field(kw_only=True)  # what a layer is called in each role
+    target_names: Mapping[str, str] = field(kw_only=True)
     colour: Rgb  # of the first painted cell, over the background
     background: Rgb
     brightness: Slider
@@ -201,6 +210,14 @@ class Drawing:
             raise ValueError("a lamp with a mixed drawing, and no other, states its roles")
         if self.start_mode not in self.modes:
             raise ValueError(f"a new drawing starts in mode {self.start_mode!r}, which is not offered")
+        roles = {role for mode in self.modes for role in self._roles(mode)}
+        for offered_names, stated in (
+            (set(self.modes), self.mode_names),
+            (roles, self.role_names),
+            (set(self.actions), self.target_names),
+        ):
+            if not offered_names <= stated.keys():
+                raise ValueError(f"drawing choices {sorted(offered_names - stated.keys())} have no name")
 
     @property
     def editor(self) -> Editor:
@@ -236,6 +253,9 @@ class Drawing:
                 "gradient": self.gradient.studio(canvas.positions),
                 "rows": list(canvas.rows) or None,
                 "modes": list(self.modes),
+                "mode_names": dict(self.mode_names),
+                "role_names": dict(self.role_names),
+                "target_names": dict(self.target_names),
                 "roles": dict(self.mixed),
                 "mixed_roles": list(self.mixed_roles),
                 "actions": {target: list(actions) for target, actions in self.actions.items()},

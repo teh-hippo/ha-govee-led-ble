@@ -39,7 +39,7 @@ export function renderSceneGroups(
       const current = content.assignments[index];
       const selected = spec.scenes.findIndex(scene => sameScene(current, scene));
       return html`<label class="field">
-        <span>Group ${index + 1} (${lightsText(lights)}${reversed ? ", reversed" : ""})</span>
+        <span>Group ${index + 1} (${lightsText(lights)}${reversed ? `, ${spec.directions[1].toLowerCase()}` : ""})</span>
         <select ?disabled=${disabled} @change=${(event: Event) => {
           const scene = spec.scenes[Number((event.target as HTMLSelectElement).value)];
           if (!scene) return;
@@ -104,9 +104,9 @@ export interface SceneGroupLayoutEditor {
   save: (expected: SceneGroup[], groups: SceneGroup[]) => void;
 }
 
-const DIRECTIONS: readonly SegmentedControlOption<boolean>[] = [
-  { value: false, label: "Forward" },
-  { value: true, label: "Reversed" },
+const directions = ({ directions: [forward, reversed] }: SceneGroupsCatalogue): readonly SegmentedControlOption<boolean>[] => [
+  { value: false, label: forward },
+  { value: true, label: reversed },
 ];
 
 export function renderSceneGroupLayout(spec: SceneGroupsCatalogue, editor: SceneGroupLayoutEditor) {
@@ -116,7 +116,7 @@ export function renderSceneGroupLayout(spec: SceneGroupsCatalogue, editor: Scene
       <h3 class="section-title">Scene-group layout</h3>
       <p class="muted">Saved on the light. Scene group effects choose what plays on these groups.</p>
       <ol class="scene-group-summary">
-        ${spec.groups.map(group => html`<li>${lightsText(group.lights)}, ${group.reversed ? "reversed" : "forward"}</li>`)}
+        ${spec.groups.map(group => html`<li>${lightsText(group.lights)}, ${spec.directions[Number(group.reversed)].toLowerCase()}</li>`)}
       </ol>
       <div class="actions">
         <button class="secondary" type="button" ?disabled=${disabled}
@@ -144,7 +144,7 @@ export function renderSceneGroupLayout(spec: SceneGroupsCatalogue, editor: Scene
               else input.value = String(group.lights);
             }}>
         </label>
-        <govee-segmented-control .label=${`Group ${index + 1} direction`} .value=${group.reversed} .options=${DIRECTIONS}
+        <govee-segmented-control .label=${`Group ${index + 1} direction`} .value=${group.reversed} .options=${directions(spec)}
           .disabled=${disabled}
           @value-changed=${({ detail }: CustomEvent<SegmentedControlChange<boolean>>) =>
             change(draft.map((each, n) => n === index ? { ...each, reversed: detail.value } : each))}

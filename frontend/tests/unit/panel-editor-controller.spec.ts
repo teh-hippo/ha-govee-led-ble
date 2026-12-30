@@ -26,6 +26,7 @@ test("scene compositions are authored, saved and reopened in group order", async
     scene_groups: {
       groups: [{ lights: 8, reversed: false }, { lights: 5, reversed: true }],
       scenes: [{ ...first, name: "Sunrise" }, { ...second, name: "Sunset" }],
+      directions: ["Forward", "Reversed"],
       layout: { max_groups: 5, min_group_lights: 5, min_lights_to_split: 10 },
     },
   };
@@ -383,8 +384,8 @@ test("two-section templates keep independent palettes and save a disabled sectio
 test("matrix drafts separate advanced controls and reopen without losing false or numeric values", () => {
   const breathe = { kind: "spatial", motion: "breathe", speed: 0, palette: [[1, 2, 3]] };
   const ball = { ...breathe, motion: "bouncing_ball", speed: 1, background: [0, 0, 0], count: 3, trail: true };
-  const basic = { speed: [0, 100], palette: [1, 8], advanced: false, options: {}, ranges: {}, labels: {} };
-  const advanced = { ...basic, speed: [1, 100], advanced: true, options: { count: [1, 2, 3] } };
+  const basic = { label: "Breathe", speed: [0, 100], palette: [1, 8], advanced: false, options: {}, ranges: {}, labels: {} };
+  const advanced = { ...basic, label: "Bouncing ball", speed: [1, 100], advanced: true, options: { count: [1, 2, 3] } };
   const source = { ...testCatalogue(), custom_kinds: ["spatial"], spatial: [breathe, ball],
     spatial_controls: { breathe: basic, bouncing_ball: advanced }, spatial_start: "breathe" };
   const catalogue = decodeModelEffectCatalogue(source);
@@ -425,7 +426,7 @@ test("spatial drafts apply without asking for a number", async () => {
   target.catalogue = decodeModelEffectCatalogue({
     ...testCatalogue(), custom_kinds: ["spatial"], painted: null, palette: null, layered: null, layer_limits: null,
     spatial_start: "fade", spatial, spatial_controls: Object.fromEntries(spatial.map(item => [item.motion,
-      { speed: [0, 100], palette: [1, 8], advanced: false, options: {}, ranges: {}, labels: {} }])),
+      { label: item.motion === "scanning" ? "Scanning" : item.motion, speed: [0, 100], palette: [1, 8], advanced: false, options: {}, ranges: {}, labels: {} }])),
   });
   expect(target.catalogue.spatial).toEqual(spatial);
   const model = new PanelModel(() => undefined);
@@ -793,7 +794,7 @@ test.each([false, true])("actual music controller uses Bloom style %s through op
   catalogue.music!.modes.unshift({id: "bloom", label: "Bloom"});
   catalogue.music!.start_mode = "bloom";
   catalogue.music!.settings.bloom = {
-    available: true, style, calm_default: true, starts_fixed: false, colour: true, colour_default: [255, 0, 0], evidence: "synthetic", palette_size: 7, parameters: {},
+    available: true, ...(style ? { style_labels: ["Dynamic", "Soft"] as [string, string] } : {}), calm_default: true, starts_fixed: false, colour: true, colour_default: [255, 0, 0], evidence: "synthetic", palette_size: 7, parameters: {},
   };
   const preview = new PanelPreviewController(model);
   vi.spyOn(preview, "scheduleEdited");

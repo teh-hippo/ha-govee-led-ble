@@ -30,7 +30,19 @@ def bind_video(model: Resolved) -> Video | None:
         )
         if offered
     }
+    names = spec.names
+    for named, offered in (
+        ((names.sound_effects, names.softness), spec.sound),
+        ((names.relative_brightness,), spec.edges),
+        ((names.whole_relative_brightness,), spec.whole_brightness or spec.contract.brightness),
+        ((names.white_balance,), spec.white_balance),
+        ((names.blank_screen,), spec.blank_screen),
+        ((names.black_border,), spec.border),
+    ):
+        if offered and None in named:
+            raise ValueError("the lamp names each video setting it offers")
     return Video(
+        names=names,
         modes=tuple(VideoMode(slug, _SOURCES[slug], label) for slug, label in spec.modes),
         contract=spec.contract,
         white_balance=spec.white_balance,

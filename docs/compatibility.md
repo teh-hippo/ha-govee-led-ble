@@ -85,6 +85,32 @@ Search scripts and automations for these removed `ha_govee_led_ble` actions:
 - **H1AB2 on an earlier release candidate:** Remove `calibrate_strip`.  Home Assistant can read the installed
   length but cannot set it.
 
+Studio now uses the reference's names for some settings.  Saved effects and profiles are unchanged.
+- The music style Calm is now Soft.
+- Music: Point is now Separation point, Key count is Number of keys, Segment count and Groups are Number of segments (Pieces
+  on H7025, Groups on H7046), Base colour is Background colour, and names no longer end in an added "colour".  Also H607C
+  Pole is Light Body; H60B0 Top is Ripple Light or Nebula Light and Side is Sidelight; H66A0 Colour change is Colour switching
+  mode; H7025 Groups is Group Number; H70B1 Ball colour is Dot Colours and Position is Effect Centre Point; H70C2 Start point
+  is Direction; H7046 Scatter is Disperse Effect and Sync is Lighting Effect Sync; H6022 and H6020 name their gradient
+  switches by effect.
+- Music: H7025 flow Forward and Reverse are now Clockwise and Counterclockwise.  On H6097 and H6099, Colour mode Auto and
+  Specified is now the Auto colour switch, On and Off.
+- Video: Whole-strip brightness is now Relative brightness, Same tone is Same Hue, and Blank screen is Blank Screen
+  Settings.  Full screen and Part screen are now All and Part (Whole and Part on H6097).  Each blank-screen delay is now
+  named Duration under its detection; H8604's is Duration (sec).  An H6199 with a level for each edge keeps the
+  name Whole-strip brightness for the single level, so the two stay apart.
+- Directions: choices and the H6199 strip direction that read Anticlockwise now read Counterclockwise.  Saved values
+  are unchanged; H1AB2 and H70C2 template directions still read Anticlockwise.
+- Drawing: Picture is now Layer (Overlap Layers on H60A6 and H7046), Animation is Carousel, Mixed is Combo on H6020 and
+  Custom on H6022, and the Frame bank is Animation.  H6020 targets are Whole, Light Body and Base.
+- H705F scene groups: Forward and Reversed are now Power to the end and The end to the power.
+- H6093: Flicker and Movement are now Blink and Orbit, Direction is Direction of Flow, and Movement speed is Flow Rate.
+- H6020 motions: Snake is now Greedy Snake, Anticlockwise is Counterclockwise, the shapes are Round, Square and Rhomb,
+  and Width, Count, Cube and Trail are Line Width (Stripe Width on Stripes), Number of balls, Cube Size and Trail Effect.
+- H60A6 motions: Points is now Dot Number, Laps is Diffusion Circles or Gathering Circles, Lights is Lamp bead number,
+  Trail length is Trailing Length, the block ranges are Colour block number, Angle is Angle Level and
+  Anticlockwise is Counterclockwise.
+
 Studio no longer saves edits automatically.  Use Save to keep a draft and Apply to change the light.
 Turning Live off leaves the light and draft unchanged.
 Applying a saved music effect from Studio or with `apply_custom_effect` no longer turns the light on.
@@ -301,8 +327,8 @@ H7020 and H7029 reverse direction between presets.  H705A starts both presets wi
 Some music modes now need more colours, as in the reference: Spring (2) and Luminous (4) on H61F5, H1A42 and H1A43;
 Skittles, Fusion and Separation (2), Candy Crush (3) and Luminous (4) on H6072 and H6076; Bloom and Flowing Light (2)
 and Luminous (4) on H60B0; Sprawl and Graffiti (2) on H70C2.  Add colours to saved profiles that have fewer.
-H7020 Rhythm had Calm and Dynamic swapped; each now plays as named.
-Energic takes a fixed colour on H1A42, H1A43, H1AB2 and H61F5.  H66A0 Rhythm and Bloom start as Calm; choose Dynamic
+H7020 Rhythm had Soft and Dynamic swapped; each now plays as named.
+Energic takes a fixed colour on H1A42, H1A43, H1AB2 and H61F5.  H66A0 Rhythm and Bloom start as Soft; choose Dynamic
 to keep the livelier style.
 On H6072 and H6076 firmware with the extended music list, Energic starts in red.  Choose Automatic in Studio and save it
 as the default for several colours.

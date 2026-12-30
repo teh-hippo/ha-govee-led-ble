@@ -35,7 +35,7 @@ def _mode(slug: str, label: str, limits: tuple[int, int] = (1, 8), **settings: i
         palette_range=limits,
         colour_modes=(),
         default_colour_mode=None,
-        supports_calm=False,
+        style_labels=None,
         label=label,
         default_calm=False,
         sensitivity_alone=True,
@@ -50,6 +50,7 @@ _ROLLING = MusicParameterSpec.choice(
     _WIRE.Direction.right,
     _WIRE.Direction.spread,
     labels={"left": "Left", "right": "Right", "spread": "Spread"},
+    label="Direction",
 )
 
 _SEPARATION = MusicParameterSpec.choice(
@@ -59,6 +60,7 @@ _SEPARATION = MusicParameterSpec.choice(
     _WIRE.Direction.spread,
     _WIRE.Direction.inward,
     labels={"left": "Left", "right": "Right", "spread": "Spread", "inward": "Inward"},
+    label="Direction",
 )
 
 
@@ -74,7 +76,7 @@ def music(bulbs: int) -> tuple[MusicMode, ...]:
         MusicMode(
             "rhythm",
             MusicCode.rhythm,
-            supports_calm=True,
+            style_labels=("Dynamic", "Soft"),
             colour_modes=("auto", "specified"),
             default_colour_mode="auto",
             label=music_labels.RHYTHM,
@@ -98,7 +100,8 @@ def music(bulbs: int) -> tuple[MusicMode, ...]:
                         _WIRE.FlowDirection.forward,
                         _WIRE.FlowDirection.forward,
                         _WIRE.FlowDirection.reverse,
-                        labels={"forward": "Forward", "reverse": "Reverse"},
+                        labels={"forward": "Clockwise", "reverse": "Counterclockwise"},
+                        label="Direction",
                     ),
                     "groups": MusicParameterSpec(
                         "number",
@@ -107,6 +110,7 @@ def music(bulbs: int) -> tuple[MusicMode, ...]:
                         3,
                         counted=True,
                         allow_none=False,
+                        label="Group Number",
                     ),
                 },
             ),
@@ -117,6 +121,7 @@ def music(bulbs: int) -> tuple[MusicMode, ...]:
                         "colour",
                         (0, 0, 255),
                         allow_none=False,
+                        label="Background colour",
                     )
                 },
             ),
@@ -128,6 +133,7 @@ def music(bulbs: int) -> tuple[MusicMode, ...]:
                         "colour",
                         NO_COLOUR,
                         allow_none=False,
+                        label="Background colour",
                     )
                 },
             ),
@@ -150,6 +156,7 @@ def music(bulbs: int) -> tuple[MusicMode, ...]:
                         3,
                         counted=True,
                         allow_none=False,
+                        label="Number of segments",
                     )
                 },
             ),

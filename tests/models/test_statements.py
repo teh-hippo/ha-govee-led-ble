@@ -6,16 +6,18 @@ from typing import Any
 import pytest
 
 from custom_components.ha_govee_led_ble.models.design_routes import bind_designs
+from custom_components.ha_govee_led_ble.models.h6093 import projection
 from custom_components.ha_govee_led_ble.models.music import (
     MusicMode,
     MusicParameterSpec,
     check_music_palette,
 )
-from custom_components.ha_govee_led_ble.models.product import Observation, Observations, Resolved
+from custom_components.ha_govee_led_ble.models.product import Observation, Observations, Resolved, Video
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.report_routes import bind_reports
 from custom_components.ha_govee_led_ble.models.scenes import SceneOffer
-from custom_components.ha_govee_led_ble.models.vocab import Read, Register
+from custom_components.ha_govee_led_ble.models.video_routes import bind_video
+from custom_components.ha_govee_led_ble.models.vocab import Read, Register, VideoSetting
 from custom_components.ha_govee_led_ble.runtime import intents
 from custom_components.ha_govee_led_ble.runtime.intents import controls
 from tests.identified import resolve_for
@@ -39,7 +41,15 @@ def _mode(*, preset: bool) -> MusicMode:
     ],
 )
 def test_a_music_number_states_everything(changes: dict[str, Any], problem: str) -> None:
-    number = MusicParameterSpec("number", 5, 2, 8, counted=False, allow_none=False)
+    number = MusicParameterSpec(
+        "number",
+        5,
+        2,
+        8,
+        counted=False,
+        allow_none=False,
+        label="Setting",
+    )
     with pytest.raises(ValueError, match=problem):
         replace(number, **changes)
 
@@ -141,3 +151,36 @@ def test_a_setting_or_part_the_lamp_does_not_have_is_refused() -> None:
     refused = next(name for name in Register if name not in model.registers)
     with pytest.raises(ValueError, match="setting"):
         intents.frames(model, intents.SetRegister(refused, 1))
+
+
+@pytest.mark.parametrize(
+    "name",
+    [
+        "sound_effects",
+        "softness",
+        "relative_brightness",
+        "whole_relative_brightness",
+        "white_balance",
+        "blank_screen",
+        "black_border",
+    ],
+)
+def test_a_camera_lamp_names_each_video_setting_it_offers(name: str) -> None:
+    model = resolve_for(MODELS["H6097"])
+    if name == "whole_relative_brightness":  # H6097 has none for the whole strip
+        model = next(each for _, each in variants() if VideoSetting.WHOLE_RELATIVE_BRIGHTNESS in each.video_settings)
+    declarations = tuple(
+        replace(d, names=replace(d.names, **{name: None})) if isinstance(d, Video) else d for d in model.declarations
+    )
+    with pytest.raises(ValueError, match="names each video setting it offers"):
+        bind_video(replace(model, declarations=declarations))
+
+
+@pytest.mark.parametrize(("labels", "headings"), [("fine", None), (None, "movement")])
+def test_the_projection_editor_names_everything_it_shows(labels: str | None, headings: str | None) -> None:
+    said = projection.SHOWN_NAMES
+    with pytest.raises(ValueError, match=f"no name for {labels or headings}"):
+        projection.names(
+            {key: value for key, value in said["labels"].items() if key != labels},
+            {key: value for key, value in said["headings"].items() if key != headings},
+        )

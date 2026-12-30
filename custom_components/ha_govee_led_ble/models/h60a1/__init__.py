@@ -116,7 +116,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             before_write_interval=wait_on_1x_or_2_01,
         ).with_recolouring(SCENE_COLOURS),
         confirm=read.mode,
-        speed_names=(("Slow", "Medium", "Fast"),),
+        speed_names=(("Speed 1", "Speed 2"), ("Slow", "Medium", "Fast")),
         start=via.scene_selector,
         edited_start=None,
     )

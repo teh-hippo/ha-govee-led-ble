@@ -84,6 +84,10 @@ and `read` for what it reports.
   and for every other switch the lamp reports.  One lamp can read the same switch differently in different messages.
 - State `palette_colours` with each scene upload: the fewest and most colours the lamp's own palette scenes hold.
 - State every setting a layer template offers in the lamp's `TemplateEditor`.
+- State the name of everything Studio shows for the lamp, such as scene speeds, music and video settings, drawing choices
+  and motion controls.  A missing name is refused, never made up.
+- State `odd_count` on a lamp that reports a light count: what zero, too many or an unreadable count becomes.
+  State `None` where its page never reads one.
 - Pair each editor with its apply operation.  Declaration order is not command order.
 - Select operations with ordinary conditions on [identity](architecture.md#31-identity-and-rules).
 

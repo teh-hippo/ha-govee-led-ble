@@ -111,6 +111,7 @@ test("scene compositions assign built-in scenes in group order", async ({ page }
     const { render } = await import(fixturePath);
     const spec = {
       groups: [{ lights: 6, reversed: false }, { lights: 4, reversed: true }],
+      directions: ["Forward", "Reversed"],
       scenes: [
         { scene_id: 1, effect_id: 2, name: "Sunrise" },
         { scene_id: 1, effect_id: 3, name: "Sunset" },
@@ -144,6 +145,7 @@ test("scene-group layout edits split, resize and reverse groups before an explic
     const spec = {
       groups: [{ lights: 20, reversed: false }, { lights: 10, reversed: true }],
       scenes: [{ scene_id: 1, effect_id: 2, name: "Sunrise" }],
+      directions: ["Forward", "Reversed"],
       layout: { max_groups: 3, min_group_lights: 1, min_lights_to_split: 10 },
     };
     const host = document.createElement("main");
@@ -315,8 +317,11 @@ test("Studio opens each lamp's own kind of single-layer effect", async ({ page }
           { ...flow, direction: "line_4", count: 4, colourful: true, rebound: false },
         ],
         spatial_controls: { flow: {
-          speed: [0, 100], palette: [1, 8], advanced: false, options: { direction: ["left", "up", "down", "right", "line_4"] },
-          ranges: { count: { min: 1, max: 5, step: 1, gap: 0 } }, labels: { count: "Points", line_4: "Flow 4" },
+          label: "Flow", speed: [0, 100], palette: [1, 8], advanced: false, options: { direction: ["left", "up", "down", "right", "line_4"] },
+          ranges: { count: { min: 1, max: 5, step: 1, gap: 0 } }, labels: {
+            direction: "Direction", left: "Left", up: "Up", down: "Down", right: "Right", line_4: "Flow 4",
+            count: "Points", colourful: "Colourful", rebound: "Rebound",
+          },
         } },
       },
     };

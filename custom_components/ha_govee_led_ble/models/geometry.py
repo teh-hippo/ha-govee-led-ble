@@ -1,5 +1,6 @@
 """Model light geometry and light-count-dependent preset recipes."""
 
+from collections.abc import Callable
 from dataclasses import dataclass
 
 type SceneGroupLayout = tuple[tuple[int, bool], ...]
@@ -33,6 +34,15 @@ class ConfiguredStrings:
         return tuple((str(count), count) for count in self.counts)
 
 
+type CountRule = Callable[[int | None, int, int], int]
+"""The count to use, from the one reported (None: unreadable), the most the lamp takes and its normal count."""
+
+
+def capped_or_normal(reported: int | None, limit: int, normal: int) -> int:
+    """Too high becomes the most the lamp takes; zero, negative or unreadable becomes its normal count."""
+    return normal if reported is None or reported <= 0 else min(reported, limit)
+
+
 @dataclass(frozen=True)
 class Geometry:
     """Logical section layout and physical light count, nominal until an installed count is resolved."""
@@ -41,3 +51,4 @@ class Geometry:
     lights: int | None = None
     configured_strings: ConfiguredStrings | None = None
     physical_limit: int | None = None
+    odd_count: CountRule | None = None  # what setup makes of an unusable count, on a lamp that reports one

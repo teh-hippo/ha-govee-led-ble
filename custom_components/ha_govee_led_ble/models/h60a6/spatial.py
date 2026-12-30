@@ -68,46 +68,66 @@ def defaults() -> list[dict[str, Any]]:
 
 def controls() -> dict[str, dict[str, Any]]:
     """What Studio may change on each motion; a range may end at another field."""
-    laps = {
-        "ranges": {"count": {"min": 1, "max": 5, "step": 1, "gap": 0}},
-        "labels": {"count": "Laps", "rebound": "Reverse"},
-    }
+    turns = {"direction": "Direction", "clockwise": "Clockwise", "anticlockwise": "Counterclockwise"}
+
+    def laps(count: str) -> dict[str, Any]:
+        return {
+            "ranges": {"count": {"min": 1, "max": 5, "step": 1, "gap": 0}},
+            "labels": {"count": count, "rebound": "Reverse"},
+        }
+
     motions: dict[str, dict[str, Any]] = {
         "flow": {
+            "label": "Flow",
             "options": {"direction": ("right", "up", "down", "left", "line_2", "line_3", "line_4")},
             "ranges": {"count": {"min": 1, "max": 5, "step": 1, "gap": 0}},
             "labels": {
-                "count": "Points",
+                "direction": "Direction",
+                "right": "Right",
+                "up": "Up",
+                "down": "Down",
+                "left": "Left",
+                "line_2": "Flow2",
+                "line_3": "Flow3",
+                "line_4": "Flow4",
+                "count": "Dot Number",
+                "colourful": "Colourful",
                 "rebound": "Reverse",
-                "line_2": "Flow 2",
-                "line_3": "Flow 3",
-                "line_4": "Flow 4",
             },
         },
-        "diffuse": laps,
-        "gather": laps,
+        "diffuse": {"label": "Diffuse", **laps("Diffusion Circles")},
+        "gather": {"label": "Gather", **laps("Gathering Circles")},
         "scanning": {
+            "label": "Scanning",
             "options": {"direction": _SCAN},
             "ranges": {"angle": {"min": 30, "max": 360, "step": 30, "gap": 0}},
-            "labels": {"angle": "Angle (°)"},
+            "labels": turns | {"angle": "Angle Level (°)", "rebound": "Rebound"},
         },
-        "breathe": {"ranges": {"count": {"min": 1, "max": 30, "step": 1, "gap": 0}}, "labels": {"count": "Lights"}},
+        "breathe": {
+            "label": "Breathe",
+            "ranges": {"count": {"min": 1, "max": 30, "step": 1, "gap": 0}},
+            "labels": {"count": "Lamp bead number", "synchronised": "Synchronised"},
+        },
         "gradient_block": {
+            "label": "Gradient Block",
             "ranges": {
                 "block_min": {"min": 1, "max": "count", "gap": 1, "step": 1},
                 "count": {"min": "block_min", "max": 12, "gap": 1, "step": 1},
             },
-            "labels": {"block_min": "Minimum blocks", "count": "Maximum blocks"},
+            "labels": {"block_min": "Colour block number (minimum)", "count": "Colour block number (maximum)"},
         },
-        "fade": {},
+        "fade": {"label": "Fade"},
         "spin": {
+            "label": "Spin",
             "options": {"style": ("spin_1", "spin_2"), "direction": _SCAN},
             "ranges": {
                 "count": {"min": 1, "max": 30, "step": 1, "gap": 0},
                 "trail": {"min": 2, "max": 6, "step": 1, "gap": 0},
                 "interval": {"min": 1, "max": 30, "step": 1, "gap": 0},
             },
-            "labels": {"count": "Lights", "trail": "Trail length", "interval": "Duration (s)"},
+            "labels": turns
+            | {"style": "Style", "spin_1": "Spin1", "spin_2": "Spin2"}
+            | {"count": "Lamp bead number", "trail": "Trailing Length", "interval": "Duration (s)"},
         },
     }
     base = {

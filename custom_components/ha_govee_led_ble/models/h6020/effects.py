@@ -56,7 +56,7 @@ _SPRITE_DIRECTIONS = SceneDirections(
         _Movement.diffuse: "Diffuse",
         _Movement.gather: "Gather",
         _Movement.clockwise: "Clockwise",
-        _Movement.anticlockwise: "Anticlockwise",
+        _Movement.anticlockwise: "Counterclockwise",
     },
 )
 

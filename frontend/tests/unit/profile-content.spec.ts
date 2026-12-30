@@ -112,10 +112,12 @@ test("unchecking blank screen removes its policy overrides", () => {
       control: { kind: "switch", default: false } }],
     blank_screen_policy: {
       default_detection: 2,
-      default_low_brightness_seconds: 10,
-      default_same_tone_seconds: 120,
-      detections: [{ value: 1, label: "Low brightness" }, { value: 2, label: "Same tone" }],
-      timer_choices: { low_brightness: [10, 60], same_tone: [120, 600] },
+      detections: [
+        { value: 1, label: "Low brightness", delay: { key: "blank_screen_low_brightness_duration_seconds", label: "Duration",
+          choices: [10, 60], default: 10 } },
+        { value: 2, label: "Same tone", delay: { key: "blank_screen_same_tone_duration_seconds", label: "Duration",
+          choices: [120, 600], default: 120 } },
+      ],
     },
   };
   const content: VideoProfileContent = {

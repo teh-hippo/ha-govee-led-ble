@@ -1,6 +1,8 @@
 """The lamp's guided breathing programmes."""
 
-from ..breathing import STOP, Programme, ProgrammeCode, Session, exhale, hold, inhale, start_action
+from ..actions import Action
+from ..breathing import Programme, ProgrammeCode, Session, exhale, hold, inhale, start_action, stop
+from ..status import Read
 from ..upload_terms import UploadTerms
 
 _UPLOAD = UploadTerms("status", before_write_interval=0.0)
@@ -22,6 +24,9 @@ BREATHING = (
         _SESSION,
         minutes=(1, 60),
         brightness=(20, 100),
+        then=(Read.COLOUR_MODE,),
+        rearranges=False,
+        button=True,
         upload=_UPLOAD,
     ),
     start_action(
@@ -38,6 +43,9 @@ BREATHING = (
         _SESSION,
         minutes=(1, 60),
         brightness=(20, 100),
+        then=(Read.COLOUR_MODE,),
+        rearranges=False,
+        button=True,
         upload=_UPLOAD,
     ),
     start_action(
@@ -48,6 +56,9 @@ BREATHING = (
         _SESSION,
         minutes=(1, 60),
         brightness=(20, 100),
+        then=(Read.COLOUR_MODE,),
+        rearranges=False,
+        button=True,
         upload=_UPLOAD,
     ),
     start_action(
@@ -58,7 +69,10 @@ BREATHING = (
         _SESSION,
         minutes=(1, 60),
         brightness=(20, 100),
+        then=(Read.COLOUR_MODE,),
+        rearranges=False,
+        button=True,
         upload=_UPLOAD,
     ),
-    STOP,
+    Action("stop_breathing", stop, then=(Read.COLOUR_MODE,), rearranges=False, button=True, upload=None),
 )

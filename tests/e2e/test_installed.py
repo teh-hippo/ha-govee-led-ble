@@ -17,6 +17,7 @@ from custom_components.ha_govee_led_ble.const import (
     DOMAIN,
     address_id,
 )
+from custom_components.ha_govee_led_ble.models.geometry import capped_or_normal
 from custom_components.ha_govee_led_ble.models.identity import connect_reads
 from custom_components.ha_govee_led_ble.models.product import (
     Declaration,
@@ -53,6 +54,7 @@ def _counted(
         LIGHTS,
         nominal=LIGHTS,
         physical_limit=LIGHTS,
+        odd_count=capped_or_normal,
         spec=LIGHT_COUNT,
         confirm=Read.PHYSICAL_IC_COUNT,
         reread=(Read.POWER, Read.COLOUR_MODE, Read.SEGMENTS),

@@ -11,7 +11,7 @@ from ...protocol.writers import parts, standard_queries, video_settings
 from ..actions import Action
 from ..own_protocol import OwnProtocol
 from ..status import Read, exactly_one
-from ..video import BlankScreenControl, VideoContract, VideoControl, VideoNumber, VideoSwitch
+from ..video import AreaNames, BlankScreenControl, VideoContract, VideoControl, VideoNames, VideoNumber, VideoSwitch
 from ..vocab import BlankScreenPolicy, SentDelay, VideoSettings
 
 if TYPE_CHECKING:
@@ -156,7 +156,7 @@ _VIDEO = VideoContract(
     levels=(1, 100),
     authoring=VideoSettings(whole_screen=False, saturation=50, sound_effects=False, softness=50, brightness=50),
     confirms=("whole_screen", "softness", "sound_effects", "saturation"),
-    area_labels=("Full screen", "Part screen"),
+    areas=AreaNames("Capture region", "Capture area", "All", "Part"),
     brightness=None,
     partial_edits=False,
 )
@@ -178,7 +178,7 @@ def video(*, hdr: bool) -> VideoContract:
 
 BLANK_SCREEN = BlankScreenControl(
     BlankScreenPolicy(_ONE_DELAY, 30, 0),
-    delay=VideoNumber("blank_screen_duration_seconds", "Delay (seconds)", 30, _DELAYS[0], _DELAYS[-1], _DELAYS),
+    delay=VideoNumber("blank_screen_duration_seconds", "Duration (sec)", 30, _DELAYS[0], _DELAYS[-1], _DELAYS),
     encode=_blank_screen,
     is_on=exactly_one,
     evidence=Read.BLANK_SCREEN,
@@ -256,4 +256,15 @@ CALIBRATE_HDR = Action(
     rearranges=False,
     button=True,
     upload=None,
+)
+
+NAMES = VideoNames(
+    saturation="Saturation",
+    sound_effects="Sound Effects",
+    softness="Softness",
+    relative_brightness="Relative brightness",
+    whole_relative_brightness=None,
+    white_balance=None,
+    blank_screen="Blank Screen Settings",
+    black_border="Black Bar Elimination",
 )

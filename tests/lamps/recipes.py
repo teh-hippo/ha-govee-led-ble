@@ -40,6 +40,8 @@ def separation_mode(lights: int) -> MusicMode:
         sensitivity_alone=False,
         upload=effect_bodies.music_body,
         starts=BY_LAMP,
+        point_label="Separation point",
+        gradient_label="Gradient",
     )
 
 
@@ -57,6 +59,8 @@ def hopping_mode(lights: int) -> MusicMode:
         sensitivity_alone=False,
         upload=effect_bodies.music_body,
         starts=BY_LAMP,
+        background_label="Background colour",
+        brightness_label="Relative brightness",
     )
 
 
@@ -78,6 +82,8 @@ def piano_mode(lights: int, *, keys: Span, speed: int) -> MusicMode:
         sensitivity_alone=False,
         upload=effect_bodies.music_body,
         starts=BY_LAMP,
+        gradient_label="Gradient",
+        keys_label="Number of keys",
     )
 
 
@@ -99,6 +105,7 @@ def fountain_mode(lights: int) -> MusicMode:
         sensitivity_alone=False,
         upload=effect_bodies.music_body,
         starts=BY_LAMP,
+        setting_label="Direction",
     )
 
 
@@ -115,4 +122,7 @@ def day_and_night_mode(pieces: int, *, count: Span | None, speed: Span) -> Music
         sensitivity_alone=False,
         upload=effect_bodies.music_body,
         starts=BY_LAMP,
+        count_label="Number of segments",
+        speed_label="Speed",
+        gradient_label="Gradient",
     )

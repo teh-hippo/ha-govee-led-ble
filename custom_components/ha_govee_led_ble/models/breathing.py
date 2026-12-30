@@ -113,7 +113,7 @@ def _start(programme: Programme, **chosen: Any) -> list[bytes]:
     return [*upload(programme, session).frames, standard_commands.breathing(start=True)]
 
 
-def _stop() -> bytes:
+def stop() -> bytes:
     return standard_commands.breathing(start=False)
 
 
@@ -124,6 +124,9 @@ def start_action(
     *,
     minutes: tuple[int, int],
     brightness: tuple[int, int],
+    then: tuple[Read, ...],
+    rearranges: bool,
+    button: bool,
     upload: UploadTerms,
 ) -> Action:
     options = (
@@ -134,13 +137,10 @@ def start_action(
     return Action(
         name,
         partial(_start, programme),
-        then=(Read.COLOUR_MODE,),
+        then=then,
         options=options,
         takes=_STEP_COLOURS,
-        rearranges=False,
-        button=True,
+        rearranges=rearranges,
+        button=button,
         upload=upload,
     )
-
-
-STOP = Action("stop_breathing", _stop, then=(Read.COLOUR_MODE,), rearranges=False, button=True, upload=None)

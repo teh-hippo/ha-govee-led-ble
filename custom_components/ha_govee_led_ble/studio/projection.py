@@ -12,7 +12,7 @@ from ..models.layered_presets import LayerLimits
 from ..models.music import NO_MUSIC, MusicMode, MusicParameterSpec
 from ..models.product import Resolved
 from ..models.static_colour import BulbChoices
-from ..models.video import VIDEO_ZONES, Video, VideoControl
+from ..models.video import VIDEO_ZONES, BlankScreenControl, Video, VideoControl
 from ..models.vocab import (
     Capability,
     EffectKind,
@@ -23,7 +23,9 @@ from ..models.vocab import (
     VideoSetting,
 )
 from ..protocol.converters import PERCENT_MAX
+from ..protocol.writers import video_settings as video_wire
 
+BlankScreenDetection = video_wire.Video.BlankScreenDetection
 _VIDEO_SETTINGS = (
     VideoSetting.CAPTURE_REGION,
     VideoSetting.SOUND_EFFECTS,
@@ -116,6 +118,7 @@ def scene_groups(model: Resolved) -> dict[str, Any] | None:
     return {
         "groups": [{"lights": lights, "reversed": reverse} for lights, reverse in model.scene_groups],
         "scenes": scenes,
+        "directions": list(model.scene_grouping.direction_labels),
         "layout": {
             "max_groups": model.scene_grouping.most,
             "min_group_lights": model.scene_grouping.fewest_lights,
@@ -320,7 +323,7 @@ def _music_settings(mode: MusicMode) -> dict[str, Any]:
             else {}
         ),
         **({"palette": _music_palette(mode)} if mode.preset else {}),
-        "style": mode.supports_calm,
+        **({"style_labels": list(mode.style_labels)} if mode.style_labels else {}),
         "calm_default": mode.default_calm,
         "parameters": {key: _music_parameter(mode, key, spec) for key, spec in mode.parameters.items()},
         "evidence": "model music preset",
@@ -333,22 +336,14 @@ def _music_palette(mode: MusicMode) -> dict[str, Any]:
     return {"min": minimum, "max": maximum, "default": [list(colour) for colour in mode.preset.palette]}
 
 
-def _words(name: str) -> str:
-    text = name.replace("_", " ")
-    return text[:1].upper() + text[1:]
-
-
 def _music_parameter(mode: MusicMode, name: str, spec: MusicParameterSpec) -> dict[str, Any]:
     default = list(spec.default) if isinstance(spec.default, tuple) else spec.default
-    label = _words(name)
     if spec.kind == "colour":
-        # A colour setting says that it is one.
-        label = label if "colour" in label.lower() else f"{label} colour"
-        return {"kind": spec.kind, "label": label, "default": default, "allow_none": spec.allow_none}
+        return {"kind": spec.kind, "label": spec.label, "default": default, "allow_none": spec.allow_none}
     parts = mode.parts.get(name)
     return {
         "kind": spec.kind,
-        "label": label,
+        "label": spec.label,
         "default": default,
         "options": list(spec.options),
         "option_labels": [choice.label for choice in parts]
@@ -384,8 +379,33 @@ def _own_video_setting(control: VideoControl) -> dict[str, Any]:
     }
 
 
+def _detections(blank: BlankScreenControl) -> list[dict[str, Any]]:
+    """Each way of telling the screen is blank, with the delay that goes with it."""
+    timers = blank.timers
+    assert timers is not None
+    delays = {
+        BlankScreenDetection.low_brightness: (
+            "blank_screen_low_brightness_duration_seconds",
+            timers.low_brightness,
+            blank.policy.low_brightness_seconds,
+        ),
+        BlankScreenDetection.same_tone: (
+            "blank_screen_same_tone_duration_seconds",
+            timers.same_tone,
+            blank.policy.same_tone_seconds,
+        ),
+    }
+    offered = []
+    for detection in timers.detections:
+        key, choices, default = delays[BlankScreenDetection(detection.code)]
+        delay = {"key": key, "label": detection.delay_label, "choices": choices, "default": default}
+        offered.append({"value": detection.code, "label": detection.label, "delay": delay})
+    return offered
+
+
 def _video_setting(video: Video, setting: VideoSetting) -> dict[str, Any]:
     defaults = video.contract.authoring
+    names = video.names
 
     def scalar(
         label: str, *fields: dict[str, Any], partial: bool = False, policy: dict[str, Any] | None = None
@@ -413,16 +433,16 @@ def _video_setting(video: Video, setting: VideoSetting) -> dict[str, Any]:
     if setting is VideoSetting.CAPTURE_REGION:
         default: str | bool
         choices: tuple[tuple[str | bool, str], ...]
-        label = "Capture region"
         if captures := video.contract.captures:
             label, field_label, partial = captures.title, captures.label, captures.partial
             choices = tuple((name, captures.labels[name]) for name, _value in captures.choices)
             key, default = "capture_mode", captures.start
         else:
-            field_label = "Capture area"
+            assert video.contract.areas
+            areas = video.contract.areas
+            label, field_label = areas.title, areas.label
             key, default, partial = "full_screen", bool(defaults.whole_screen), video.contract.partial_edits
-            assert video.contract.area_labels
-            choices = tuple(zip((True, False), video.contract.area_labels, strict=True))
+            choices = ((True, areas.whole), (False, areas.part))
         return scalar(
             label,
             {
@@ -438,12 +458,13 @@ def _video_setting(video: Video, setting: VideoSetting) -> dict[str, Any]:
             partial=partial,
         )
     if setting is VideoSetting.SOUND_EFFECTS:
+        assert names.sound_effects and names.softness
         return scalar(
-            "Sound effects",
-            switch("sound_effects", "Sound effects", "general", default=defaults.sound_effects),
+            names.sound_effects,
+            switch("sound_effects", names.sound_effects, "general", default=defaults.sound_effects),
             {
                 "key": "sound_effects_softness",
-                "label": "Softness",
+                "label": names.softness,
                 "section": "general",
                 "when_true": "sound_effects",
                 "control": {
@@ -458,27 +479,30 @@ def _video_setting(video: Video, setting: VideoSetting) -> dict[str, Any]:
     if setting is VideoSetting.WHOLE_RELATIVE_BRIGHTNESS:
         level = video.contract.brightness or video.whole_brightness
         assert level is not None
+        assert names.whole_relative_brightness
         return scalar(
-            "Whole-strip brightness",
-            number(setting.value, "Whole-strip brightness", level.start, level.low, level.high),
+            names.whole_relative_brightness,
+            number(setting.value, names.whole_relative_brightness, level.start, level.low, level.high),
             partial=True,
         )
     if setting is VideoSetting.BLACK_BORDER:
         border = video.black_border
         assert border is not None
+        assert names.black_border
         return scalar(
-            "Black bar elimination",
-            switch("black_border", "Black bar elimination", "image", default=border.start),
+            names.black_border,
+            switch("black_border", names.black_border, "image", default=border.start),
         )
     if setting is VideoSetting.BLANK_SCREEN:
         blank = video.blank_screen
         if blank is None:
             raise ValueError("blank screen needs a default policy")
+        assert names.blank_screen
         policy = blank.policy
         if blank.delay is not None:
             return scalar(
-                "Blank screen",
-                switch("blank_screen", "Blank screen", "general", default=blank.start),
+                names.blank_screen,
+                switch("blank_screen", names.blank_screen, "general", default=blank.start),
                 {
                     "key": blank.delay.key,
                     "label": blank.delay.label,
@@ -488,39 +512,26 @@ def _video_setting(video: Video, setting: VideoSetting) -> dict[str, Any]:
                 },
             )
         return scalar(
-            "Blank screen",
-            switch("blank_screen", "Blank screen", "general", default=blank.start),
-            policy={
-                "default_detection": policy.detection,
-                "default_low_brightness_seconds": policy.low_brightness_seconds,
-                "default_same_tone_seconds": policy.same_tone_seconds,
-                "detections": [
-                    {"value": offered.code, "label": offered.label}
-                    for offered in (blank.timers.detections if blank.timers else ())
-                ],
-                "timer_choices": {
-                    "low_brightness": blank.timers.low_brightness,
-                    "same_tone": blank.timers.same_tone,
-                }
-                if blank.timers
-                else None,
-            },
+            names.blank_screen,
+            switch("blank_screen", names.blank_screen, "general", default=blank.start),
+            policy={"default_detection": policy.detection, "detections": _detections(blank)},
         )
     if setting is VideoSetting.SATURATION:
         return scalar(
-            "Saturation",
-            number(setting.value, "Saturation", defaults.saturation, *video.contract.levels),
+            names.saturation,
+            number(setting.value, names.saturation, defaults.saturation, *video.contract.levels),
             partial=video.contract.partial_edits,
         )
     if setting is VideoSetting.WHITE_BALANCE:
         balance = video.white_balance
         if balance is None:
             raise ValueError("white balance needs its positions")
+        assert names.white_balance
         return scalar(
-            "White balance",
+            names.white_balance,
             {
                 "key": "white_balance_position",
-                "label": "White balance",
+                "label": names.white_balance,
                 "section": "image",
                 "control": {
                     "kind": "number",
@@ -533,10 +544,10 @@ def _video_setting(video: Video, setting: VideoSetting) -> dict[str, Any]:
     if setting is not VideoSetting.RELATIVE_BRIGHTNESS:
         raise ValueError(f"unknown video setting {setting}")
     edges = video.edge_editor
-    assert edges is not None
+    assert edges is not None and names.relative_brightness
     return {
         "id": setting.value,
-        "label": "Relative brightness",
+        "label": names.relative_brightness,
         "kind": "zones",
         "key": "relative_brightness",
         "zones": list(VIDEO_ZONES),

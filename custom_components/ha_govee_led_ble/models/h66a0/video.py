@@ -10,10 +10,18 @@ from ...protocol.frame import child, schema_root, serialize_frame
 from ...protocol.writers import standard_queries, video_settings
 from ..actions import Action, Completion
 from ..own_protocol import OwnProtocol
-from ..video import Captures, PictureSettings, PictureVideo, VideoContract, VideoControl, VideoNumber, observe_picture
+from ..video import (
+    Captures,
+    PictureSettings,
+    PictureVideo,
+    VideoContract,
+    VideoControl,
+    VideoNames,
+    VideoNumber,
+    observe_picture,
+)
 from ..vocab import (
-    LOW_BRIGHTNESS_DETECTION,
-    SAME_TONE_DETECTION,
+    BlankDetection,
     BlankScreenTimerChoices,
     SensorSpec,
     SentDelay,
@@ -23,6 +31,8 @@ from ..vocab import (
 if TYPE_CHECKING:
     from ..product import Resolved
 
+LOW_BRIGHTNESS_DETECTION = BlankDetection(1, "Low Brightness", "Duration")
+SAME_TONE_DETECTION = BlankDetection(2, "Same Hue", "Duration")
 BLANK_SCREEN_TIMERS = BlankScreenTimerChoices(
     detections=(LOW_BRIGHTNESS_DETECTION, SAME_TONE_DETECTION),
     low_brightness=(*range(10, 60), *range(60, 301, 60)),
@@ -88,7 +98,7 @@ VIDEO = VideoContract(
     authoring=VideoSettings(whole_screen=False, saturation=50, sound_effects=False, softness=50, brightness=50),
     fresh=PictureVideo("capture", "picture_style", _STYLES.start_value, 50, False, _LEVELS, compose, remembers=True),
     captures=_STYLES,
-    area_labels=None,
+    areas=None,
     brightness=None,
     partial_edits=True,
 )
@@ -166,4 +176,15 @@ CALIBRATE_WHITE_BALANCE = Action(
     rearranges=False,
     button=True,
     upload=None,
+)
+
+NAMES = VideoNames(
+    saturation="Saturation",
+    sound_effects="Sound Effects",
+    softness="Softness",
+    relative_brightness="Relative brightness",
+    whole_relative_brightness=None,
+    white_balance=None,
+    blank_screen="Blank Screen Settings",
+    black_border="Black Bar Elimination",
 )

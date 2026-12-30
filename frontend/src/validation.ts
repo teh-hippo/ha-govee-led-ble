@@ -154,7 +154,9 @@ function decodeAccumulations(value: unknown): AccumulationTemplate[] {
 export function decodeSceneGroupsCatalogue(value: unknown): SceneGroupsCatalogue {
   const catalogue = record(value, "scene group catalogue");
   const layout = record(catalogue.layout, "scene group layout limits");
+  const directions = array(catalogue.directions, "scene group directions");
   return {
+    directions: [string(directions[0], "forward direction"), string(directions[1], "reversed direction")],
     layout: {
       max_groups: number(layout.max_groups, "maximum scene groups"),
       min_group_lights: number(layout.min_group_lights, "minimum scene group lights"),
@@ -424,8 +426,9 @@ function decodeMusicPalette(value: unknown, name: string): void {
 
 function decodeMusicSettings(value: unknown, name: string): void {
   const settings = record(value, name);
-  for (const key of ["available", "style", "calm_default", "colour", "starts_fixed"]) boolean(settings[key], `${name}.${key}`);
+  for (const key of ["available", "calm_default", "colour", "starts_fixed"]) boolean(settings[key], `${name}.${key}`);
   nullableString(settings.evidence, `${name}.evidence`);
+  if (settings.style_labels !== undefined) array(settings.style_labels, `${name}.style_labels`).forEach(label => string(label, `${name}.style_labels`));
   number(settings.palette_size, `${name}.palette_size`);
   if (settings.part_palettes !== undefined) {
     for (const [part, choices] of Object.entries(record(settings.part_palettes, `${name}.part_palettes`))) {
@@ -666,17 +669,25 @@ function decodeVideoScalarControl(value: unknown, name: string): import("./types
 
 function decodeVideoBlankScreenPolicy(value: unknown, name: string): import("./types").VideoBlankScreenPolicySpec {
   const policy = record(value, name);
-  const choices = record(policy.timer_choices, `${name}.timer_choices`);
-  const seconds = (values: unknown, key: string) => array(values, key).map(value => number(value, key));
   return {
-    timer_choices: {
-      low_brightness: seconds(choices.low_brightness, `${name}.timer_choices.low_brightness`),
-      same_tone: seconds(choices.same_tone, `${name}.timer_choices.same_tone`),
-    },
-    detections: decodeValueLabels(policy.detections, `${name}.detections`),
+    detections: array(policy.detections, `${name}.detections`).map((item, index) => {
+      const path = `${name}.detections[${index}]`;
+      const detection = record(item, path);
+      const delay = record(detection.delay, `${path}.delay`);
+      return {
+        value: number(detection.value, `${path}.value`),
+        label: string(detection.label, `${path}.label`),
+        delay: {
+          key: choice(delay.key, [
+            "blank_screen_low_brightness_duration_seconds", "blank_screen_same_tone_duration_seconds",
+          ], `${path}.delay.key`),
+          label: string(delay.label, `${path}.delay.label`),
+          choices: array(delay.choices, `${path}.delay.choices`).map(value => number(value, `${path}.delay.choices`)),
+          default: number(delay.default, `${path}.delay.default`),
+        },
+      };
+    }),
     default_detection: number(policy.default_detection, `${name}.default_detection`),
-    default_low_brightness_seconds: number(policy.default_low_brightness_seconds, `${name}.default_low_brightness_seconds`),
-    default_same_tone_seconds: number(policy.default_same_tone_seconds, `${name}.default_same_tone_seconds`),
   };
 }
 
@@ -916,7 +927,7 @@ function decodeSpatialCatalogue(catalogue: JsonRecord) {
   const spatial_controls = Object.fromEntries([...motions].map(motion => {
     const spec = record(controls[motion], motion);
     return [motion, {
-      speed: limits(spec.speed, "speed"), palette: limits(spec.palette, "colours"),
+      label: string(spec.label, "motion name"), speed: limits(spec.speed, "speed"), palette: limits(spec.palette, "colours"),
       advanced: boolean(spec.advanced, "advanced"), options: decodeSpatialOptions(spec.options),
       ranges: decodeSpatialRanges(spec.ranges), labels: decodeLabels(spec.labels),
     }];

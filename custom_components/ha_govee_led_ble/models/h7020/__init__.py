@@ -76,6 +76,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         nominal=15,
         reported=range(1, 128),
         physical_limit=56,
+        odd_count=None,
         visible_default=True,
         enabled_default=True,
         reported_in=Read.CONFIGURED_STRINGS,
@@ -138,7 +139,11 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             before_write_interval=wait_on_1x_or_2_01,
         ).with_recolouring(SCENE_COLOURS),
         confirm=read.mode,
-        speed_names=(("Slow", "Medium", "Fast"), ("Slowest", "Slow", "Fast", "Fastest")),
+        speed_names=(
+            ("Slow", "Medium", "Fast"),
+            ("Slowest", "Slow", "Fast", "Fastest"),
+            ("Speed 1", "Speed 2", "Speed 3", "Speed 4", "Speed 5"),
+        ),
         start=via.scene_selector,
         edited_start=via.scene_selector,
     )

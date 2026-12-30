@@ -5,6 +5,7 @@ from dataclasses import fields, replace
 
 import pytest
 
+from custom_components.ha_govee_led_ble.models.geometry import capped_or_normal
 from custom_components.ha_govee_led_ble.models.identity import connect_reads
 from custom_components.ha_govee_led_ble.models.product import (
     Declaration,
@@ -87,6 +88,7 @@ def _installed(unit: Unit, spec: Specification, via: Operations, read: Reports) 
         20,
         nominal=20,
         physical_limit=20,
+        odd_count=capped_or_normal,
         spec=LIGHT_COUNT,
         confirm=Read.PHYSICAL_IC_COUNT,
         reread=(Read.POWER, Read.COLOUR_MODE, Read.SEGMENTS),

@@ -55,10 +55,16 @@ class MusicParameterSpec:
     writes: Callable[[Any], Mapping[str, int | str | Rgb]] | None = None  # None: the preset setting of the same name
     counted: bool | None = field(default=None, kw_only=True)  # a number: a count, not a percentage
     labels: Mapping[str, str] = field(default_factory=dict)  # the name of each option; a part's effects name themselves
+    label: str = field(kw_only=True)  # the name of the setting
 
     @classmethod
     def number(
-        cls, span: Span, writes: Callable[[Any], Mapping[str, int | str | Rgb]] | None = None, *, counted: bool
+        cls,
+        span: Span,
+        writes: Callable[[Any], Mapping[str, int | str | Rgb]] | None = None,
+        *,
+        counted: bool,
+        label: str,
     ) -> MusicParameterSpec:
         return cls(
             "number",
@@ -68,10 +74,11 @@ class MusicParameterSpec:
             writes=writes,
             counted=counted,
             allow_none=False,
+            label=label,
         )
 
     @classmethod
-    def choice(cls, default: IntEnum, *options: IntEnum, labels: Mapping[str, str]) -> MusicParameterSpec:
+    def choice(cls, default: IntEnum, *options: IntEnum, labels: Mapping[str, str], label: str) -> MusicParameterSpec:
         if default not in options:
             raise ValueError(f"the choice starts on {default.name}, which is not offered")
         names = tuple(item.name for item in options)
@@ -82,9 +89,12 @@ class MusicParameterSpec:
             wire_values=options,
             labels=labels,
             allow_none=False,
+            label=label,
         )
 
     def __post_init__(self) -> None:
+        if not self.label:
+            raise ValueError("a music parameter states its name")
         if (self.kind == "number") is (self.counted is None):
             raise ValueError("a number parameter, and no other, states whether it is a count")
         if (self.kind == "number") is (self.minimum is None) or (self.minimum is None) is not (self.maximum is None):
@@ -139,7 +149,11 @@ class MusicMode:
     label: str = field(kw_only=True)  # the name shown for it
     colour_modes: tuple[Literal["auto", "specified"], ...] = field(kw_only=True)  # () with a preset
     default_colour_mode: Literal["auto", "specified"] | None = field(kw_only=True)
-    supports_calm: bool = field(kw_only=True)
+    style_labels: tuple[str, str] | None = field(kw_only=True)  # its two responses, of a lamp that offers the pair
+
+    @property
+    def supports_calm(self) -> bool:
+        return self.style_labels is not None
 
     def __post_init__(self) -> None:
         if (self.preset is None) is not (self.palette_range is None):
@@ -189,6 +203,7 @@ def music_for_parts(
     parts: Mapping[str, tuple[MusicMode, ...]],
     *,
     label: str,
+    part_labels: Mapping[str, str],
     palette: tuple[Rgb, ...],
     colours: tuple[int, int],
     sensitivity_alone: bool,
@@ -209,6 +224,7 @@ def music_for_parts(
                 options=tuple(mode.slug for mode in modes),
                 wire_values=tuple(mode.code for mode in modes),
                 allow_none=False,
+                label=part_labels[part],
             )
             for part, modes in parts.items()
         },
@@ -218,7 +234,7 @@ def music_for_parts(
         starts=starts,
         colour_modes=(),
         default_colour_mode=None,
-        supports_calm=False,
+        style_labels=None,
         label=label,
         default_calm=False,
         sensitivity_alone=sensitivity_alone,

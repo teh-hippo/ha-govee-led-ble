@@ -53,7 +53,7 @@ export function buildCustomEffectEntries(context: CustomEffectListContext, categ
     })) ?? [],
     ...Array.from(new Set(catalogue?.spatial?.map(option => option.motion)), motion => ({
       kind: "spatial" as const, key: `draft:spatial:${motion}`, category: spatialCategory(context, motion), motion,
-      label: motion[0].toUpperCase() + motion.slice(1).replace("_", " "),
+      label: catalogue!.spatial_controls![motion].label,
     })),
     ...[...catalogue?.accumulations ?? [], ...catalogue?.dual_sections ?? [], ...catalogue?.fades ?? []].map(template => ({
       kind: "preset" as const, key: template.id, label: template.label, category: "single-layer" as const,

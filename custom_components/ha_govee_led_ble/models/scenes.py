@@ -70,11 +70,15 @@ class SceneOffer(SceneRoute):
         composes = self.uploads and SceneOperation.COMPOSE in self.operations
         if composes and self.compose is None:
             raise ValueError("scenes that are composed need their composing upload")
+        if len({len(names) for names in self.speed_names}) != len(self.speed_names):
+            raise ValueError("scene speeds are named once per count")
 
     def speed_labels(self, count: int) -> list[str]:
-        """The lamp's names for that many speeds; speeds it does not name are numbered."""
+        """The lamp's names for that many speeds."""
         named = next((names for names in self.speed_names if len(names) == count), None)
-        return list(named) if named else [f"Speed {index}" for index in range(1, count + 1)]
+        if named is None:
+            raise ValueError(f"the lamp does not name {count} scene speeds")
+        return list(named)
 
     def by_selector(self, scene: Scene) -> bool:
         return self.selects_every_scene or scene.scene_type is SceneType.PLAIN or scene.code in self.selector_codes
@@ -120,6 +124,12 @@ class Scenes(SceneOffer):
             else:
                 listed[name.casefold()] = replace(scene, label=name)
         return listed
+
+    def check_speed_names(self) -> None:
+        """Refuse a catalogue with a scene whose speeds the lamp does not name."""
+        for scene in self.by_name.values():
+            if scene.speed_options and self.accepts(scene):
+                self.speed_labels(scene.speed_options)
 
 
 @dataclass(frozen=True, slots=True)

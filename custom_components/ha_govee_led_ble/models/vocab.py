@@ -356,14 +356,11 @@ class SentDelay(NamedTuple):
 
 
 class BlankDetection(NamedTuple):
-    """One way of telling that the screen is blank: its number in the policy and its name."""
+    """One way of telling that the screen is blank: its number in the policy, its name and its delay's name."""
 
     code: int
     label: str
-
-
-LOW_BRIGHTNESS_DETECTION = BlankDetection(1, "Low brightness")
-SAME_TONE_DETECTION = BlankDetection(2, "Same tone")
+    delay_label: str
 
 
 class BlankScreenTimerChoices(NamedTuple):
@@ -391,7 +388,6 @@ __all__ = [
     "DISPLAY_SETTING_READS",
     "GREEN",
     "IDENTITY_READS",
-    "LOW_BRIGHTNESS_DETECTION",
     "NATIVE_BODY_SUBTYPE",
     "NO_COLOUR",
     "ORANGE",
@@ -411,7 +407,6 @@ __all__ = [
     "READ_BY_NAME",
     "RED",
     "RGB_WHITE",
-    "SAME_TONE_DETECTION",
     "STRING_COUNTS",
     "VIOLET",
     "YELLOW",
