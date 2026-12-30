@@ -184,7 +184,7 @@
     },
     "start_game_round": {
       "name": "Start game round",
-      "description": "Start a five-minute round of the clap game's action display."
+      "description": "Start a round of the clap game's action display."
     },
     "stop_game_round": {
       "name": "Stop game round",
