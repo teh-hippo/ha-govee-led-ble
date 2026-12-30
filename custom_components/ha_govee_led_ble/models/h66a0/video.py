@@ -118,10 +118,10 @@ def _write_contrast(position: int) -> bytes:
 
 CONTRAST = VideoControl(
     "hdr_contrast",
-    "HDR contrast",
+    "HDR effect",
     (
         VideoNumber(
-            "hdr_contrast", "HDR contrast", _CONTRAST_POSITIONS[0], _CONTRAST_POSITIONS[0], _CONTRAST_POSITIONS[-1]
+            "hdr_contrast", "HDR effect", _CONTRAST_POSITIONS[0], _CONTRAST_POSITIONS[0], _CONTRAST_POSITIONS[-1]
         ),
     ),
     _write_contrast,
