@@ -281,6 +281,7 @@ class PartControls:
 @dataclass(frozen=True, slots=True)
 class Part:
     key: str
+    title: str  # the translation key of its light, and of its switch with `_enabled`
     enable: int
     segments: tuple[int, ...]
     controls: PartControls
@@ -307,12 +308,18 @@ class Parts:
     members: Mapping[str, tuple[int, ...]]
 
     def controls(
-        self, *, power: PartSwitch, brightness: Levels, rgb: Operation, white: White | None = None
+        self,
+        *,
+        titles: Mapping[str, str],
+        power: PartSwitch,
+        brightness: Levels,
+        rgb: Operation,
+        white: White | None = None,
     ) -> tuple[Part, ...]:
         controls = PartControls(power, brightness, rgb, white)
         parts = []
         for index, (name, sections) in enumerate(self.members.items()):
-            parts.append(Part(name, power.indices.get(name, index), sections, controls))
+            parts.append(Part(name, titles[name], power.indices.get(name, index), sections, controls))
         return tuple(parts)
 
 
@@ -939,6 +946,7 @@ class Specification:
         name: str,
         index: int,
         *,
+        title: str,
         sections: tuple[int, ...] = (),
         power: PartSwitch,
         brightness: Levels | None = None,
@@ -948,7 +956,7 @@ class Specification:
         white_setting: str | None = None,
     ) -> Part:
         controls = PartControls(power, brightness, rgb, white)
-        return Part(name, index, sections, controls, level_setting, white_setting)
+        return Part(name, title, index, sections, controls, level_setting, white_setting)
 
     @staticmethod
     def parts(**members: tuple[int, ...]) -> Parts:

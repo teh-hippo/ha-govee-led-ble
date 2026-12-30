@@ -82,6 +82,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.part(
         "panel",
         0,
+        title="main_light",
         sections=(13,) if split else (),
         power=via.part_switch,
         brightness=via.part_level if whole or split else None,
@@ -89,7 +90,13 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         white=part_white,
     )
     yield spec.part(
-        "ring", 1, sections=tuple(range(1, 13)) if split else (), power=via.part_switch, rgb=part_rgb, white=part_white
+        "ring",
+        1,
+        title="back_light",
+        sections=tuple(range(1, 13)) if split else (),
+        power=via.part_switch,
+        rgb=part_rgb,
+        white=part_white,
     )
     yield spec.settings(
         via.power_return(

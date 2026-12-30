@@ -91,6 +91,7 @@ and `read` for what it reports.
 - State what your own paint or palette body travels as (`own_subtype`), and the sound a preset keeps with a scene.
 - State every setting a layer template offers in the lamp's `TemplateEditor`, with the key saved in effects and the title
   Studio shows.  A title may change; a key stays.
+- State the title of every light part and dropdown.  Lamps that share a key can show different titles.
 - State the name of everything Studio shows for the lamp, such as scene speeds, music and video settings, drawing choices
   and motion controls.  A missing name is refused, never made up.
 - State `odd_count` on a lamp that reports a light count: what zero, too many or an unreadable count becomes.

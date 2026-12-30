@@ -1,5 +1,6 @@
 """Video choices for made-up screens."""
 
+from custom_components.ha_govee_led_ble.models.status import exactly_one
 from custom_components.ha_govee_led_ble.models.video import AreaNames, VideoNames, capture_region_video
 from custom_components.ha_govee_led_ble.models.vocab import (
     BlankDetection,
@@ -28,6 +29,7 @@ CAPTURE_REGION_VIDEO = capture_region_video(
     start_sound=False,
     remembers=True,
     partial_edits=True,
+    sound_is_on=exactly_one,
 )
 LOW_BRIGHTNESS_DETECTION = BlankDetection(1, "Low brightness", "Duration")
 SAME_TONE_DETECTION = BlankDetection(2, "Same tone", "Duration")

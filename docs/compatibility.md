@@ -126,6 +126,20 @@ Studio now uses the reference's names for some settings.  Saved effects and prof
   and option values stay.
 - Layer template settings have new titles, such as **Embellishment color** and **Relative brightness**, and so do
   H607C's second Gleam and Dripping colours.  Saved effects are unchanged.
+- Entities have new names.  Existing entity IDs, the saved option values and automations stay as they are.
+  - Shared: Gradual is Gradient, and Power-on behaviour is Power-off Memory.  Its options are Stay in the
+    status before powering off, Stay On and Stay Off.  Current limit is Adaption to current.
+    Configured strings is Number of light strings on H7020 and H7025, and Settings of Number of Segments on H705A and
+    H705F.  H7029's Bulb count is Number of light strings.
+  - Light parts: H6020 Top is Light body; H607C Pole is Strip Light; H60A6 Panel and Ring are Main light and Back light;
+    H1771 Main and Back are Night Light and Wall-washing Light; H60B0 Top, Side and Bottom are Ripple Light (Nebula Light
+    on protocol 1/3), Sidelight and Lower Light.
+  - H6020: Battery Saver, Wake-up function, Touch Button, Pairing Status, Pairing Lighting Effect and Forget This Device.
+  - H6093: Blink, Orbit, Aurora Change Mode, Aurora Flow Rate, Aurora Change Speed, Music Library, White Noise, Pairing
+    Status, Pairing Sound, Silent Power-Up and DreamView Laser.  Aurora channels offers Basic and Advanced.
+  - Others: H6072 Low Blue Light Mode and Blu-ray Ratio; H70B1 Switch Installation Direction; H6199 Camera installation
+    location; H6042 Logo Effects, with Auto in place of Automatic; H8604 HDR calibration; H705A
+    Refreshing Light Segment.  The Swap light bars action is Switch light bar positions, still `swap_light_bars` in automations.
 - **Strip direction** is now **Light strip installation direction**, and **Strip Calibration** on H8604.  Existing entity
   IDs stay.
 - Two saved choices do not carry over.  H7020 and H7029 layered Ribbon is now Colorful, and effects saved from it no
@@ -227,9 +241,9 @@ H6179 names scene 8 **Twinkle** (was Blinking).
 H605C strip direction now uses the same register as the reference's settings page.
 H6199 palette music effects run at one fixed speed.  Change a saved speed other than 50 before applying.
 
-H1771 keeps its numbered switch IDs and labels them Main and Back.
+H1771 keeps its numbered switch IDs and labels them Night Light and Wall-washing Light.
 Effect Off restores colour, relative brightness and source power.
-H1771 no longer offers Gradual, because the reference keeps that switch off for this lamp.
+H1771 no longer offers Gradient, because the reference keeps that switch off for this lamp.
 All 81 catalogue scenes remain available.  The eight sleep scenes now upload before they start, as in the reference.
 Studio calls the two sections Night Light and Wall-washing Light, with four presets for the first and sixteen
 for the second.  Basic derives the Night Light from the Wall-washing Light's temperature or colours.  Advanced
@@ -290,7 +304,7 @@ H8604 sends 30 seconds for a delay outside 15 seconds to 5 minutes.
 H605C on protocol 1/2 now leads a DreamView group of up to seven members with the module commands.
 H605C, H6097, H6099, H66A0 and H8604 scene lists now leave out graffiti, native and composed catalogue scenes.
 
-On the H6125 name-chosen controller, firmware 1.03.01 and later uses the standard Gradual command without a recovery query.
+On the H6125 name-chosen controller, firmware 1.03.01 and later uses the standard Gradient command without a recovery query.
 From firmware 1.06.00 and hardware 1.00.03, this route also supports relative brightness.
 Video changes retain reported inline values rather than resetting them.  Where per-zone brightness is unavailable,
 whole-strip brightness requires firmware 1.00.09, Wi-Fi firmware 1.00.04 and Wi-Fi hardware 1.03.30 or later.
@@ -326,7 +340,7 @@ pause and resume read the current selection independently of speaker volume and 
 H6199 and H8604 Video profiles must give each edge a relative brightness of 1 through 100, as the editor offers.
 A saved or imported profile with 0 is refused until it is edited.
 
-With HDR firmware, H8604 has a **Calibrate HDR colours** button.  The lamp picks new saturation and colour calibration
+With HDR firmware, H8604 has an **HDR calibration** button.  The lamp picks new saturation and colour calibration
 values, which replace the current ones.
 
 H8604 no longer offers Paint, which the lamp does not list among its designs.  Saved H8604 Paint designs no longer apply.
@@ -336,7 +350,7 @@ H705A and H705F need at least four reported lights for section edits and for res
 
 H7020 assumes one 15-bulb string until the light reports its count, then lays out 15 bulbs per string, up to 56 bulbs.
 
-H7029 protocol 1/1 retains all 80 scene ID pairs.  Bulb count offers these totals: 8, 16, 23 or 24.
+H7029 protocol 1/1 retains all 80 scene ID pairs.  **Number of light strings** offers sets with these bulb totals: 8, 16, 23 or 24.
 A light reporting any other total is laid out with that many bulbs, up to 56.
 A light still reporting its factory value of 1 is laid out as 8 bulbs until a total is chosen.  Spin presets use four layers
 and start through scene 510 rather than a DIY slot.
@@ -381,7 +395,7 @@ H6102 from firmware 1.03.01 and H6144 use a 20–254 brightness register on 1.x 
 on other or unknown hardware.  Earlier H6102 firmware always uses 20–254.
 Below firmware 1.03.01, every H6102 controller offers only its own music, palettes and scenes, without Paint or layer templates.
 Its palette uploads then wait 300 ms before each packet on any hardware, and A1 palette uploads from firmware 1.03.01 wait 120 ms.
-A name-chosen H6102 no longer queries Gradual on connect.
+A name-chosen H6102 no longer queries Gradient on connect.
 H6144 offers versioned layered scenes such as Green Reign only on controllers that support individual section brightness.
 H6144 offers Paint on every firmware.  Without section brightness it always starts as number 800.
 H6144 offers uploaded music on protocol 1/x with hardware 1.x from firmware 1.07.00, and on 2/1 with hardware 2.01 from firmware 2.04.00.
@@ -409,7 +423,7 @@ Catalogue uploads start at firmware 1.04.00 on 1/1 and 1.03.01 on 1/2.
 The original H6127 controller uses 2700–6500 K, or 2000–9000 K on protocol 10/3.  Firmware 1.03.01 switches to fifteen sections and 2000–9000 K.
 Before that switch, protocol 10/3 supports blending, and every H6127 controller offers only its own music and scenes.
 Protocol 10/3 already offers all eight palette effects, mixes, Paint in any slot and the 13 layer templates; the others offer the lamp's own palettes and no templates.
-Name-chosen H6102, H6125 and H6127 controllers with fifteen sections send Gradual as protocol 1 does and make no recovery query.
+Name-chosen H6102, H6125 and H6127 controllers with fifteen sections send Gradient as protocol 1 does and make no recovery query.
 With a listed ID, H6127 offers Paint on every firmware.  Without section brightness it always starts as number 800, except on protocol 10/3.
 Its single section reports a positive temperature but no direct RGB in the mode reply.
 Music palettes offer Rhythm, Spectrum and Rolling.
@@ -418,8 +432,8 @@ The original editor uses multipart palette transfers, even on firmware
 require 1.01.20.
 
 H60B0 combined scenes still start at scene 510.
-H60B0 whites picked for the top or side light now keep their temperature, and ripple scene speeds match the reference.
-H60B0 top light, and side light when all eight sections match, that report a colour temperature's tint now show that temperature.  Otherwise each side section shows its reported colour.
+H60B0 whites picked for the Ripple Light or Sidelight now keep their temperature, and ripple scene speeds match the reference.
+H60B0 Ripple Light, and Sidelight when all eight sections match, that report a colour temperature's tint now show that temperature.  Otherwise each side section shows its reported colour.
 H60B0 Studio now offers each of the lamp's Basic effects as a fade, and new fade templates replace the old whole and side fade templates.
 On protocol 1/3, H60B0 Studio also offers the top Fade, Breathe, Rainbow, Twinkle and Jump with their flow rate and Clockwise, Counterclockwise or Reverse direction; the old Top fade template is replaced.
 Each top effect also has a template that plays a side effect at the same time, and only that combined side Meteor offers Colourful.
@@ -445,14 +459,14 @@ where the active music programme reports them.  Music commands are unchanged.
 H60A1 reads panel brightness on connection and offers brightness for each segment.
 H60A1 no longer offers a colour temperature.  Automations that set one must set a colour; a white picked as a colour is still sent as white.
 H6022, H6072 and H6076 now update power even when the lamp sends a different detail prefix.
-H6022 now offers the Gradual switch and sends `#FFF9FD` as RGB rather than white.
+H6022 now offers the Gradient switch and sends `#FFF9FD` as RGB rather than white.
 
 H6020 and H60B0 now get both BLE versions in the combined connection reply rather than separate queries.
 H6020 still checks section changes with standalone page reads.  Only protocol 1/3 offers the touch-key switch.
-H6020 now offers **Bluetooth speaker** and **Energy saving** switches.  Pairing, pairing sound, pairing light effect,
-silent power-up, indicator light (firmware 1.00.25 or later), wake on touch (firmware 1.00.39 or later) and shield mode
+H6020 now offers **Bluetooth Speaker** and **Battery Saver** switches.  Pairing Status, Pairing sound, Pairing Lighting Effect,
+Silent power-up, Indicator light (firmware 1.00.25 or later), Wake-up function (firmware 1.00.39 or later) and shield mode
 are available but hidden.  **Disconnect speaker** is shown and works only while a phone is connected to the speaker.
-**Forget phone** also drops the phone's pairing, and works only while a phone is connected.
+**Forget This Device** also drops the phone's pairing, and works only while a phone is connected.
 Shield mode needs firmware 1.00.36, hardware 3.06.02, Wi-Fi firmware 1.02.21 and Wi-Fi hardware 1.05.04 or later.
 Switching the speaker on also starts pairing.
 H6020 now offers its speaker's **White noise** sounds, a **White noise enabled** switch and **Speaker volume**.
@@ -463,20 +477,20 @@ H6127 below firmware 1.01.20 offers eight colours a palette, the Rhythm style an
 H61F5 Paint covers every light the lamp reports, up to 280.
 H6020 now shows **Battery** and **Temperature** sensors from the combined reply and the lamp's battery reports.
 Battery shows charging, charged, standby, energy-saving standby or one of five levels.
-Energy-saving standby needs energy saving on, and follows the **Energy saving** switch as soon as it changes.
+Energy-saving standby needs energy saving on, and follows the **Battery Saver** switch as soon as it changes.
 Temperature shows **Too hot** while the lamp warns that it is overheating.
 H6020 now offers its built-in music effects, with colours and settings in Studio.  Firmware 1.00.25 replaces Rhythm
 with Beat A and Beat B, and adds a background to Dandelion.
 The main H6093 light now switches the whole lamp, speaker included.  A new **Projection** light switches only the projection,
 and is on when both are on.  To turn off the picture but keep the sound playing, automations should use **Projection**.
-H6093 now offers a hidden **Speaker pairing** switch.  On protocols 1/2 and 2/1, a hidden **Disconnect speaker** button is available only while a Bluetooth speaker is connected.
+H6093 now offers a hidden **Pairing Status** switch.  On protocols 1/2 and 2/1, a hidden **Disconnect speaker** button is available only while a Bluetooth speaker is connected.
 On H6093 protocols 1/2 and 2/1, the **Stars** and **Aurora** lights now edit Home Assistant's copy of the last look edited.
 H6093 scenes now start with the sound the reference links to them, such as Song of Insects with Forest, and a scene kept on its button keeps that sound.  Turn it off with the sound switches.
 H6093 local sounds now use the reference's names, such as Deep Sea and Drizzle; automations that select a sound need the new name.  The two aurora channels are now Aurora waves and Aurora flows, and the change types are Gradient, Breathe, Rainbow and Twinkle.  H6093 projection effects are now Gradient, Breathe, Twinkle, Alternate and Starry Sky.  Saved H6093 projection designs that use an old name no longer apply; choose the effect or change type again and save.
 H6093 volume starts at 1; pause the sound to silence it.
 H60A6 plain scenes and every H6093 scene wait 120 ms before each write on hardware 1.x and 2.01.
-H6093 adds live controls for flicker, movement, and the aurora's flow speed, change type and effect speed.
-On protocols 1/2 and 2/1, **Aurora channels** can be split.  **Aurora waves** and **Aurora flows** then set the colours, and the Aurora light takes none.
+H6093 adds live controls for Blink, Orbit, and the aurora's flow speed, change type and effect speed.
+On protocols 1/2 and 2/1, **Aurora channels** can be set to Advanced.  **Aurora waves** and **Aurora flows** then set the colours, and the Aurora light takes none.
 H6020 now reads its music sensitivity back from the lamp.
 H1AB2's **Sparkle** template now moves through seven colours.  **Colorful meteor shower** starts with the rainbow on its first three groups.
 H6046 and H6053 now read back a music colour shared by both bars.
@@ -487,7 +501,7 @@ Scene defaults now keep only speed, direction and colour shift.  Save edited lay
 H6053 no longer offers its own layered effects.  Its layered scenes can still be edited, and saved layered effects no longer apply.
 H6020 now updates the gradual transition switch from static colour replies as well as separate switch reads.
 H6020 sends matching white swatches with their colour temperature for both the whole lamp and selected sections.
-On H6020 protocols 1/1, 1/2 and 1/3, Top and Base can switch independently.  The whole light is on when either is on.
+On H6020 protocols 1/1, 1/2 and 1/3, Light body and Base can switch independently.  The whole light is on when either is on.
 
 On H6076 from firmware 1.02.00, changing only sensitivity in Live no longer uploads the music preset again.
 H6042, H6046, H6076 and H607C now offer layered effects.  H6072 offers them only with section dimming from firmware 1.01.00.
@@ -619,13 +633,13 @@ H6006, H6008, H600A, H600B, H601C, H6138, H6139, H613B to H613E, H6181, H6182 an
 On protocol 1/x, H6117 offers uploaded music on any firmware.
 H6117 accepts scene uploads from firmware 1.04.00 on hardware 1.00.02 or later.
 Format 1 scenes such as Green Reign and Awaken C also require firmware 1.06.00.
-H6117 offers Gradual on the Colour screen from hardware 1.00.02 or firmware 1.03.18.  Either threshold suffices.
-Earlier hardware skips the Gradual query during connection and recovery, even when firmware enables the switch.
+H6117 offers Gradient on the Colour screen from hardware 1.00.02 or firmware 1.03.18.  Either threshold suffices.
+Earlier hardware skips the Gradient query during connection and recovery, even when firmware enables the switch.
 On H6117 protocol 3/1 from hardware 1.00.02, power memory accepts changes but cannot be read back.
 H612A reads every section after calibration without changing the logical segment count.
 When H612A reports no sections, it reads one section if both outputs report lights, and ten otherwise.
 On strips cut to one light, Piano Keys offers one key and starts at none.
-H6102 offers the **Current limit** switch from firmware 1.01.20 on hardware 1.00.02 or later.
+H6102 offers the **Adaption to current** switch from firmware 1.01.20 on hardware 1.00.02 or later.
 
 ### Not carried over automatically
 

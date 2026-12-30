@@ -536,12 +536,12 @@ async def test_source_entities_confirm_separately(hass, setup_entry, lamp) -> No
     combined = _frame("ac 03 04 41 a5 42 2c")
     assert [frame for frame in lamp.written if frame[0] in (0xAA, 0xAC)] == [combined, *MUSIC_GROUP_READS]
     lamp.written.clear()
-    top = await call(hass, "light.govee_h60b0_top", brightness=153)
+    top = await call(hass, "light.govee_h60b0_nebula_light", brightness=153)
     assert not top.attributes.get("assumed_state")
     assert lamp.segments[8][0] == 60
     assert combined in lamp.written
     lamp.written.clear()
-    bottom = await call(hass, "light.govee_h60b0_bottom", color_temp_kelvin=4300, brightness=102)
+    bottom = await call(hass, "light.govee_h60b0_lower_light", color_temp_kelvin=4300, brightness=102)
     assert bottom.attributes["color_temp_kelvin"] == 4300
     assert not bottom.attributes.get("assumed_state")
     assert combined in lamp.written
@@ -596,8 +596,8 @@ async def test_combined_readback_requires_its_own_fresh_record(setup_entry, lamp
 @pytest.mark.parametrize("lamp", ["H60B0"], indirect=True)
 async def test_confirmed_source_intent_survives_reload(hass, setup_entry, lamp) -> None:
     entry = await setup_entry("H60B0")
-    side = "light.govee_h60b0_side"
-    top = "light.govee_h60b0_top"
+    side = "light.govee_h60b0_sidelight"
+    top = "light.govee_h60b0_nebula_light"
     await call(hass, top, color_temp_kelvin=6500)
     await call(hass, side, rgb_color=[255, 249, 251])
     assert await hass.config_entries.async_reload(entry.entry_id)

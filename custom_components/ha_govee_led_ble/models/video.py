@@ -451,19 +451,19 @@ class PictureVideo(FreshVideo):
         }
 
 
-def observe_picture(reply: Any, levels: tuple[int, int]) -> dict[str, object]:
+def observe_picture(reply: Any, levels: tuple[int, int], sound_is_on: OnReading) -> dict[str, object]:
     """The settings every picture reply shares, its saturation held within the lamp's levels."""
     low, high = levels
     return {
         "saturation": min(high, max(low, int(reply.saturation))),
-        "sound_effects": reply.sound_effects == 1,
+        "sound_effects": sound_is_on(reply.sound_effects),
         "softness": int(reply.softness),
     }
 
 
-def _observe_region(levels: tuple[int, int], reply: Any) -> Mapping[str, object]:
+def _observe_region(levels: tuple[int, int], sound_is_on: OnReading, reply: Any) -> Mapping[str, object]:
     return {
-        **observe_picture(reply, levels),
+        **observe_picture(reply, levels, sound_is_on),
         "capture_raw": int(reply.capture_region),
         "whole_screen": bool(reply.whole_screen),
     }
@@ -489,10 +489,11 @@ def capture_region_video(
     remembers: bool,
     areas: AreaNames,
     partial_edits: bool,
+    sound_is_on: OnReading,
 ) -> VideoContract:
     """Movie or Game, with a separate full or part capture region."""
     return VideoContract(
-        observe=partial(_observe_region, levels),
+        observe=partial(_observe_region, levels, sound_is_on),
         levels=levels,
         authoring=start,
         fresh=PictureVideo(

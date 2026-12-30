@@ -198,7 +198,7 @@ def test_palette_upload_follows_the_protocol_before_sections(sku: str, protocol:
 )
 async def test_power_on_select_uses_ack_without_readback(hass, setup_entry, lamp) -> None:
     await setup_entry("H6117")
-    entity = "select.govee_h6117_power_on_behaviour"
+    entity = "select.govee_h6117_power_off_memory"
     assert hass.states.get(entity).state == "unknown"
 
     state = await call(hass, entity, "select_option", domain="select", option="off")

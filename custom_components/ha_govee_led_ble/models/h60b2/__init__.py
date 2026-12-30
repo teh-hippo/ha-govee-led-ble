@@ -123,7 +123,11 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         power_is_on=read.exactly_one,
     )
     yield spec.parts(bottom=(1,), middle=(2,), top=(3,)).controls(
-        power=via.indexed_switch, rgb=via.fill_sections, white=white, brightness=via.set_section_levels
+        titles={"bottom": "bottom", "middle": "middle", "top": "top"},
+        power=via.indexed_switch,
+        rgb=via.fill_sections,
+        white=white,
+        brightness=via.set_section_levels,
     )
     yield spec.sections(
         3,

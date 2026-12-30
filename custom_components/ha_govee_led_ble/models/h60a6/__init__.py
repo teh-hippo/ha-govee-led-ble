@@ -109,13 +109,22 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.part(
         "panel",
         0,
+        title="main_light",
         sections=(PANEL,) if levels else (),
         power=via.part_switch,
         brightness=via.part_level,
         rgb=part_rgb,
         white=part_white,
     )
-    yield spec.part("ring", 1, sections=RING if levels else (), power=via.part_switch, rgb=part_rgb, white=part_white)
+    yield spec.part(
+        "ring",
+        1,
+        title="back_light",
+        sections=RING if levels else (),
+        power=via.part_switch,
+        rgb=part_rgb,
+        white=part_white,
+    )
     if levels:
         yield spec.sections(
             13,

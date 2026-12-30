@@ -229,8 +229,8 @@ async def test_source_edits_use_only_fresh_appearance_and_preserve_sibling(
     assert current == bytes.fromhex("00 20 01 32 00 32 01 00 28 04 00 01 04 05 06 bb cc")
     assert hass.states.get("light.govee_h6093_aurora_waves") is None
     assert hass.states.get("select.govee_h6093_aurora_channels") is None
-    assert hass.states.get("number.govee_h6093_flicker_speed").state == STATE_UNAVAILABLE  # the stars are off
-    await call(hass, "number.govee_h6093_aurora_flow_speed", "set_value", domain="number", value=0)
+    assert hass.states.get("number.govee_h6093_blink_speed").state == STATE_UNAVAILABLE  # the stars are off
+    await call(hass, "number.govee_h6093_aurora_flow_rate", "set_value", domain="number", value=0)
     assert current == bytes.fromhex("00 20 01 32 00 32 01 00 28 04 00 01 04 05 06 bb cc")
     gappy = bytes.fromhex("01 20 01 32 00 32 01 05 28 04 00 02 00 00 00 04 05 06")
     assert projector.edit(gappy, SettingEdit("flicker_speed", 7)) == bytes.fromhex(
@@ -263,14 +263,14 @@ async def test_later_projectors_edit_each_setting_and_keep_both_colour_layouts(h
     lamp.written.clear()
     green_blue, white = "00 ff 00 00 00 ff", "ff ff ff"
     wire = bytes.fromhex
-    body = await sent("switch", "flicker", "turn_off")
+    body = await sent("switch", "blink", "turn_off")
     assert body.startswith(wire("01 64 00 5a 01 5a 01 0a 64 01 32 00 02" + green_blue))
-    assert shown("number", "flicker_speed") == STATE_UNAVAILABLE
-    await sent("number", "movement_speed", "set_value", value=1)
-    await sent("switch", "movement", "turn_off")
-    await sent("number", "aurora_flow_speed", "set_value", value=20)
-    await sent("number", "aurora_effect_speed", "set_value", value=70)
-    body = await sent("select", "aurora_change_type", "select_option", option="rainbow")
+    assert shown("number", "blink_speed") == STATE_UNAVAILABLE
+    await sent("number", "orbit_speed", "set_value", value=1)
+    await sent("switch", "orbit", "turn_off")
+    await sent("number", "aurora_flow_rate", "set_value", value=20)
+    await sent("number", "aurora_change_speed", "set_value", value=70)
+    body = await sent("select", "aurora_change_mode", "select_option", option="rainbow")
     assert body.startswith(wire("01 64 00 5a 00 01 01 14 64 04 46 00 02" + green_blue))
     assert shown("light", "aurora_waves") == STATE_UNAVAILABLE
     head = "01 64 00 5a 00 01 01 14 64 04 46"

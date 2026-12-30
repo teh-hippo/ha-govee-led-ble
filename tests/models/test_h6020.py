@@ -176,7 +176,7 @@ async def test_base_alone_wakes_the_lamp_without_switching_on_the_top(hass, setu
     await setup_entry(MODEL.sku)
     lamp.written.clear()
     assert (await call(hass, "light.govee_h6020_base")).state == STATE_ON
-    assert hass.states.get("light.govee_h6020_top").state == STATE_OFF
+    assert hass.states.get("light.govee_h6020_light_body").state == STATE_OFF
     assert hass.states.get("light.govee_h6020").state == STATE_ON
     assert [packet for packet in lamp.written if packet[0] == 0x33] == [_frame("33 30 01 01")]
 
@@ -186,7 +186,7 @@ async def test_touch_key_reads_device_flags_after_switching(hass, setup_entry, l
     lamp.bulk_settings[0x42] = bytes.fromhex("ffffff40")
     lamp.bulk_omissions[7] = 1  # A settings reply alone cannot finish setup.
     entry = await setup_entry(MODEL.sku)
-    switch = "switch.govee_h6020_touch_key"
+    switch = "switch.govee_h6020_touch_button"
     query = _frame(_GROUP)
     assert lamp.written[:2] == [query, query]
     assert hass.states.get(switch).state == STATE_OFF
@@ -368,7 +368,7 @@ async def test_standby_report_uses_the_held_energy_saving_state(hass, setup_entr
     lamp.clients[-1].notify(_frame("ee 30 03 09"))
     await hass.async_block_till_done()
     assert hass.states.get(battery).state == "energy_saving_standby"
-    await call(hass, "switch.govee_h6020_energy_saving", "turn_off", domain="switch")
+    await call(hass, "switch.govee_h6020_battery_saver", "turn_off", domain="switch")
     assert hass.states.get(battery).state == "standby"
 
 
@@ -379,16 +379,16 @@ def test_standby_without_the_plain_bit_is_plain_until_energy_saving_is_read() ->
 
 
 @pytest.mark.parametrize("lamp", ["H6020"], indirect=True)
-async def test_only_speaker_and_energy_saving_are_shown(hass, setup_entry, lamp) -> None:
+async def test_only_speaker_and_battery_saver_are_shown(hass, setup_entry, lamp) -> None:
     await setup_entry(MODEL.sku)
     registry = er.async_get(hass)
-    names = ("bluetooth_speaker", "energy_saving", "speaker_pairing", "pairing_sound", "pairing_light_effect")
+    names = ("bluetooth_speaker", "battery_saver", "pairing_status", "pairing_sound", "pairing_lighting_effect")
     entries = {name: registry.async_get(f"switch.govee_h6020_{name}") for name in names}
     hidden = {name: entry.hidden for name, entry in entries.items() if entry}
-    assert hidden == {name: name not in ("bluetooth_speaker", "energy_saving") for name in names}
-    assert (await call(hass, "switch.govee_h6020_energy_saving", domain="switch")).state == STATE_ON
+    assert hidden == {name: name not in ("bluetooth_speaker", "battery_saver") for name in names}
+    assert (await call(hass, "switch.govee_h6020_battery_saver", domain="switch")).state == STATE_ON
     assert (await call(hass, "switch.govee_h6020_bluetooth_speaker", domain="switch")).state == STATE_ON
-    assert hass.states.get("switch.govee_h6020_speaker_pairing").state == STATE_ON
+    assert hass.states.get("switch.govee_h6020_pairing_status").state == STATE_ON
 
 
 @pytest.mark.parametrize("lamp", ["H6020"], indirect=True)
@@ -410,7 +410,7 @@ async def test_disconnect_speaker_works_while_a_phone_plays(hass, setup_entry, l
 async def test_forget_phone_works_while_a_phone_plays(hass, setup_entry, lamp) -> None:
     lamp.bulk_settings[0x71] = bytes.fromhex("02000000")
     await setup_entry(MODEL.sku)
-    button = "button.govee_h6020_forget_phone"
+    button = "button.govee_h6020_forget_this_device"
     lamp.written.clear()
     await call(hass, button, "press", domain="button")
     assert _frame("33 34") in lamp.written

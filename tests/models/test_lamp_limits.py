@@ -216,12 +216,14 @@ def test_a_picture_starts_with_the_sound_and_saturation_bounds_the_lamp_states()
         start_sound=True,
         remembers=False,
         partial_edits=True,
+        sound_is_on=exactly_one,
         areas=AreaNames("Capture region", "Capture area", "Full screen", "Part screen"),
     )
     assert isinstance(video.fresh, PictureVideo)
     assert video.fresh.first(0).sound_effects
     reply = SimpleNamespace(saturation=2, sound_effects=0, softness=50)
-    assert observe_picture(reply, (5, 90))["saturation"] == 5
+    assert observe_picture(reply, (5, 90), exactly_one)["saturation"] == 5
+    assert observe_picture(reply, (5, 90), lambda value: value == 0)["sound_effects"]
 
 
 def test_white_balance_starts_where_the_lamp_states() -> None:
@@ -256,6 +258,7 @@ def test_video_capture_starts_on_the_choice_the_lamp_states() -> None:
         areas=AreaNames("Capture region", "Capture area", "Full screen", "Part screen"),
         remembers=False,
         partial_edits=True,
+        sound_is_on=exactly_one,
     )
     captures = Captures(choices, "Capture", "Capture", partial=False, start="two", labels=named)
     with pytest.raises(ValueError, match="start on different captures"):

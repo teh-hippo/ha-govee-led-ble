@@ -12,6 +12,7 @@ from custom_components.ha_govee_led_ble.models.h6020 import motion as h6020_moti
 from custom_components.ha_govee_led_ble.models.layered_presets import Choice, Level, TemplateEditor
 from custom_components.ha_govee_led_ble.models.music import MusicParameterSpec
 from custom_components.ha_govee_led_ble.models.registry import MODELS
+from custom_components.ha_govee_led_ble.models.status import exactly_one
 from custom_components.ha_govee_led_ble.models.video import AreaNames, capture_region_video
 from custom_components.ha_govee_led_ble.models.vocab import VideoSettings
 from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import Subtype
@@ -158,6 +159,7 @@ def test_a_video_contract_names_its_capture_areas() -> None:
         areas=AreaNames("Capture region", "Capture area", "All", "Some"),
         remembers=False,
         partial_edits=True,
+        sound_is_on=exactly_one,
     )
     with pytest.raises(ValueError, match="names its capture areas"):
         replace(contract, areas=None)

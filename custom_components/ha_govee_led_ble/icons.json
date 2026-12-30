@@ -16,19 +16,31 @@
       "top": {
         "default": "mdi:format-vertical-align-top"
       },
+      "light_body": {
+        "default": "mdi:format-vertical-align-top"
+      },
+      "ripple_light": {
+        "default": "mdi:format-vertical-align-top"
+      },
+      "nebula_light": {
+        "default": "mdi:format-vertical-align-top"
+      },
       "middle": {
         "default": "mdi:format-vertical-align-center"
       },
-      "side": {
+      "sidelight": {
         "default": "mdi:dock-left"
       },
       "bottom": {
         "default": "mdi:format-vertical-align-bottom"
       },
-      "source_0": {
+      "lower_light": {
+        "default": "mdi:format-vertical-align-bottom"
+      },
+      "night_light": {
         "default": "mdi:lamp"
       },
-      "source_1": {
+      "wall_washing_light": {
         "default": "mdi:spotlight-beam"
       },
       "left_bar": {
@@ -40,16 +52,16 @@
       "projection": {
         "default": "mdi:projector"
       },
-      "pole": {
+      "strip_light": {
         "default": "mdi:floor-lamp"
       },
       "base": {
         "default": "mdi:lamp"
       },
-      "panel": {
+      "main_light": {
         "default": "mdi:view-grid"
       },
-      "ring": {
+      "back_light": {
         "default": "mdi:circle-outline"
       }
     },
@@ -98,7 +110,13 @@
       "brightness_mode": {
         "default": "mdi:brightness-auto"
       },
-      "configured_strings": {
+      "number_of_light_strings": {
+        "default": "mdi:led-strip-variant"
+      },
+      "number_of_segments": {
+        "default": "mdi:led-strip-variant"
+      },
+      "string_sets": {
         "default": "mdi:led-strip-variant"
       },
       "curtain_direction": {
@@ -261,19 +279,31 @@
       "top_enabled": {
         "default": "mdi:format-vertical-align-top"
       },
+      "light_body_enabled": {
+        "default": "mdi:format-vertical-align-top"
+      },
+      "ripple_light_enabled": {
+        "default": "mdi:format-vertical-align-top"
+      },
+      "nebula_light_enabled": {
+        "default": "mdi:format-vertical-align-top"
+      },
       "middle_enabled": {
         "default": "mdi:format-vertical-align-center"
       },
-      "side_enabled": {
+      "sidelight_enabled": {
         "default": "mdi:dock-left"
       },
       "bottom_enabled": {
         "default": "mdi:format-vertical-align-bottom"
       },
-      "panel_enabled": {
+      "lower_light_enabled": {
+        "default": "mdi:format-vertical-align-bottom"
+      },
+      "main_light_enabled": {
         "default": "mdi:view-grid"
       },
-      "ring_enabled": {
+      "back_light_enabled": {
         "default": "mdi:circle-outline"
       },
       "left_bar_enabled": {
@@ -285,16 +315,16 @@
       "projection_enabled": {
         "default": "mdi:projector"
       },
-      "pole_enabled": {
+      "strip_light_enabled": {
         "default": "mdi:floor-lamp"
       },
       "base_enabled": {
         "default": "mdi:lamp"
       },
-      "source_0_enabled": {
+      "night_light_enabled": {
         "default": "mdi:lamp"
       },
-      "source_1_enabled": {
+      "wall_washing_light_enabled": {
         "default": "mdi:spotlight-beam"
       },
       "local_sound_enabled": {

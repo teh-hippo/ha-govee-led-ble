@@ -55,7 +55,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         confirm_power=read.power,
         power_is_on=read.exactly_one,
     )
-    yield spec.part("projection", status.PROJECTION, power=via.part_switch)
+    yield spec.part("projection", status.PROJECTION, title="projection", power=via.part_switch)
     yield spec.settings(
         projector.SWITCHES["projector_pairing"],
         projector.SWITCHES["pairing_prompt"],

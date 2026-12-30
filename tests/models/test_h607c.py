@@ -198,7 +198,7 @@ def test_soft_colours_start_stippling_and_splash(mode, code) -> None:
 async def test_lamp_is_on_while_either_part_is_on(hass, setup_entry, lamp) -> None:
     lamp.power, lamp.parts = False, [False, False]
     await setup_entry("H607C")
-    main, pole, base = "light.govee_h607c", "light.govee_h607c_pole", "light.govee_h607c_base"
+    main, pole, base = "light.govee_h607c", "light.govee_h607c_strip_light", "light.govee_h607c_base"
 
     def shown() -> list[str]:
         return [hass.states.get(entity).state for entity in (main, pole, base)]
