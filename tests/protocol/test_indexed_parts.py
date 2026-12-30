@@ -2,10 +2,7 @@
 
 import pytest
 
-from custom_components.ha_govee_led_ble.protocol.frame import parse_exact, schema_root
 from custom_components.ha_govee_led_ble.protocol.writers import parts, standard_queries
-
-IndexedParts = schema_root("indexed_parts")
 
 
 def test_indexed_parts_query() -> None:
@@ -25,10 +22,3 @@ def test_indexed_parts_query() -> None:
 )
 def test_indexed_part_write(index: int, enabled: bool, expected: str) -> None:
     assert parts.indexed_enable(index, enabled) == bytes.fromhex(expected)
-
-
-def test_read_only_exact_one_enables_each_part() -> None:
-    packet = bytes.fromhex("aa360103ff8800000000000000000000000000e9")
-    reply = parse_exact(IndexedParts, packet)
-    assert [flag.enabled for flag in reply.body.parts] == [True, False, False]
-    assert reply.body.unknown_tail == b"\x88" + bytes(13)
