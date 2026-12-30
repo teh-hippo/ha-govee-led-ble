@@ -250,7 +250,7 @@ def test_h7046_truncated_count_cannot_establish_installed_length(payload: bytes)
 
 @pytest.mark.parametrize(
     ("protocol", "firmware", "hardware"),
-    [("2/1", "1.00.11", "3.08.01"), ("3/1", "1.00.11", "3.08.01"), ("3/1", "1.00.12", "3.08.02")],
+    [("2/1", "1.00.11", "3.08.01"), ("3/1", "1.00.12", "3.08.01"), ("3/1", "1.00.11", "3.08.02")],
 )
 def test_h618a_recovery_places_three_sections_per_page(protocol: str, firmware: str, hardware: str) -> None:
     model = resolve_for(MODELS["H618A"], protocol=protocol, firmware=firmware, hardware=hardware)
@@ -260,6 +260,18 @@ def test_h618a_recovery_places_three_sections_per_page(protocol: str, firmware: 
         assert isinstance(reply, Reply)
         for section in range(page * 3 - 2, page * 3 + 1):
             assert reply.fields["colour", section] == (1, 2, 3)
+
+
+def test_h618a_observed_revision_places_four_sections_per_page() -> None:
+    model = resolve_for(MODELS["H618A"], protocol="3/1", firmware="1.00.11", hardware="3.08.01")
+    assert segment_pages(model, range(1, 16)) == [1, 2, 3, 4]
+    seen: dict[object, object] = {}
+    for page in range(1, 5):
+        records = b"".join(bytes((n, n, 0, 0)) if n <= 15 else bytes(4) for n in range(4 * page - 3, 4 * page + 1))
+        reply = decode(model, frame(0xAA, 0xA5, page, records))
+        assert isinstance(reply, Reply)
+        seen |= reply.fields
+    assert seen == {key: value for n in range(1, 16) for key, value in ((("colour", n), (n, 0, 0)), (("level", n), n))}
 
 
 def test_a_page_query_takes_the_next_page_reply_and_reads_the_page_it_carries() -> None:
