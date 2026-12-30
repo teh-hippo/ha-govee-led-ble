@@ -26,6 +26,7 @@ from .drawing import DRAWING
 from .effects import LARGE_PACKET_GAP, NATIVE
 from .motion import MOTION
 from .music import MUSIC, MUSIC_BELOW_1_00_25
+from .scenes import scene_sound, start_scene
 from .speaker import SPEAKER
 from .status import DISCONNECT_SPEAKER, FORGET_PHONE, KEPT_PALETTE, OWN_PROTOCOL, SWITCHES
 
@@ -156,7 +157,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         ).with_recolouring(SCENE_COLOURS),
         confirm=read.mode,
         speed_names=(),
-        start=via.scene_selector,
+        start=start_scene,
         edited_start=None,
     )
     yield spec.reports(read.music(described_music))
@@ -205,7 +206,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         confirm=read.mode,
     )
 
-    yield spec.paged_presets(limit=9, scene_sound=via.no_sound, upload=UploadTerms("status", before_write_interval=0.0))
+    yield spec.paged_presets(limit=9, scene_sound=scene_sound, upload=UploadTerms("status", before_write_interval=0.0))
     yield spec.reports(
         read.mode,
         read.sections(

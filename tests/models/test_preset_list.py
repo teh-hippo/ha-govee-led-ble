@@ -284,7 +284,8 @@ def test_every_scene_can_be_kept_as_a_preset(sku: str, stored) -> None:
     for name, scene in model.scenes.by_name.items():
         if not model.scenes.accepts(scene):
             continue
-        music = frames(model, Scene(name))[-1][5:6] if sku == "H6093" else bytes(2)
+        sound = {"H6020": slice(5, 7), "H6093": slice(5, 6)}.get(sku)
+        music = frames(model, Scene(name))[-1][sound] if sound else bytes(2)
         _, sent_frames = presets.add((), preset_scene(model, name))
         assert guard(model.schema, sent_frames, frozenset({Transfer.BYTE_INDEX})) == sent_frames
         [(_, envelope)] = uploads(sent_frames)
