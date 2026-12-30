@@ -37,10 +37,10 @@ export function layerLimits(limits: Partial<LayerLimits> = {}): LayerLimits {
     effects: { layers: 5, colours: 6, brightness_patterns: 3 }, scenes: { layers: 5, colours: 7, brightness_patterns: 3 },
     fewest_colours: 1, blank_layer: blankLayer(), fill_patterns: [], move_distance: { key: "distance", label: "ICs per Step", minimum: 0, share: 1, less: 2, at_most: 255, start: 0, not_above: null, not_below: null }, editor_lights: 15,
     brightness_orders: ["Brightest to Darkest", "Brightest, Darkest, Brightest", "Darkest to Brightest", "Darkest, Brightest, Darkest"],
-    movement_directions: ["Forward", "Backward", "Forward and Back", "Back and Forward"],
+    movement_directions: ["Forward", "Forward and Back", "Backward", "Back and Forward"],
     brightness_types: ["0", "1", "2", "3"],
-    distributions: [{ label: "Unified", directed: false }, { label: "By IC", directed: true },
-      { label: "By Segment", directed: true }, { label: "By Segment with Gradient", directed: true }],
+    distributions: [{ label: "Unified", directions: [] }, { label: "By IC", directions: ["Forward", "Backward"] },
+      { label: "By Segment", directions: ["Forward", "Backward"] }, { label: "By Segment with Gradient", directions: ["Forward", "Backward"] }],
     ...limits,
   };
 }

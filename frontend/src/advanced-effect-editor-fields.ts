@@ -72,6 +72,7 @@ export function renderDistribution(
 ): TemplateResult {
   const method = layer.distribution.method;
   const knownMethod = Object.hasOwn(methods, method);
+  const [forward, backward] = methods[method]?.directions ?? [];
   return html`
     <section class="card">
       <div class="section-heading">
@@ -92,7 +93,7 @@ export function renderDistribution(
             ${methods.map(({ label }, value) => html`<option value=${value}>${label}</option>`)}
           </select>
         </label>
-        ${methods[method]?.directed
+        ${forward
           ? html`
               <label class="field">
                 <span>Direction</span>
@@ -103,8 +104,8 @@ export function renderDistribution(
                     backwards: (event.target as HTMLSelectElement).value === "backwards",
                   })}
                 >
-                  <option value="forwards">Forward</option>
-                  <option value="backwards">Backward</option>
+                  <option value="forwards">${forward}</option>
+                  <option value="backwards">${backward}</option>
                 </select>
               </label>
             `

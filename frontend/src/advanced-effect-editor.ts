@@ -541,7 +541,7 @@ export class GoveeAdvancedEffectEditor extends LitElement {
           ? html`
               <div class="parameter-stack">
                 ${renderNumberField(
-                  "ICs per Step",
+                  this.limits?.move_distance.label ?? "",
                   movement.distance,
                   (value) =>
                     this.updateMovement(
@@ -551,7 +551,7 @@ export class GoveeAdvancedEffectEditor extends LitElement {
                     ),
                   this.disabled,
                   {
-                    help: "icsPerStep",
+                    help: "moveDistance",
                     maximum: this.limits ? fillBounds(this.limits.move_distance, layer, this.limits.editor_lights).maximum : 255,
                   },
                 )}

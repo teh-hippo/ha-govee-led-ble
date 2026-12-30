@@ -26,7 +26,7 @@ BLANK_LAYER = preset_layer(
     brightness_algorithm=0,
 )
 
-MOVE_DISTANCE = FillParameter("distance", "ICs per Step", minimum=0, share=1, less=2, at_most=255, start=0)
+MOVE_DISTANCE = FillParameter("distance", "Moving Interval", minimum=0, share=1, less=2, at_most=255, start=0)
 
 FILL_PATTERNS = (
     FillPattern(

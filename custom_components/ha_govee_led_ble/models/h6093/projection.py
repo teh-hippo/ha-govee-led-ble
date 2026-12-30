@@ -84,10 +84,15 @@ _LABELS = {
     "movement": "Orbit",
     "direction": "Direction of Flow",
     "flow_speed": "Flow Rate",
+    "brightness": "Relative brightness",
+    "pattern": "Change Mode",
+    "change_speed": "Change Speed",
+    "advanced": "Advanced",
 }
 _HEADINGS = {**dict.fromkeys(_STARS, "Stars"), **dict.fromkeys(_CHANNELS, "Aurora")}
 # Everything the editor names: each choice and control, and the heading over each layer.
-_NAMED = (*_MOTIONS, _SKY, *PATTERNS, *DIRECTIONS, *_CHANNELS, *_STARS, "direction", "flow_speed")
+_CONTROLS = ("direction", "flow_speed", "brightness", "pattern", "change_speed", "advanced")
+_NAMED = (*_MOTIONS, _SKY, *PATTERNS, *DIRECTIONS, *_CHANNELS, *_STARS, *_CONTROLS)
 _MAX_COLOURS = 8
 _SPEED = (0, 100)
 _STAR_SPEED = (1, 100)

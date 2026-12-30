@@ -250,7 +250,9 @@ def _layer_limits(limits: LayerLimits | None) -> dict[str, Any] | None:
         "brightness_orders": list(limits.brightness_orders),
         "movement_directions": list(limits.movement_directions),
         "brightness_types": list(limits.brightness_types),
-        "distributions": [{"label": label, "directed": directed} for label, directed in limits.distributions],
+        "distributions": [
+            {"label": label, "directions": list(directions)} for label, directions in limits.distributions
+        ],
         "blank_layer": _blank_layer(limits),
         "move_distance": asdict(limits.move_distance),
         "fill_patterns": [asdict(pattern) for pattern in limits.fill_patterns],

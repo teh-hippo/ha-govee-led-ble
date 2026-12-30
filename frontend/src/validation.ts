@@ -329,7 +329,9 @@ function decodeLayerLimits(value: unknown, name: string): NonNullable<DeviceCata
     brightness_types: strings(limits.brightness_types, `${name}.brightness_types`),
     distributions: array(limits.distributions, `${name}.distributions`).map((each, index) => {
       const method = record(each, `${name}.distributions[${index}]`);
-      return { label: string(method.label, `${name}.distributions[${index}].label`), directed: boolean(method.directed, `${name}.distributions[${index}].directed`) };
+      const directions = strings(method.directions, `${name}.distributions[${index}].directions`);
+      if (directions.length !== 0 && directions.length !== 2) throw new Error(`Malformed Effect Studio server payload: ${name}.distributions[${index}] needs no direction or two.`);
+      return { label: string(method.label, `${name}.distributions[${index}].label`), directions };
     }),
   };
 }

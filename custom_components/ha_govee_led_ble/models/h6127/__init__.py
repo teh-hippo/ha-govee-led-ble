@@ -535,14 +535,19 @@ def _layer_rules(spec: Specification, *, lights: int) -> Iterator[Declaration]:
         move_distance=MOVE_DISTANCE,
         editor_lights=lights,
         brightness_orders=(
-            "Brightest to Darkest",
-            "Brightest, Darkest, Brightest",
-            "Darkest to Brightest",
-            "Darkest, Brightest, Darkest",
+            "Brightest-Darkest",
+            "Brightest-Darkest-Brightest",
+            "Darkest-Brightest",
+            "Darkest-Brightest-Darkest",
         ),
-        movement_directions=("Forward", "Backward", "Forward and Back", "Back and Forward"),
+        movement_directions=("Forward", "Forward and Backward", "Backward", "Backward and Forward"),
         brightness_types=("0", "1", "2", "3"),
-        distributions=(("Unified", False), ("By IC", True), ("By Segment", True), ("By Segment with Gradient", True)),
+        distributions=(
+            ("Unified Color", ()),
+            ("Based on Number of IC", ("Forward", "Backward")),
+            ("Based on Segment", ("Forward", "Backward")),
+            ("Based on Segment, Color gradient", ("Forward", "Backward")),
+        ),
     )
 
 

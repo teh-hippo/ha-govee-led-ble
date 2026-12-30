@@ -19,7 +19,7 @@ test("Advanced help registry covers supported evidence without time units", () =
     "darkestRetention",
     "inAreaMovement",
     "wholeLayerMovement",
-    "icsPerStep",
+    "moveDistance",
     "pauseBeforeReentry",
     "priority",
   ]);
@@ -36,7 +36,7 @@ test("Advanced help registry covers supported evidence without time units", () =
   expect(ADVANCED_HELP_CONTENT.distributionMethod.text).toContain(
     "palette's colours",
   );
-  expect(ADVANCED_HELP_CONTENT.icsPerStep.text).toContain(
+  expect(ADVANCED_HELP_CONTENT.moveDistance.text).toContain(
     "independently controlled LED groups",
   );
   expect(ADVANCED_HELP_CONTENT.priority.text).toContain(
