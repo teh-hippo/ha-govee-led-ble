@@ -338,13 +338,14 @@ function decodeLayerLimits(value: unknown, name: string): NonNullable<DeviceCata
 
 function decodeTemplateSetting(value: unknown): import("./types").TemplateSetting {
   const setting = record(value, "template setting");
+  const key = string(setting.key, "template setting key");
   const label = string(setting.label, "template setting label");
   const type = choice(setting.type, ["colours", "level", "interval", "choice"], "template setting type");
-  if (type === "choice") return { type, label, options: array(setting.options, "template setting options").map(entry => {
+  if (type === "choice") return { type, key, label, options: array(setting.options, "template setting options").map(entry => {
     const option = record(entry, "template setting option");
     return { value: string(option.value, "template setting value"), label: string(option.label, "template setting name") };
   }) };
-  return { type, label, minimum: number(setting.minimum, "template setting minimum"), maximum: number(setting.maximum, "template setting maximum") };
+  return { type, key, label, minimum: number(setting.minimum, "template setting minimum"), maximum: number(setting.maximum, "template setting maximum") };
 }
 
 function decodeLayeredCatalogue(value: unknown, name: string): NonNullable<DeviceCatalogue["layered"]> {

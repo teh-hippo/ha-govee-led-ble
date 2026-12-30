@@ -24,6 +24,7 @@ BRIGHTNESS_MODE = Setting(
     spec=SelectSpec(
         "brightness_mode",
         (("fixed", 1), ("smart", 2)),
+        title="brightness_mode",
         visible_default=True,
         enabled_default=True,
         reported_in="brightness_mode",

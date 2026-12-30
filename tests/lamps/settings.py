@@ -6,6 +6,7 @@ GRADUAL = SwitchSpec(Register.GRADUAL, visible_default=True, reported_in=Registe
 POWER_ON = SelectSpec(
     Register.POWER_ON_BEHAVIOUR,
     (("previous", 0), ("on", 1), ("off", 2)),
+    title="power_on_behaviour",
     visible_default=False,
     enabled_default=True,
     reported_in=Register.POWER_ON_BEHAVIOUR,

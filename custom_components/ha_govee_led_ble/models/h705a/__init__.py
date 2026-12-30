@@ -84,6 +84,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             reported=range(1, 10),
             physical_limit=0xFFF,
             odd_count=capped_or_normal,
+            title="configured_strings",
             visible_default=True,
             enabled_default=True,
             reported_in=Read.CONFIGURED_STRINGS,

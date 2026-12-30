@@ -129,16 +129,17 @@ class LayerLimits:
 class Colours:
     """A list of colours a template's editor offers."""
 
+    key: str  # saved in effects
     label: str
     fewest: int
     most: int
     start: tuple[Rgb, ...]
 
     def studio(self) -> dict[str, Any]:
-        return {"type": "colours", "label": self.label, "minimum": self.fewest, "maximum": self.most}
+        return {"type": "colours", "key": self.key, "label": self.label, "minimum": self.fewest, "maximum": self.most}
 
     def read(self, settings: Mapping[str, Any]) -> tuple[Rgb, ...]:
-        value = settings[self.label]
+        value = settings[self.key]
         if not isinstance(value, list) or not self.fewest <= len(value) <= self.most:
             raise EffectError(f"{self.label} needs {self.fewest} to {self.most} colours")
         return tuple(rgb(colour, self.label) for colour in value)
@@ -148,32 +149,40 @@ class Colours:
 class Level:
     """One number a template's editor offers."""
 
+    key: str
     label: str
     lowest: int
     highest: int
     start: int
 
     def studio(self) -> dict[str, Any]:
-        return {"type": "level", "label": self.label, "minimum": self.lowest, "maximum": self.highest}
+        return {"type": "level", "key": self.key, "label": self.label, "minimum": self.lowest, "maximum": self.highest}
 
     def read(self, settings: Mapping[str, Any]) -> int:
-        return integer(settings, self.label, self.lowest, self.highest)
+        return integer({self.label: settings[self.key]}, self.label, self.lowest, self.highest)
 
 
 @dataclass(frozen=True, slots=True)
 class Interval:
     """A low and a high number a template's editor offers together."""
 
+    key: str
     label: str
     lowest: int
     highest: int
     start: tuple[int, int]
 
     def studio(self) -> dict[str, Any]:
-        return {"type": "interval", "label": self.label, "minimum": self.lowest, "maximum": self.highest}
+        return {
+            "type": "interval",
+            "key": self.key,
+            "label": self.label,
+            "minimum": self.lowest,
+            "maximum": self.highest,
+        }
 
     def read(self, settings: Mapping[str, Any]) -> tuple[int, int]:
-        value = settings[self.label]
+        value = settings[self.key]
         if not isinstance(value, list) or len(value) != len(self.start):
             raise EffectError(f"{self.label} needs a low and a high number")
         ends = {"low": value[0], "high": value[1]}
@@ -185,6 +194,7 @@ class Interval:
 class Choice:
     """Named choices a template's editor offers."""
 
+    key: str
     label: str
     options: tuple[tuple[str, str], ...]  # the value saved, and the name shown
     start: str = field(kw_only=True)
@@ -199,10 +209,10 @@ class Choice:
 
     def studio(self) -> dict[str, Any]:
         options = [{"value": value, "label": name} for value, name in self.options]
-        return {"type": "choice", "label": self.label, "options": options}
+        return {"type": "choice", "key": self.key, "label": self.label, "options": options}
 
     def read(self, settings: Mapping[str, Any]) -> str:
-        value = settings[self.label]
+        value = settings[self.key]
         if value not in self.values:
             raise EffectError(f"{self.label} must be one of {', '.join(self.values)}")
         return str(value)
@@ -219,17 +229,25 @@ class TemplateEditor:
     apply: Callable[..., Sequence[LayeredLayerSpec]]  # the base layers, then each setting's value in order
     settings: tuple[Setting, ...]
 
+    def __post_init__(self) -> None:
+        for part, stated in (
+            ("key", [setting.key for setting in self.settings]),
+            ("label", [setting.label for setting in self.settings]),
+        ):
+            if len(set(stated)) != len(stated):
+                raise ValueError(f"two template settings share a {part}: {', '.join(stated)}")
+
     @property
     def most_colours(self) -> int:
         return max(setting.most for setting in self.settings if isinstance(setting, Colours))
 
     def start(self) -> dict[str, Any]:
-        return {setting.label: _plain(setting.start) for setting in self.settings}
+        return {setting.key: _plain(setting.start) for setting in self.settings}
 
     def layers(self, settings: object) -> tuple[LayeredLayerSpec, ...]:
-        labels = [setting.label for setting in self.settings]
-        if not isinstance(settings, Mapping) or set(settings) != set(labels):
-            raise EffectError(f"this template's settings are {', '.join(labels)}")
+        keys = [setting.key for setting in self.settings]
+        if not isinstance(settings, Mapping) or set(settings) != set(keys):
+            raise EffectError(f"this template's settings are {', '.join(keys)}")
         return tuple(self.apply(self.base, *(setting.read(settings) for setting in self.settings)))
 
 

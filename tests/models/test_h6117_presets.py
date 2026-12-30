@@ -15,6 +15,7 @@ from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import re
 from custom_components.ha_govee_led_ble.runtime.commands import RejectedError
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.intents import LayeredEffect, SetRegister, frames
+from custom_components.ha_govee_led_ble.studio.projection import catalogue
 from tests.fake_lamp import ADDRESS, heard
 from tests.identified import protocol_ids, resolve_for
 
@@ -63,6 +64,26 @@ def test_normal_variants_keep_their_layers_but_change_start_after_saving(sku: st
         assert upload == frames(model, saved.intent)[:-1]
         if variant in (20, 21):
             assert upload[4][3:6] == bytes((2, 30, 10))  # Third layer: random selection.
+
+
+def test_retitled_template_settings_keep_the_keys_effects_were_saved_with() -> None:
+    model = resolve_for(MODEL, firmware="1.04.00", hardware="1.00.02", protocol="1/1")
+    content = layered_template(model, 20)
+    started = frames(model, compile_content(model, content).intent)
+    content["template"]["settings"] = {
+        "Colours": [[255, 0, 0], [255, 127, 0], [255, 255, 0], [0, 255, 0], [0, 0, 255], [0, 255, 255], [139, 0, 255]],
+        "Background": [[0, 0, 255]],
+        "Speed": 250,
+        "Brightness": [25, 255],
+    }
+    assert frames(model, compile_content(model, content).intent) == started
+    shown = catalogue(model)["layered"]["templates"][0]["settings"]
+    assert [(setting["key"], setting["label"]) for setting in shown] == [
+        ("Colours", "Embellishment color"),
+        ("Background", "Background color"),
+        ("Speed", "Speed"),
+        ("Brightness", "Relative brightness interval"),
+    ]
 
 
 @pytest.mark.parametrize(("variant", "widths"), [(28, (99, 1)), (29, (99, 1)), (30, (49, 49))])

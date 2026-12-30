@@ -89,6 +89,7 @@ SOUNDS = (
         spec=SelectSpec(
             "local_sound",
             tuple((name, code) for code, name in enumerate(_TRACKS, _FIRST)),
+            title="local_sound",
             reported_in=Read.PARTS,
             visible_default=True,
             enabled_default=True,

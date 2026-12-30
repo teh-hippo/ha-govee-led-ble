@@ -24,6 +24,7 @@ CURTAIN_DIRECTION = Setting(
     spec=SelectSpec(
         "curtain_direction",
         (("right", 0), ("left", 1)),
+        title="curtain_direction",
         enabled_default=False,
         visible_default=True,
         reported_in="curtain_direction",

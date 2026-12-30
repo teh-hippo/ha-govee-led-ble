@@ -76,6 +76,7 @@ CAMERA_POSITION_CONTROL = SelectSpec(
         ("top", 0),
         ("bottom", 1),
     ),
+    title="camera_position",
     visible_default=True,
     enabled_default=False,
     reported_in=Register.CAMERA_POSITION,

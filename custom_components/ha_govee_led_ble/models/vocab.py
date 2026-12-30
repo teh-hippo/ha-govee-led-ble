@@ -201,6 +201,7 @@ class SelectSpec:
     register: RegisterName
     options: tuple[tuple[str, int], ...]
     _: KW_ONLY
+    title: str  # the translation key of its name and options
     visible_default: bool
     enabled_default: bool
     reported_in: ReadName = field(kw_only=True)  # the reply that carries it

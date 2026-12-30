@@ -186,9 +186,9 @@ def test_brilliant_keeps_its_random_range_unfitted() -> None:
 @pytest.mark.parametrize(
     ("preset_id", "change", "message"),
     [
-        (25, {"Background": [[0, 0, 0], [1, 1, 1]]}, "Background needs 1 to 1 colours"),
+        (25, {"Background": [[0, 0, 0], [1, 1, 1]]}, "Background color needs 1 to 1 colours"),
         (25, {"Speed": 199}, "Speed must be an integer from 200 to 245"),
-        (21, {"Colours": [[255, 0, 0]] * 3}, "Colours needs 4 to 8 colours"),
+        (21, {"Colours": [[255, 0, 0]] * 3}, "Embellishment color needs 4 to 8 colours"),
         (21, {"Direction": "Clockwise"}, "settings are Colours, Background, Speed"),
         (27, {"Direction": "Two-way"}, "Direction must be one of Clockwise, Anticlockwise"),
     ],

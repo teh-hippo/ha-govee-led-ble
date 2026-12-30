@@ -77,7 +77,7 @@ A lamp following a day-sync schedule no longer raises an unexpected-message noti
 Search scripts and automations for these removed `ha_govee_led_ble` actions:
 
 - **H6099:** Replace `set_installation_direction` and `read_installation_controls` with the
-  **Strip direction** select and **Camera status** sensor.  Use the options shown on the device
+  **Light strip installation direction** select and **Camera status** sensor.  Use the options shown on the device
   rather than copying the old numeric direction into an automation.
 - **DreamView:** Remove `replace_dreamview_group`, `delete_dreamview_group`, `read_dreamview_group`
   and `set_dreamview_sample`.  The integration [controls existing groups](known-problems.md) only.
@@ -124,6 +124,10 @@ Studio now uses the reference's names for some settings.  Saved effects and prof
   directions is Two-way, the switches are Progressive Brightness, Sync and Colorful, and palettes show Background color.
   H705F Brightness mode is Splicing brightness settings, with Fixed brightness and Smart brightness; existing entity IDs
   and option values stay.
+- Layer template settings have new titles, such as **Embellishment color** and **Relative brightness**, and so do
+  H607C's second Gleam and Dripping colours.  Saved effects are unchanged.
+- **Strip direction** is now **Light strip installation direction**, and **Strip Calibration** on H8604.  Existing entity
+  IDs stay.
 - Two saved choices do not carry over.  H7020 and H7029 layered Ribbon is now Colorful, and effects saved from it no
   longer apply; choose Colorful and save again.  H7046 music Rhythm now offers Dynamic and Soft in place of a Soft
   switch; save Rhythm effects again, and use `calm` instead of the `soft` parameter.
@@ -266,7 +270,7 @@ Those controllers only take a fixed colour, and **Automatic** played red.
 On H6097 and H6099, choosing **Game** or **Movie** for DreamView now selects that option rather than the other one.
 Swap the choice in any automation that worked around it.
 
-H66A0 and H8604 now have the **Strip direction** select, with the same four installation diagrams as H6099.
+H66A0 and H8604 now have the installation direction select, with the same four installation diagrams as H6099.
 
 On H605C, H6097, H6099, H6199 and H66A0, recovery checks **Camera status** only in video mode.
 After a cold start in another mode the sensor can show `unknown` until the first report.

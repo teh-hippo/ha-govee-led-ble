@@ -343,9 +343,10 @@ def templates(lights: int) -> tuple[LayeredPreset, ...]:
         replace(_counted(whole, lights), priority=1),
         _counted(still, 1),
     )
-    colours = Colours("Colours", 1, 8, start=MUSIC_PALETTE)
-    turns = Choice("Direction", _TURNS, start=_CLOCKWISE)
-    meteor_speed = Level("Speed", 200, 255, start=253)
+    colours = Colours("Colours", "Colours", 1, 8, start=MUSIC_PALETTE)
+    embellishment = Colours("Colours", "Embellishment color", 1, 8, start=MUSIC_PALETTE)
+    turns = Choice("Direction", "Direction", _TURNS, start=_CLOCKWISE)
+    meteor_speed = Level("Speed", "Speed", 200, 255, start=253)
     return tuple(
         LayeredPreset(identifier, name, "effects", TemplateEditor(layers, edit, settings))
         for identifier, name, layers, edit, settings in (
@@ -355,9 +356,9 @@ def templates(lights: int) -> tuple[LayeredPreset, ...]:
                 _BRILLIANT,
                 _brilliant,
                 (
-                    Colours("Colours", 4, 8, start=MUSIC_PALETTE),
-                    Colours("Background", 1, 1, start=(BLUE,)),
-                    Level("Speed", 1, 255, start=200),
+                    Colours("Colours", "Embellishment color", 4, 8, start=MUSIC_PALETTE),
+                    Colours("Background", "Background color", 1, 1, start=(BLUE,)),
+                    Level("Speed", "Speed", 1, 255, start=200),
                 ),
             ),
             (
@@ -365,7 +366,10 @@ def templates(lights: int) -> tuple[LayeredPreset, ...]:
                 "Colorful starry sky",
                 _STARRY_SKY,
                 _starry_sky,
-                (Colours("Colours", 2, 8, start=MUSIC_PALETTE), Level("Speed", 0, 255, start=250)),
+                (
+                    Colours("Colours", "Embellishment color", 2, 8, start=MUSIC_PALETTE),
+                    Level("Speed", "Speed", 0, 255, start=250),
+                ),
             ),
             (23, "Colorful meteor", _METEOR, _meteor, (colours, meteor_speed, turns)),
             (
@@ -373,14 +377,18 @@ def templates(lights: int) -> tuple[LayeredPreset, ...]:
                 "Colorful meteor shower",
                 shower,
                 _meteor_shower,
-                (Colours("Colours", 3, 8, start=MUSIC_PALETTE), meteor_speed, turns),
+                (Colours("Colours", "Colours", 3, 8, start=MUSIC_PALETTE), meteor_speed, turns),
             ),
             (
                 25,
                 "Sparkle",
                 _SPARKLE,
                 _sparkle,
-                (colours, Colours("Background", 1, 1, start=(_BLACK,)), Level("Speed", 200, 245, start=240)),
+                (
+                    embellishment,
+                    Colours("Background", "Background color", 1, 1, start=(_BLACK,)),
+                    Level("Speed", "Speed", 200, 245, start=240),
+                ),
             ),
             (
                 26,
@@ -388,9 +396,9 @@ def templates(lights: int) -> tuple[LayeredPreset, ...]:
                 bloom,
                 _bloom,
                 (
-                    Colours("Bloom colours", 2, 8, start=MUSIC_PALETTE),
-                    Colours("Moving colours", 2, 8, start=MUSIC_PALETTE),
-                    Choice("Direction", ((_TWO_WAY, _TWO_WAY), *_TURNS), start=_TWO_WAY),
+                    Colours("Bloom colours", "Bloom color", 2, 8, start=MUSIC_PALETTE),
+                    Colours("Moving colours", "Moving color", 2, 8, start=MUSIC_PALETTE),
+                    Choice("Direction", "Direction", ((_TWO_WAY, _TWO_WAY), *_TURNS), start=_TWO_WAY),
                 ),
             ),
             (
@@ -399,8 +407,8 @@ def templates(lights: int) -> tuple[LayeredPreset, ...]:
                 _STACK,
                 _stack,
                 (
-                    Colours("Stack colours", 1, 8, start=MUSIC_PALETTE),
-                    Colours("Moving colours", 1, 8, start=(RED,)),
+                    Colours("Stack colours", "Stack colors", 1, 8, start=MUSIC_PALETTE),
+                    Colours("Moving colours", "Moving color", 1, 8, start=(RED,)),
                     turns,
                 ),
             ),
