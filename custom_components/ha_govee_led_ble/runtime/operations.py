@@ -27,19 +27,12 @@ class Operation:
 
     @classmethod
     def from_frames(cls, m: Resolved, intent: Intent, frames: list[bytes]) -> Operation:
-        authored = m.effects[intent.kind] if isinstance(intent, intents.AuthoredUpload) else None
-        activate = (
-            (authored is not None and authored.confirm_start)
-            or isinstance(intent, SourceEdit | SettingEdit)
-            or (isinstance(intent, intents.RunAction) and len(frames) > 1)
-            or (isinstance(intent, intents.Scene) and m.scenes is not None and m.scenes.confirm_start)
-        )
         return cls(
             intent,
             tuple(frames),
             tuple(status.reply_keys(m, frames)),
             upload=intents.upload_terms(m, intent),
-            confirm_start=activate,
+            confirm_start=intents.confirms_start(m, intent),
         )
 
 

@@ -36,6 +36,8 @@ class Action:
     rearranges: bool = field(kw_only=True)  # the appearance known before no longer holds
     button: bool = field(kw_only=True)
     upload: UploadTerms | None = field(kw_only=True)  # None: it is a plain command
+    # the lamp must accept every packet but the last before it is sent the last
+    confirm_start: bool = field(kw_only=True)
     while_reported: str | None = None  # the field that must be reported true for its button to work
     options: tuple[Option, ...] = ()
     takes: tuple[str, ...] = ()  # further values a caller may give for one run; nothing keeps them

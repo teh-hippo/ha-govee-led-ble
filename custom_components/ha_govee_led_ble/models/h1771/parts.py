@@ -37,7 +37,6 @@ PARTS = PartStatus(
     connect=(ConnectRead(Read.BULK_STATUS, optional=False, unless_known=False),),
     remembers_appearance=True,
     individual=False,
-    lowest_section_level=0,
     query=READ_BY_NAME,
     confirm=Read.PARTS,
     restore_order="as listed",

@@ -37,6 +37,7 @@ DISCONNECT_SPEAKER = Action(
     while_reported="phone_connected",
     rearranges=False,
     button=True,
+    confirm_start=False,
     upload=None,
 )
 FORGET_PHONE = Action(
@@ -45,6 +46,7 @@ FORGET_PHONE = Action(
     while_reported="phone_connected",
     rearranges=False,
     button=True,
+    confirm_start=False,
     upload=None,
 )
 

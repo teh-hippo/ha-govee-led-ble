@@ -124,7 +124,7 @@ export class GoveeAdvancedEffectEditor extends LitElement {
       case "choice":
         return html`<h3>${label}</h3>
           <govee-segmented-control label=${label} .hideLabel=${true} .value=${value}
-            .options=${setting.options.map(option => ({ value: option, label: option }))} .disabled=${this.disabled}
+            .options=${setting.options} .disabled=${this.disabled}
             @value-changed=${(event: CustomEvent<SegmentedControlChange<string>>) => change(event.detail.value)}>
           </govee-segmented-control>`;
       case "interval": {

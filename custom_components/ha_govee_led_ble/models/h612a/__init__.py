@@ -137,6 +137,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         lights.groups(2, limit=10, round_up=True),
         rgb=colour,
         brightness=via.set_section_levels,
+        lowest_brightness=0,
         confirm=Read.SEGMENTS,
         confirm_brightness=Read.SEGMENTS,
         white_reach=as_picked,

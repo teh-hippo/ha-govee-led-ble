@@ -28,6 +28,7 @@ PALETTE = PaletteSpec(
             start="whole",
             style_label="Style",
             speed_min=1,
+            speed_max=100,
         ),
         PALETTE_JUMPING.offer(
             "whole",
@@ -38,6 +39,7 @@ PALETTE = PaletteSpec(
             start="whole",
             style_label="Style",
             speed_min=1,
+            speed_max=100,
         ),
         PALETTE_BLINKING.offer(
             "whole",
@@ -49,6 +51,7 @@ PALETTE = PaletteSpec(
             start="whole",
             style_label="Style",
             speed_min=1,
+            speed_max=100,
         ),
         PALETTE_MARQUEE.offer(
             "all",
@@ -60,6 +63,7 @@ PALETTE = PaletteSpec(
             start="all",
             style_label="Style",
             speed_min=1,
+            speed_max=100,
         ),
         PALETTE_STREAM.offer(
             "clockwise",
@@ -70,6 +74,7 @@ PALETTE = PaletteSpec(
             start="clockwise",
             style_label="Style",
             speed_min=1,
+            speed_max=100,
         ),
         PALETTE_FLOW.offer(
             "clockwise",
@@ -80,6 +85,7 @@ PALETTE = PaletteSpec(
             start="clockwise",
             style_label="Style",
             speed_min=1,
+            speed_max=100,
         ),
         PALETTE_CHASE.offer(
             "default",
@@ -90,6 +96,7 @@ PALETTE = PaletteSpec(
             start="default",
             style_label="Style",
             speed_min=1,
+            speed_max=100,
         ),
         PALETTE_MUSIC.offer(
             "rhythm",
@@ -101,9 +108,11 @@ PALETTE = PaletteSpec(
             start="rhythm",
             style_label="Style",
             speed_min=1,
+            speed_max=100,
         ),
     ),
     combined_speed_min=0,
+    combined_speed_max=100,
     combined_max=4,
     default_colours=MUSIC_PALETTE,
     start_effect=0,

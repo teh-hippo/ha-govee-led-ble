@@ -45,6 +45,7 @@ test("video descriptors toggle custom scalar fields without inventing zone level
     kind: "zones",
     key: "relative_brightness",
     zones: ["left", "top", "right"],
+    zone_labels: { left: "Left", top: "Top", right: "Right" },
     min: 1,
     max: 100,
     default: 70,
@@ -73,7 +74,7 @@ test("partial video settings do not invent sibling values", () => {
   const content: VideoProfileContent = { kind: "video", mode: "movie", sound_effects: null, sound_effects_softness: null };
   const zones: VideoSettingDescriptor = {
     id: "relative_brightness", label: "Relative brightness", kind: "zones",
-    key: "relative_brightness", zones: ["left", "top", "right", "bottom"], min: 1, max: 100, default: 100,
+    key: "relative_brightness", zones: ["left", "top", "right", "bottom"], zone_labels: { left: "Left", top: "Top", right: "Right", bottom: "Bottom" }, min: 1, max: 100, default: 100,
   };
   const catalogue = {
     custom_kinds: [], painted: null, palette: null, layered: null, layer_limits: null, music: null,

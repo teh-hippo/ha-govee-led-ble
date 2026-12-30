@@ -181,20 +181,25 @@ class Choice:
     """Named choices a template's editor offers."""
 
     label: str
-    options: tuple[str, ...]
+    options: tuple[tuple[str, str], ...]  # the value saved, and the name shown
     start: str = field(kw_only=True)
 
     def __post_init__(self) -> None:
-        if self.start not in self.options:
+        if self.start not in self.values:
             raise ValueError(f"{self.label} starts on {self.start!r}, which is not offered")
 
+    @property
+    def values(self) -> tuple[str, ...]:
+        return tuple(value for value, _name in self.options)
+
     def studio(self) -> dict[str, Any]:
-        return {"type": "choice", "label": self.label, "options": list(self.options)}
+        options = [{"value": value, "label": name} for value, name in self.options]
+        return {"type": "choice", "label": self.label, "options": options}
 
     def read(self, settings: Mapping[str, Any]) -> str:
         value = settings[self.label]
-        if value not in self.options:
-            raise EffectError(f"{self.label} must be one of {', '.join(self.options)}")
+        if value not in self.values:
+            raise EffectError(f"{self.label} must be one of {', '.join(self.values)}")
         return str(value)
 
 

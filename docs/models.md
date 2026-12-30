@@ -83,6 +83,12 @@ and `read` for what it reports.
 - State which reported values mean on, with `read.exactly_one` or `read.not_zero`, for power, for power in a combined reply
   and for every other switch the lamp reports.  One lamp can read the same switch differently in different messages.
 - State `palette_colours` with each scene upload: the fewest and most colours the lamp's own palette scenes hold.
+- State both ends of every palette speed, and the slot a counted upload names in its body where it repeats none.
+- State `confirm_start` on each scene and effect upload route, on each action and on each appearance edit: whether the
+  start waits for the upload's answer.
+- State what confirms each video setting, the lowest section brightness on sections with that control, and the scene kinds
+  a scene group takes as an upload.
+- State what your own paint or palette body travels as (`own_subtype`), and the sound a preset keeps with a scene.
 - State every setting a layer template offers in the lamp's `TemplateEditor`.
 - State the name of everything Studio shows for the lamp, such as scene speeds, music and video settings, drawing choices
   and motion controls.  A missing name is refused, never made up.

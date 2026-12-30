@@ -17,6 +17,7 @@ NAMES = VideoNames(
     white_balance="White balance",
     blank_screen="Blank screen",
     black_border="Black bar elimination",
+    edges=("Left", "Top", "Right", "Bottom"),
 )
 CAPTURE_REGION_VIDEO = capture_region_video(
     levels=(1, 100),

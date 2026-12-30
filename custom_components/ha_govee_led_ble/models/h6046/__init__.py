@@ -99,18 +99,20 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         10,
         rgb=colour,
         brightness=via.set_section_levels,
+        lowest_brightness=0,
         white=white.together(bars),
         confirm=Read.SEGMENTS,
         confirm_brightness=Read.SEGMENTS,
         white_reach=as_picked,
         brightness_reach=as_picked,
     )
-    yield spec.actions(via.swap_bars(then=(Read.COLOUR_MODE, Read.SEGMENTS), rearranges=True, button=False))
+    yield spec.actions(
+        via.swap_bars(then=(Read.COLOUR_MODE, Read.SEGMENTS), rearranges=True, button=False, confirm_start=False)
+    )
     yield BAR_POWER
     yield PartStatus(
         individual=False,
         remembers_appearance=False,
-        lowest_section_level=0,
         query=None,
         confirm=Read.PARTS,
         restore_order="as listed",

@@ -20,7 +20,6 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         query=READ_BY_NAME,
         individual=False,
         remembers_appearance=False,
-        lowest_section_level=0,
         confirm=Read.PARTS,
         restore_order="as listed",
     )

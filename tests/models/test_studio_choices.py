@@ -86,13 +86,15 @@ def test_a_single_secondary_colour_states_where_it_starts() -> None:
             style_label="Style",
             rate="speed",
             speed_min=0,
+            speed_max=100,
         )
 
 
 def test_a_named_choice_starts_where_the_lamp_states() -> None:
-    assert Choice("Direction", ("one", "two"), start="two").read({"Direction": "one"}) == "one"
+    options = (("one", "First"), ("two", "Second"))
+    assert Choice("Direction", options, start="two").read({"Direction": "one"}) == "one"
     with pytest.raises(ValueError, match="not offered"):
-        Choice("Direction", ("one", "two"), start="three")
+        Choice("Direction", options, start="three")
 
 
 @pytest.mark.parametrize("field", ["size", "position"])

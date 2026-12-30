@@ -21,5 +21,6 @@ REFRESH_INSTALLATION = Action(
     then=(Read.PHYSICAL_IC_COUNT,),
     rearranges=False,
     button=True,
+    confirm_start=False,
     upload=None,
 )

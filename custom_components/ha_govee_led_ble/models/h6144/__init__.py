@@ -2,7 +2,7 @@
 
 from collections.abc import Iterator
 
-from ...protocol.writers.effect_bodies import composed_scene
+from ...protocol.writers.effect_bodies import FIXED_DIY_DESTINATION, composed_scene
 from ...protocol.writers.recolour import LAYERED_SCENE, PALETTE_SCENE
 from ..catalogue import SceneOperation, SceneType
 from ..identity import Advertised, Decision, as_reported, connect_reads, listed_rules
@@ -95,7 +95,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             agrees=white_or_its_reported_rgb,
         )
         if levels
-        else StaticColour(send_section_rgb, colour_from_section_pages_not_mode_0b, white_or_its_reported_rgb)
+        else StaticColour(
+            send_section_rgb, colour_from_section_pages_not_mode_0b, white_or_its_reported_rgb, swatches=None
+        )
     )
     lights = 50
 
@@ -135,6 +137,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         15,
         rgb=colour,
         brightness=via.set_section_levels if levels else None,
+        lowest_brightness=0 if levels else None,
         confirm=Read.SEGMENTS,
         confirm_brightness=Read.SEGMENTS if levels else None,
         white_reach=as_picked,
@@ -233,6 +236,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             upload_reply="status",
             write_start=via.diy_selector,
             numbered=False,
+            body_destination=FIXED_DIY_DESTINATION,
             confirm_start=False,
             before_write_interval=0.12,
         )

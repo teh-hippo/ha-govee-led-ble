@@ -24,7 +24,6 @@ SWITCHES = PartStatus(
     query=None,
     individual=False,
     remembers_appearance=False,
-    lowest_section_level=0,
     confirm=ACK,
     restore_order="as listed",
 )
@@ -63,6 +62,7 @@ def describe(
         rgb=SECTIONED,
         white=white,
         brightness=via.set_section_levels,
+        lowest_brightness=0,
         confirm=Read.SEGMENTS,
         confirm_brightness=Read.SEGMENTS,
         white_reach=as_picked,
@@ -118,13 +118,16 @@ def _indexed(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         confirm_white=None,
     )
     yield spec.sections(
-        3, confirm=Read.SEGMENTS, confirm_brightness=None, white_reach=as_picked, brightness_reach=as_picked
+        3,
+        confirm=Read.SEGMENTS,
+        confirm_brightness=None,
+        white_reach=as_picked,
+        brightness_reach=as_picked,
+        lowest_brightness=None,
     )
     for index, name in enumerate(("bottom", "middle", "top")):
         yield spec.part(name, index, sections=(index + 1,), power=via.indexed_switch)
-    yield individual_switches(
-        remembers_appearance=False, lowest_section_level=0, confirm=ACK, restore_order="as listed"
-    )
+    yield individual_switches(remembers_appearance=False, confirm=ACK, restore_order="as listed")
     yield spec.reports(
         read.on_connect(Read.POWER, Read.PARTS),
         read.polled(every_poll=(Read.POWER,), state=(), segments=()),

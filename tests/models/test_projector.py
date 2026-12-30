@@ -554,5 +554,6 @@ def test_a_scene_kept_on_the_button_keeps_its_sound() -> None:
     assert model.scenes is not None
     forest = next(key for key, scene in model.scenes.by_name.items() if scene.code == 8647)
     assert model.device_presets is not None
-    _records, sent = model.device_presets.add((), preset_scene(model, forest))
+    (record,), sent = model.device_presets.add((), preset_scene(model, forest))
+    assert record.description == {"type": "scene", "scene_code": 8647, "music_code": 5}
     assert sent[0] == bytes.fromhex("a3000105 0b01c72105 053c000216 000a000101 69".replace(" ", ""))

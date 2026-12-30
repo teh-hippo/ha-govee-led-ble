@@ -47,9 +47,9 @@ export function testCatalogue(): ModelEffectCatalogue {
       start_mode: "energetic",
       settings: {
         energetic: { available: true, calm_default: false, starts_fixed: false, colour: true, colour_default: [255, 0, 0],
-          evidence: "fixture", palette_size: 0, parameters: {} },
+          palette_size: 0, parameters: {} },
         rhythm: { available: true, style_labels: ["Dynamic", "Soft"], calm_default: false, starts_fixed: false, colour: true, colour_default: [255, 0, 0],
-          evidence: "fixture", palette_size: 0, parameters: {} },
+          palette_size: 0, parameters: {} },
       },
       sensitivity_min: 0,
       sensitivity_max: 100,

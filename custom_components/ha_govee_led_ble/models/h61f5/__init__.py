@@ -131,6 +131,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         lights.groups(5, limit=56, round_up=True),
         rgb=colour,
         brightness=via.set_section_levels,
+        lowest_brightness=0,
         white=white,
         confirm=Read.SEGMENTS,
         confirm_brightness=Read.SEGMENTS,
@@ -202,7 +203,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         same_brightness_is_on=read.exactly_one,
         confirm=ACK,
     )
-    yield spec.device_presets(limit=6, upload=UploadTerms("status", before_write_interval=0.0))
+    yield spec.device_presets(
+        limit=6, scene_sound=via.no_sound, upload=UploadTerms("status", before_write_interval=0.0)
+    )
     yield spec.design(
         unit.menu.palettes(PALETTE, combined=True),
         via.upload_then_start(

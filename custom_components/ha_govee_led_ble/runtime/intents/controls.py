@@ -114,16 +114,15 @@ def _counts_text(counts: Sequence[int]) -> str:
 
 def _one_colour(m: Resolved, colour: Rgb | BulbColours) -> Rgb:
     match colour:
-        case (int(), int(), int()):
-            return colour
+        case (int() as red, int() as green, int() as blue):
+            return red, green, blue
     raise ValueError(f"{m.sku} takes one colour for each segment")
 
 
 def _segment_colour(m: Resolved, segments: Iterable[int], colour: Rgb | BulbColours) -> bytes:
     mask = segment_mask_lsb(segments, m.segments)
-    match colour:
-        case ((_, _, _), _, _) if m.settable_colour.write_bulbs:
-            return m.settable_colour.write_bulbs(colour, mask)
+    if isinstance(colour[0], tuple) and m.settable_colour.write_bulbs:
+        return m.settable_colour.write_bulbs(colour, mask)
     return m.settable_colour.write(_one_colour(m, colour), 0, (0, 0, 0), mask)
 
 

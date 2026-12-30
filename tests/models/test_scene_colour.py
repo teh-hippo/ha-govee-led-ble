@@ -194,7 +194,7 @@ def test_a_lamp_preset_keeps_the_saved_colour_shift() -> None:
         edit = PresetEdit(scene=scene.label)
         white = KelvinRange(2700, 6500, palette_aliases=False)
         stored = partial(intents.preset_scene, model, saved=saved)
-        return edit.prepare(model.device_presets, (), white, 3, stored)[1]
+        return edit.prepare(model.device_presets, (), white, None, 3, stored)[1]
 
     plain, shifted = (
         intents.preset_scene(model, key),

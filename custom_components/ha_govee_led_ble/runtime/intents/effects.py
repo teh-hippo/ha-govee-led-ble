@@ -42,8 +42,9 @@ def _uploaded(m: Resolved, intent: PaintDiy | PaletteDiy | LayeredEffect) -> lis
             route = m.effects[EffectKind.PAINTED]
             if m.paint is not None and m.paint.body is not None:
                 painted = m.paint.body(effect, speed, level, background, background_level, groups)
+                assert m.paint.own_subtype is not None  # stated with the body
                 return [
-                    *FRAGMENTS[route.transfer](effect_bodies.Subtype.native_layers, painted),
+                    *FRAGMENTS[route.transfer](m.paint.own_subtype, painted),
                     _start(m, route, intent),
                 ]
             route = _transferred(m, EffectKind.PAINTED, Transfer.BYTE_INDEX)
@@ -57,14 +58,14 @@ def _uploaded(m: Resolved, intent: PaintDiy | PaletteDiy | LayeredEffect) -> lis
             if m.palette is None or m.palette.own_body(pairs) is not (intent.own_body is not None):
                 raise ValueError("palette settings do not match this controller")
             if intent.own_body is not None:
-                if m.palette.own_subtype is None:
-                    raise ValueError("this lamp does not say what its own palette body travels as")
+                assert m.palette.own_subtype is not None  # the palette is refused without it
                 return [*fragment_byte_indexed(m.palette.own_subtype, intent.own_body), _start(m, route, intent)]
             minimum, maximum = m.palette.colour_bounds(pairs)
             if not minimum <= len(palette) <= maximum:
                 raise ValueError(f"palette must contain {minimum} to {maximum} colours")
             if route.upload_destination or route.transfer is Transfer.COUNTED:
-                slot = _start_code(route, intent) if route.upload_destination else effect_bodies.FIXED_DIY_DESTINATION
+                slot = _start_code(route, intent) if route.upload_destination else route.body_destination
+                assert slot is not None  # a counted route states it
                 body = effect_bodies.counted_upload_palette_diy(pairs, speed, palette, combined=combined, slot=slot)
             else:
                 body = effect_bodies.palette_diy(pairs, speed, palette, combined=combined)

@@ -3,8 +3,9 @@
 from collections.abc import Callable
 from dataclasses import dataclass, field
 
-from .catalogue import Scene
+from .catalogue import Scene, SceneType
 from .geometry import SceneGroupLayout
+from .scenes import SceneOffer
 from .vocab import Evidence, ReadName
 
 
@@ -18,6 +19,15 @@ class SceneGrouping:
     reported_code: Callable[[Scene], int]  # the number its reply gives a scene
     arrange: Callable[[SceneGroupLayout], list[bytes]]
     direction_labels: tuple[str, str] = field(kw_only=True)  # of a group played forwards, and reversed
+    uploaded_types: frozenset[SceneType] = field(kw_only=True)  # the kinds of scene a group takes as an upload
     confirm: Evidence = field(kw_only=True)  # an assignment's
     layout_confirm: Evidence = field(kw_only=True)
     layout_reread: tuple[ReadName, ...] = field(kw_only=True)
+
+    def accepts(self, offered: SceneOffer, scene: Scene) -> bool:
+        """Whether a group can play it: chosen by its code, or uploaded."""
+        return (
+            scene.code > 0
+            and offered.accepts(scene)
+            and (offered.by_selector(scene) or (bool(scene.param) and scene.scene_type in self.uploaded_types))
+        )

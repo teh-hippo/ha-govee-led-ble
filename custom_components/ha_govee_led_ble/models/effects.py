@@ -60,6 +60,8 @@ class EffectRoute:
     fixed_code: int | None = field(default=None, kw_only=True)
     destination_range: tuple[int, int] | None = field(default=None, kw_only=True)
     upload_destination: bool = field(kw_only=True)
+    # The slot a counted body names, where it does not repeat the one it is saved in.
+    body_destination: int | None = field(default=None, kw_only=True)
     upload_reply: LayeredReply = field(kw_only=True)
     confirm_start: bool = field(kw_only=True)
     before_write_interval: float = field(kw_only=True)  # seconds, the first write and the start included
@@ -68,6 +70,11 @@ class EffectRoute:
     # Seconds for layers not started from a preset; a layers editor must state it.
     authored_before_write_interval: float | None = field(default=None, kw_only=True)
     editor: Editor | None = field(default=None, kw_only=True)
+
+    def __post_init__(self) -> None:
+        unnumbered = self.transfer is Transfer.COUNTED and not self.upload_destination
+        if unnumbered is (self.body_destination is None):
+            raise ValueError("a counted upload, and no other, names a slot in its body where it repeats none")
 
     def destination(self, code: int | None) -> int:
         assert self.destination_range is not None

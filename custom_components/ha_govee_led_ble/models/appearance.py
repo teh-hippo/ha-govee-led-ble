@@ -58,6 +58,7 @@ class Appearance:
     edit: Callable[[bytes, AppearanceEdit], bytes]
     activate: Callable[[bytes], list[bytes]]
     upload: UploadTerms = field(kw_only=True)  # an edit's
+    confirm_start: bool = field(kw_only=True)  # an edit's last packet waits for the others to be accepted
     # Unreadable: edits change Home Assistant's copy, which starts as this.
     remembered: Callable[[], bytes] | None = None
     controls: Mapping[str, AppearanceControl] = field(default_factory=dict)

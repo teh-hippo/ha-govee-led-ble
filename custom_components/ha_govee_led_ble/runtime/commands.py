@@ -526,6 +526,7 @@ class Commands:
                     presets,
                     records,
                     model.commands.whites,
+                    model.static_colour.swatches if model.static_colour else None,
                     model.segments,
                     lambda key: intents.preset_scene(model, key, self.saved(intents.Scene(key))),
                 )

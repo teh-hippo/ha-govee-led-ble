@@ -128,6 +128,7 @@ def start_action(
     rearranges: bool,
     button: bool,
     upload: UploadTerms,
+    confirm_start: bool,
 ) -> Action:
     options = (
         Option("breathing_duration", session.minutes, minutes, sets_brightness=False),
@@ -143,4 +144,5 @@ def start_action(
         rearranges=rearranges,
         button=button,
         upload=upload,
+        confirm_start=confirm_start,
     )

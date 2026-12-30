@@ -23,6 +23,7 @@ _FADE = PaletteFamily(
     start_style=0,
     style_label="Style",
     speed_min=1,
+    speed_max=100,
 )
 
 _JUMPING = PaletteFamily(
@@ -38,6 +39,7 @@ _JUMPING = PaletteFamily(
     start_style=0,
     style_label="Style",
     speed_min=1,
+    speed_max=100,
 )
 
 _BREATHE = PaletteFamily(
@@ -53,6 +55,7 @@ _BREATHE = PaletteFamily(
     start_style=0,
     style_label="Style",
     speed_min=1,
+    speed_max=100,
 )
 
 _REST = (
@@ -69,6 +72,7 @@ _REST = (
         start_style=0,
         style_label="Style",
         speed_min=1,
+        speed_max=100,
     ),
     PaletteFamily(
         13,
@@ -83,6 +87,7 @@ _REST = (
         start_style=0,
         style_label="Style",
         speed_min=1,
+        speed_max=100,
     ),
     PaletteFamily(
         11,
@@ -97,6 +102,7 @@ _REST = (
         start_style=0,
         style_label="Style",
         speed_min=1,
+        speed_max=100,
     ),
     PaletteFamily(
         8,
@@ -111,6 +117,7 @@ _REST = (
         start_style=0,
         style_label="Style",
         speed_min=1,
+        speed_max=100,
     ),
     PaletteFamily(
         10,
@@ -125,6 +132,7 @@ _REST = (
         start_style=0,
         style_label="Style",
         speed_min=1,
+        speed_max=100,
     ),
     PaletteFamily(
         9,
@@ -139,12 +147,14 @@ _REST = (
         start_style=0,
         style_label="Style",
         speed_min=1,
+        speed_max=100,
     ),
 )
 
 PALETTE = PaletteSpec(
     families=(_FADE, _JUMPING, _BREATHE, *_REST),
     combined_speed_min=1,
+    combined_speed_max=100,
     combined_max=4,
     default_colours=MUSIC_PALETTE,
     start_effect=0,

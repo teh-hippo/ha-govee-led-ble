@@ -426,7 +426,7 @@ test("a layer template shows only its light's settings and sends each change", a
         { type: "colours", label: "Colours", minimum: 1, maximum: 8 },
         { type: "level", label: "Speed", minimum: 200, maximum: 245 },
         { type: "interval", label: "Brightness", minimum: 0, maximum: 255 },
-        { type: "choice", label: "Direction", options: ["Clockwise", "Anticlockwise"] },
+        { type: "choice", label: "Direction", options: [{ value: "Clockwise", label: "Clockwise" }, { value: "Anticlockwise", label: "Counterclockwise" }] },
       ],
     }];
     target.addEventListener("content-changed", event => {
@@ -445,7 +445,7 @@ test("a layer template shows only its light's settings and sends each change", a
     await field.press("Tab");
   }
   await expect(editor.getByRole("spinbutton", { name: "Lowest" })).toHaveAttribute("max", "90");
-  await editor.getByRole("button", { name: "Anticlockwise" }).click();
+  await editor.getByRole("button", { name: "Counterclockwise" }).click();
   expect(await editor.evaluate(element => (element as HTMLElementTagNameMap["govee-advanced-effect-editor"]).content))
     .toEqual({
       kind: "layered", preset_id: 27, layers: [],

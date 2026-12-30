@@ -47,14 +47,14 @@ def _video_setting(m: Resolved, intent: VideoSettingIntent) -> bytes:
                 raise ValueError("black border must be true or false")
             return video_settings.black_border(enabled)
         case VideoRegister(read, value):
-            control = _control(m, read)
+            control = video_control(m, read)
             if not control.accepts(value):
                 raise ValueError(f"invalid video {read} {value!r}")
             return control.encode(value)
     raise ValueError(f"unknown video setting {intent!r}")
 
 
-def _control(m: Resolved, read: ReadName) -> VideoControl:
+def video_control(m: Resolved, read: ReadName) -> VideoControl:
     offered = (*m.video.controls, *m.video.contract.apart) if m.video is not None else ()
     control = next((item for item in offered if item.read == read), None)
     if control is None:

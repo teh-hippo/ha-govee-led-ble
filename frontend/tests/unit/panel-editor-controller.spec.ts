@@ -327,7 +327,7 @@ test("direct accumulation presets are listed, decoded and remain editable in bot
 
 test.each([["source_fade", "whole"], ["section_fade", "top"]])("%s opens a draft with a fixed target", async (kind, target) => {
   const lamp = device("fade", "TEST");
-  const preset = { id: "template:test:fade", label: `${target} fade`, target, palette: [2, 8], speed: [1, 100], speed_start: 50, flow_rate: [0, 100] };
+  const preset = { id: "template:test:fade", label: `${target} fade`, target, palette: [2, 8], speed: [1, 100], speed_start: 50, flow_rate: [0, 100], flow_rate_label: "Flow rate" };
   lamp.catalogue = decodeModelEffectCatalogue({
     ...testCatalogue(), painted: null, palette: null, layered: null, layer_limits: null, custom_kinds: [kind], fades: [preset], fade_start: preset.id,
   });
@@ -794,7 +794,7 @@ test.each([false, true])("actual music controller uses Bloom style %s through op
   catalogue.music!.modes.unshift({id: "bloom", label: "Bloom"});
   catalogue.music!.start_mode = "bloom";
   catalogue.music!.settings.bloom = {
-    available: true, ...(style ? { style_labels: ["Dynamic", "Soft"] as [string, string] } : {}), calm_default: true, starts_fixed: false, colour: true, colour_default: [255, 0, 0], evidence: "synthetic", palette_size: 7, parameters: {},
+    available: true, ...(style ? { style_labels: ["Dynamic", "Soft"] as [string, string] } : {}), calm_default: true, starts_fixed: false, colour: true, colour_default: [255, 0, 0], palette_size: 7, parameters: {},
   };
   const preview = new PanelPreviewController(model);
   vi.spyOn(preview, "scheduleEdited");

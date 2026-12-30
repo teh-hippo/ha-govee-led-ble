@@ -4,6 +4,7 @@ import pytest
 
 from custom_components.ha_govee_led_ble.models.catalogue import Scene, SceneType
 from custom_components.ha_govee_led_ble.models.product import Operations, Reports
+from custom_components.ha_govee_led_ble.models.scene_groups import SceneGrouping
 from custom_components.ha_govee_led_ble.models.scenes import (
     ALL_LAYERED_OPERATIONS,
     ANY_FORMAT,
@@ -12,6 +13,7 @@ from custom_components.ha_govee_led_ble.models.scenes import (
     SceneRoutes,
     bind_scenes,
 )
+from custom_components.ha_govee_led_ble.models.vocab import ACK
 
 
 @pytest.mark.parametrize("versioned", [False, True])
@@ -32,11 +34,25 @@ def test_layered_groups_require_an_allowed_operation_and_a_selector_or_body(vers
         start=Operations.scene_selector,
         edited_start=None,
     )
-    assert scenes.accepts_group(Scene("Local", 1, SceneType.LAYERED, b""))
-    assert not scenes.accepts_group(Scene("Missing upload", 2, SceneType.LAYERED, b""))
-    assert scenes.accepts_group(Scene("Original", 2, SceneType.LAYERED, b"\x01"))
-    assert scenes.accepts_group(Scene("Versioned", 2, SceneType.LAYERED, b"\x01", scene_format=1)) is versioned
+    groups = SceneGrouping(
+        2,
+        1,
+        2,
+        lambda *_: [],
+        lambda _: b"",
+        lambda scene: scene.code,
+        lambda _: [],
+        direction_labels=("Forwards", "Reversed"),
+        uploaded_types=frozenset({SceneType.LAYERED}),
+        confirm=ACK,
+        layout_confirm=ACK,
+        layout_reread=(),
+    )
+    assert groups.accepts(scenes, Scene("Local", 1, SceneType.LAYERED, b""))
+    assert not groups.accepts(scenes, Scene("Missing upload", 2, SceneType.LAYERED, b""))
+    assert groups.accepts(scenes, Scene("Original", 2, SceneType.LAYERED, b"\x01"))
+    assert groups.accepts(scenes, Scene("Versioned", 2, SceneType.LAYERED, b"\x01", scene_format=1)) is versioned
     for kind in (SceneType.GRAFFITI, SceneType.NATIVE):
         unsupported = Scene("Local", 1, kind, b"")
         assert not scenes.accepts(unsupported)
-        assert not scenes.accepts_group(unsupported)
+        assert not groups.accepts(scenes, unsupported)

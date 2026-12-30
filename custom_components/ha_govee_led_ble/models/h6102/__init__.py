@@ -2,6 +2,7 @@
 
 from collections.abc import Iterator
 
+from ...protocol.writers.effect_bodies import FIXED_DIY_DESTINATION
 from ...protocol.writers.recolour import LAYERED_SCENE, PALETTE_SCENE
 from ..authoring import PALETTE_MUSIC, SAME_FAMILIES
 from ..catalogue import SceneOperation, SceneType
@@ -72,6 +73,7 @@ FOUR_COLOUR_PALETTE = PaletteSpec(
     families=tuple(replace(family, palette_max=4) for family in PALETTE.families),
     default_colours=MUSIC_PALETTE[:4],
     combined_speed_min=0,
+    combined_speed_max=100,
     combined_max=4,
     start_effect=0,
     combined_families=SAME_FAMILIES,
@@ -198,6 +200,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             15,
             rgb=colour,
             brightness=via.set_section_levels if levels else None,
+            lowest_brightness=0 if levels else None,
             confirm=trusted_section,
             confirm_brightness=trusted_section if levels else None,
             white_reach=as_picked,
@@ -333,8 +336,10 @@ def _colour(white: White, *, levels: bool, segmented: bool) -> StaticColour:
             agrees=white_or_its_reported_rgb,
         )
     if segmented:
-        return StaticColour(send_section_rgb, colour_from_section_pages_not_mode_0b, white_or_its_reported_rgb)
-    return StaticColour(send_whole_temperature_flag, flagged(_FLAGGED_WHITES), white_or_its_reported_rgb)
+        return StaticColour(
+            send_section_rgb, colour_from_section_pages_not_mode_0b, white_or_its_reported_rgb, swatches=None
+        )
+    return StaticColour(send_whole_temperature_flag, flagged(_FLAGGED_WHITES), white_or_its_reported_rgb, swatches=None)
 
 
 def _own_editors(unit: Unit, spec: Specification, via: Operations, *, confirm: Observation) -> Iterator[Declaration]:
@@ -379,6 +384,7 @@ def _palettes_without_protocol(unit: Unit, spec: Specification, via: Operations,
             upload_reply="status",
             write_start=via.diy_selector,
             numbered=False,
+            body_destination=FIXED_DIY_DESTINATION,
             confirm_start=False,
             before_write_interval=0.12,
         ),
@@ -430,6 +436,7 @@ def _editors(
             upload_reply="status",
             write_start=via.diy_selector,
             numbered=False,
+            body_destination=FIXED_DIY_DESTINATION,
             confirm_start=False,
             before_write_interval=0.12,
         ),

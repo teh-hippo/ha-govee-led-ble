@@ -38,7 +38,7 @@ class Brightness:
     percent: int
 
 
-type BulbColours = tuple[Rgb, Rgb, Rgb]
+type BulbColours = tuple[Rgb, ...]  # one for each part of a bulb
 
 
 @dataclass(frozen=True)
@@ -53,7 +53,7 @@ class ColourTemp:
 
 @dataclass(frozen=True)
 class SegmentColour:
-    # One write per (segments, colour) group; three colours run down each bulb, top first.
+    # One write per (segments, colour) group; the colours of a bulb's parts run down it, top first.
     groups: tuple[tuple[tuple[int, ...], Rgb | BulbColours], ...]
 
 

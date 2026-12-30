@@ -270,9 +270,9 @@ class BulbEditor extends PaintedStrip {
   private fresh(look: Look, group: Group | undefined): Group["child"] {
     const colours = group && this.colours(group.child);
     if (look === "one" || look === "three") {
-      const [top, middle, bottom] = this.catalogue.grouped_starts!.colours;
+      const [top, ...lower] = this.catalogue.grouped_starts!.colours;
       const first = colours?.[0] ?? (group?.child.kind === "palette" ? group.child.palette[0] : top);
-      return this.still(look === "one" ? [first] : [first, middle, bottom]);
+      return this.still(look === "one" ? [first] : [first, ...lower]);
     }
     const effect = blankCustomEffect("grouped", this.catalogue);
     if (look === "moving" && effect.kind === "grouped") return effect.groups[0].child;

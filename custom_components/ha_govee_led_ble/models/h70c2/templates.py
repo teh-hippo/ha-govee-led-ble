@@ -3,6 +3,7 @@
 from dataclasses import replace
 
 from ...protocol.writers.effect_bodies import QuantitySelection, RandomSelection
+from .. import action_labels
 from ..layer_patterns import changing, coloured, edit_meteor, edit_shower, halves, reverse_meteors
 from ..layered_presets import (
     Choice,
@@ -280,7 +281,8 @@ _STACK = (
 type _Layers = tuple[LayeredLayerSpec, ...]
 type _Palette = tuple[Rgb, ...]
 _CLOCKWISE = "Clockwise"
-_ANTICLOCKWISE = "Anticlockwise"
+_ANTICLOCKWISE = "Anticlockwise"  # saved in effects; shown as the action label
+_TURNS = ((_CLOCKWISE, action_labels.CLOCKWISE), (_ANTICLOCKWISE, action_labels.ANTICLOCKWISE))
 _TWO_WAY = "Two-way"
 
 
@@ -342,7 +344,7 @@ def templates(lights: int) -> tuple[LayeredPreset, ...]:
         _counted(still, 1),
     )
     colours = Colours("Colours", 1, 8, start=MUSIC_PALETTE)
-    turns = Choice("Direction", (_CLOCKWISE, _ANTICLOCKWISE), start=_CLOCKWISE)
+    turns = Choice("Direction", _TURNS, start=_CLOCKWISE)
     meteor_speed = Level("Speed", 200, 255, start=253)
     return tuple(
         LayeredPreset(identifier, name, "effects", TemplateEditor(layers, edit, settings))
@@ -388,7 +390,7 @@ def templates(lights: int) -> tuple[LayeredPreset, ...]:
                 (
                     Colours("Bloom colours", 2, 8, start=MUSIC_PALETTE),
                     Colours("Moving colours", 2, 8, start=MUSIC_PALETTE),
-                    Choice("Direction", (_TWO_WAY, _CLOCKWISE, _ANTICLOCKWISE), start=_TWO_WAY),
+                    Choice("Direction", ((_TWO_WAY, _TWO_WAY), *_TURNS), start=_TWO_WAY),
                 ),
             ),
             (

@@ -71,8 +71,8 @@ export interface DeviceCatalogue {
   brush_colour?: RGB;
   grouped_positions?: number;
   grouped_canvas?: boolean;  // the Canvas edits groups of bulbs, not the whole string
-  /** Where a drawn bulb look starts: its one or three colours, top first, and what lies behind them. */
-  grouped_starts?: { colours: [RGB, RGB, RGB]; background: RGB; still: { speed: number; action: number } };
+  /** Where a drawn bulb look starts: one colour, or one for each part of a bulb, top first, and what lies behind them. */
+  grouped_starts?: { colours: RGB[]; background: RGB; still: { speed: number; action: number } };
   scene_groups?: SceneGroupsCatalogue;
   music: MusicCatalogue | null;
   video: VideoCatalogue | null;
@@ -183,14 +183,14 @@ export interface VideoCatalogue {
   settings: VideoSettingDescriptor[];
 }
 
-/** Colours down one bulb: top, middle and bottom. */
-export type BulbColours = [RGB, RGB, RGB];
+/** Colours down one bulb, one for each part, top first. */
+export type BulbColours = RGB[];
 
 export type BulbLook = "off" | "one" | "three" | "moving" | "drawing";
 
 export interface BulbChoices {
   brush: BulbColours;
-  zones: [string, string, string];
+  zones: string[];
   looks: Record<BulbLook, string>;
 }
 export interface StaticRgbContent {
@@ -276,8 +276,8 @@ export interface DualSectionContent {
 }
 export interface DualSectionPreset { id: string; label: string; speed: Limits; kelvin: Limits; palette: Limits; brightness: Limits; content: DualSectionContent }
 export type FadeTemplate = {
-  id: string; label: string; target: string; palette: Limits; speed: Limits; speed_start: number; flow_rate: Limits;
-  directions?: FadeDirection[]; direction_start?: FadeDirection; direction_labels?: Partial<Record<FadeDirection, string>>; background?: RGB; colourful?: boolean; companions?: string[];
+  id: string; label: string; target: string; palette: Limits; speed: Limits; speed_start: number; flow_rate: Limits; flow_rate_label: string;
+  directions?: FadeDirection[]; direction_start?: FadeDirection; direction_labels?: Partial<Record<FadeDirection, string>>; background?: RGB; colourful?: boolean; colourful_label?: string; companions?: string[];
 };
 export const fadeDirections = ["clockwise", "anticlockwise", "turn_back"] as const;
 export type FadeDirection = typeof fadeDirections[number];
@@ -337,7 +337,7 @@ export interface EffectLayer {
 }
 export type TemplateSetting =
   | { type: "colours" | "level" | "interval"; label: string; minimum: number; maximum: number }
-  | { type: "choice"; label: string; options: string[] };
+  | { type: "choice"; label: string; options: { value: string; label: string }[] };
 export type TemplateSettingValue = RGB[] | number | [number, number] | string;
 export interface LayerTemplate extends CatalogueTemplate { settings: TemplateSetting[] }
 
@@ -426,7 +426,6 @@ export interface MusicSettings {
   starts_fixed: boolean;
   colour_fixed?: boolean;
   colour_targets?: EffectStudioModeOption[];
-  evidence: string | null;
   palette_size: number;
   part_palettes?: Record<string, Record<string, MusicPalette>>;
   palette?: MusicPalette;
@@ -479,6 +478,7 @@ export interface VideoZonesSetting {
   kind: "zones";
   key: string;
   zones: VideoRelativeBrightnessEdge[];
+  zone_labels: Partial<Record<VideoRelativeBrightnessEdge, string>>;
   min: number;
   max: number;
   default: number;

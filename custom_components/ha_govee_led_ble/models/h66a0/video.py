@@ -125,6 +125,7 @@ CONTRAST = VideoControl(
     ),
     _write_contrast,
     partial=True,
+    evidence="hdr_contrast",
 )
 
 
@@ -175,6 +176,7 @@ CALIBRATE_WHITE_BALANCE = Action(
     completion=Completion(_calibration_finished, within=15.0),
     rearranges=False,
     button=True,
+    confirm_start=False,
     upload=None,
 )
 
@@ -187,4 +189,5 @@ NAMES = VideoNames(
     white_balance=None,
     blank_screen="Blank Screen Settings",
     black_border="Black Bar Elimination",
+    edges=("Left", "Top", "Right", "Bottom"),
 )

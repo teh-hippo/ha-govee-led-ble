@@ -75,9 +75,9 @@ def _pair(unit, spec, via, read, *, size=2, grouped=False, page=3, music_only=Fa
     white = via.kelvin(2000, 9000, direct_rgb=RGB_WHITE, palette_aliases=False)
     bars = spec.parts(left=(1, 2), right=(3, 4))
     colour = (
-        StaticColour(_pair_colour, _pair_read, white_or_its_reported_rgb)
+        StaticColour(_pair_colour, _pair_read, white_or_its_reported_rgb, swatches=None)
         if size == 2
-        else white_by_bar(standard_commands.static_colour, bars.members)
+        else white_by_bar(standard_commands.static_colour, bars.members, swatches=None)
     )
     yield spec.layout(lights=size)
     yield spec.light(
@@ -99,6 +99,7 @@ def _pair(unit, spec, via, read, *, size=2, grouped=False, page=3, music_only=Fa
         confirm_brightness=None,
         white_reach=as_picked,
         brightness_reach=as_picked,
+        lowest_brightness=None,
     )
     yield spec.reports(read.mode)
     paged = size != 2

@@ -50,7 +50,7 @@ const whiteBalance: VideoSettingDescriptor = {
 };
 const relativeBrightness: VideoSettingDescriptor = {
   id: "relative_brightness", label: "Relative brightness", kind: "zones",
-  key: "relative_brightness", zones: ["left", "top", "right", "bottom"], min: 1, max: 100, default: 100,
+  key: "relative_brightness", zones: ["left", "top", "right", "bottom"], zone_labels: { left: "Left", top: "Top", right: "Right", bottom: "Bottom" }, min: 1, max: 100, default: 100,
 };
 
 const base: VideoProfileContent = {

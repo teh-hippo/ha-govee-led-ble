@@ -130,10 +130,23 @@ BOX = VideoControl(
     ),
     _box_light,
     partial=False,
+    evidence="hdmi_box_light",
 )
-_INPUT = VideoControl("hdmi_input", "HDMI input", (VideoNumber("hdmi_input", "Input", 1, 1, 4),), _input, partial=False)
+_INPUT = VideoControl(
+    "hdmi_input",
+    "HDMI input",
+    (VideoNumber("hdmi_input", "Input", 1, 1, 4),),
+    _input,
+    partial=False,
+    evidence="hdmi_input",
+)
 _SENSITIVITY = VideoControl(
-    "video_sensitivity", "Sensitivity", (_level("video_sensitivity", "Sensitivity"),), _sensitivity, partial=False
+    "video_sensitivity",
+    "Sensitivity",
+    (_level("video_sensitivity", "Sensitivity"),),
+    _sensitivity,
+    partial=False,
+    evidence="video_sensitivity",
 )
 _STANDARD_COLOURS = ("yellow", "blue", "purple")
 
@@ -146,7 +159,14 @@ def controls(*, hdr: bool) -> tuple[VideoControl, ...]:
         BOX,
         _INPUT,
         _SENSITIVITY,
-        VideoControl("colour_calibration", "Colour calibration", levels, _calibration, partial=False),
+        VideoControl(
+            "colour_calibration",
+            "Colour calibration",
+            levels,
+            _calibration,
+            partial=False,
+            evidence="colour_calibration",
+        ),
     )
 
 
@@ -166,7 +186,12 @@ _HDR_VIDEO = replace(
     carried=(_KEPT_SATURATION,),
     apart=(
         VideoControl(
-            "video_saturation", "Saturation", (_level("saturation", "Saturation"),), _saturation, partial=False
+            "video_saturation",
+            "Saturation",
+            (_level("saturation", "Saturation"),),
+            _saturation,
+            partial=False,
+            evidence="video_saturation",
         ),
     ),
 )
@@ -255,6 +280,7 @@ CALIBRATE_HDR = Action(
     then=("hdr_calibration",),
     rearranges=False,
     button=True,
+    confirm_start=False,
     upload=None,
 )
 
@@ -267,4 +293,5 @@ NAMES = VideoNames(
     white_balance=None,
     blank_screen="Blank Screen Settings",
     black_border="Black Bar Elimination",
+    edges=("Left", "Top", "Right", "Bottom"),
 )

@@ -1,7 +1,7 @@
 """Lamp-owned inventories are independent of the Home Assistant effect library."""
 
 from collections.abc import Callable, Mapping
-from dataclasses import dataclass, field, replace
+from dataclasses import dataclass, field
 from typing import Any
 
 from ..protocol.converters import KelvinRange, Rgb
@@ -55,6 +55,7 @@ class PresetEdit:
         presets: DevicePresets,
         current: tuple[LampPreset, ...],
         white: KelvinRange | None,  # None: the lamp has no white control
+        swatches: KelvinRange | None,  # the whites a picked colour is stored as, on a lamp that does that
         segments: int,
         scene: Callable[[str], StoredScene],
     ) -> tuple[tuple[LampPreset, ...], list[bytes]]:
@@ -63,11 +64,7 @@ class PresetEdit:
         value: PresetValue | None = self.colour
         if self.scene is not None:
             value = scene(self.scene.casefold())
-        if (
-            white
-            and isinstance(self.colour, tuple)
-            and (swatch := replace(white, palette_aliases=True).kelvin_of(self.colour))
-        ):
+        if swatches and isinstance(self.colour, tuple) and (swatch := swatches.kelvin_of(self.colour)):
             value = swatch
         if value is not None:
             if len(current) >= presets.limit:

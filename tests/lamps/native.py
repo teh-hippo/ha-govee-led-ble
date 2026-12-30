@@ -40,7 +40,6 @@ _PART_STATUS = PartStatus(
     query=READ_BY_NAME,
     individual=False,
     remembers_appearance=False,
-    lowest_section_level=0,
     confirm=Read.PARTS,
     restore_order="as listed",
 )
@@ -74,6 +73,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             rgb=SECTIONED if split else None,
             white=part_white,
             brightness=via.set_section_levels if levels else None,
+            lowest_brightness=0 if levels else None,
             confirm=Read.SEGMENTS,
             confirm_brightness=Read.SEGMENTS if levels else None,
             white_reach=as_picked,
@@ -167,7 +167,12 @@ def _accumulation(unit: Unit, spec: Specification, via: Operations, read: Report
         confirm_white=None,
     )
     yield spec.sections(
-        13, confirm=Read.SEGMENTS, confirm_brightness=None, white_reach=as_picked, brightness_reach=as_picked
+        13,
+        confirm=Read.SEGMENTS,
+        confirm_brightness=None,
+        white_reach=as_picked,
+        brightness_reach=as_picked,
+        lowest_brightness=None,
     )
     yield spec.settings(
         via.power_return(

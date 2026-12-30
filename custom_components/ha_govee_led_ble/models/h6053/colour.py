@@ -48,4 +48,4 @@ def agrees(requested: object, observed: object, table: KelvinRange | None) -> bo
     return white_or_its_reported_rgb(requested, observed, table)
 
 
-BARS = StaticColour(static_colour, read, agrees)
+BARS = StaticColour(static_colour, read, agrees, swatches=None)

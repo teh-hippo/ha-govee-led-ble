@@ -58,7 +58,6 @@ PARTS = PartStatus(
     connect=(ConnectRead(Read.PARTS, optional=False, unless_known=False),),
     individual=False,
     remembers_appearance=False,
-    lowest_section_level=0,
     confirm=Read.PARTS,
     restore_order="as listed",
 )

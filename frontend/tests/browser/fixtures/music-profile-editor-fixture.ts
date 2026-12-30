@@ -24,7 +24,7 @@ const catalogue: DeviceCatalogue = {
     settings: {
     separation: {
       available: true, calm_default: false, starts_fixed: false, colour: false,
-      evidence: "fixture", palette_size: 0,
+      palette_size: 0,
       parameters: {
         point: { kind: "number", label: "Point", default: 8, min: 6, max: 12, options: [], counted: true },
         gradient: { kind: "switch", label: "Gradient", default: false, options: [] },
@@ -33,7 +33,7 @@ const catalogue: DeviceCatalogue = {
     },
     fountain: {
       available: true, calm_default: false, starts_fixed: false, colour: false,
-      evidence: "fixture", palette_size: 0,
+      palette_size: 0,
       parameters: {
         direction: { kind: "select", label: "Direction", default: "clockwise",
           options: ["clockwise", "counterclockwise", "two_way"], option_labels: ["Clockwise", "Counterclockwise", "Two-way"] },
@@ -42,7 +42,7 @@ const catalogue: DeviceCatalogue = {
     },
     piano_keys: {
       available: true, calm_default: false, starts_fixed: false, colour: false,
-      evidence: "fixture", palette_size: 0,
+      palette_size: 0,
       parameters: {
         key_count: { kind: "number", label: "Key count", default: 12, min: 8, max: 30, options: [], counted: true },
       },
