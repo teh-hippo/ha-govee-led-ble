@@ -20,7 +20,6 @@ from ..models.vocab import (
     Control,
     Geometry,
     Read,
-    SectionLayout,
     SensorSpec,
     Start,
     part_mask_bits,
@@ -203,19 +202,12 @@ def _installed_lights(geometry: Geometry, data: Any, key: ReplyKey) -> Reply | N
         # The count stays as it was; the nominal count stands in only while none is known.
         return None if key[0] == REPORT else Reply(key, identity={COUNT_FALLBACK: str(geometry.lights or 0)})
     count: int = data.count
-    sections = geometry.sections
-    most = (
-        sections.max_lights or geometry.lights or sections.max_sections * sections.per_section
-        if isinstance(sections, SectionLayout)
-        else geometry.lights
-    )
-    limit = geometry.physical_limit or most
+    limit = geometry.physical_limit
+    if limit is None:  # the lamp's page never takes a count
+        return None
     if key[0] != REPORT:  # setup waits for an answer it asked for, so an odd one is made usable
-        if count < 1:
-            count = geometry.lights or 0
-        elif limit is not None and count > limit and most is not None:
-            count = most
-    if count < 1 or (limit is not None and count > limit):
+        count = min(count, limit) if count > 0 else geometry.lights or 0
+    if not 1 <= count <= limit:
         return None
     domain = Read.PHYSICAL_IC_COUNT.value
     # Observed stays what the lamp said, so an adjusted count never confirms a calibration.

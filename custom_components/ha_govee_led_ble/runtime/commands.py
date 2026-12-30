@@ -649,7 +649,7 @@ class Commands:
                 (m.status.bulk_connect and read in m.status.bulk_connect)
                 or (combined and m.status.bulk_partial and read in m.bulk_domains)
                 or (read == Read.GRADUAL and read in m.status.bulk and read in fresh)
-                or (read == Read.CAMERA_STATUS and not (isinstance(mode, tuple) and mode[0] == "video"))
+                or (step.only_in is not None and not (isinstance(mode, tuple) and mode[0] == step.only_in))
             ):
                 continue
             if not await self.read([Query(read)], poll=poll):

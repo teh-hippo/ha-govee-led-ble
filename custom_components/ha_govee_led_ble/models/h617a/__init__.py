@@ -9,7 +9,7 @@ from ..layered_presets import LayerCounts
 from ..music_replies import described_music
 from ..product import Declaration, Operations, Reports, Specification, Unit, as_picked
 from ..scenes import ALL_LAYERED_OPERATIONS, ANY_FORMAT, FORMAT_ZERO_LAYERED_OPERATIONS, SceneColours
-from ..status import EVERY_SECTION, REREAD_EVERYTHING, Connection, Pacing, Read
+from ..status import EVERY_SECTION, REREAD_EVERYTHING, Addresses, Connection, Pacing, Read
 from ..vocab import (
     RED,
     RGB_WHITE,
@@ -32,6 +32,11 @@ protocols = ("10/1",)
 name_chosen = False
 identity_reads = connect_reads(versions=("firmware", "hardware"))
 connection = Connection(
+    addresses=Addresses(
+        service="00010203-0405-0607-0809-0a0b0c0d1910",
+        write="00010203-0405-0607-0809-0a0b0c0d2b11",
+        read="00010203-0405-0607-0809-0a0b0c0d2b10",
+    ),
     section_pages_report_static_appearance_in_any_mode=True,
     pacing=Pacing(
         identity_interval=0.0,

@@ -8,7 +8,7 @@ from ..identity import Advertised, Decision, as_reported, connect_reads, listed_
 from ..layered_presets import LayerCounts
 from ..product import Declaration, Operations, Reports, Specification, Unit, as_picked
 from ..scenes import ALL_LAYERED_OPERATIONS, ANY_FORMAT, SceneColours
-from ..status import EVERY_SECTION, REREAD_EVERYTHING, Connection, Pacing, Read
+from ..status import EVERY_SECTION, REREAD_EVERYTHING, Addresses, Connection, Pacing, Read
 from ..vocab import (
     ACK,
     RED,
@@ -47,6 +47,11 @@ protocols = ("1/1", "2/1", "3/1", "4/1")
 name_chosen = False
 identity_reads = connect_reads(optional=("wifi_firmware", "wifi_hardware"), versions=("firmware", "hardware"))
 connection = Connection(
+    addresses=Addresses(
+        service="00010203-0405-0607-0809-0a0b0c0d1910",
+        write="00010203-0405-0607-0809-0a0b0c0d2b11",
+        read="00010203-0405-0607-0809-0a0b0c0d2b10",
+    ),
     section_pages_report_static_appearance_in_any_mode=False,
     optional_reads=(Read.BRIGHTNESS, Read.COLOUR_MODE, Read.SEGMENTS, Read.GRADUAL),
     pacing=Pacing(
@@ -254,7 +259,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         )
     yield spec.reports(
         read.mode,
-        read.camera_status(CAMERA_STATUS_SENSOR),
+        read.camera_status(CAMERA_STATUS_SENSOR, only_in="video"),
         read.sections(
             4,
             colour=read.sections_show_white_rgb,

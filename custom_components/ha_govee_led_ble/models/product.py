@@ -407,12 +407,11 @@ class Video:
 @dataclass(frozen=True, slots=True)
 class Lights:
     count: int | None
-    maximum: int | None = None
     strings: ConfiguredStrings | None = None
-    physical_limit: int | None = None
+    physical_limit: int | None = None  # the most a reply may count; None: the lamp reports no count
 
     def groups(self, size: int, *, limit: int, round_up: bool) -> SectionLayout:
-        return SectionLayout(size, limit, round_up, self.maximum)
+        return SectionLayout(size, limit, round_up)
 
 
 @dataclass(frozen=True, slots=True)
@@ -440,6 +439,7 @@ class Installation:
 class CameraReport(Observation):
     name: str = "camera_status"
     spec: SensorSpec  # the camera's sensor
+    only_in: str  # the mode it is read in
 
 
 @dataclass(frozen=True, slots=True, kw_only=True)
@@ -482,8 +482,8 @@ class Reports:
     brightness = Observation("brightness")
 
     @staticmethod
-    def camera_status(spec: SensorSpec) -> CameraReport:
-        return CameraReport(spec=spec)
+    def camera_status(spec: SensorSpec, *, only_in: str) -> CameraReport:
+        return CameraReport(spec=spec, only_in=only_in)
 
     external_music = Observation("external_music")
     light_count = Observation("light_count")  # it says so itself when the count changes
@@ -555,14 +555,11 @@ class Reports:
         """The light count the lamp reported, or 0 before it reports one."""
         return self.physical or 0
 
-    def installed_lights(
-        self, *, nominal: int, maximum: int | None = None, physical_limit: int | None = None
-    ) -> Lights:
+    def installed_lights(self, *, nominal: int, physical_limit: int) -> Lights:
         value = self.physical
-        limit = physical_limit or maximum
-        if value is None or value < 1 or (limit is not None and value > limit):
+        if value is None or not 1 <= value <= physical_limit:
             value = nominal
-        return Lights(value, maximum, physical_limit=physical_limit)
+        return Lights(value, physical_limit=physical_limit)
 
     def strings(
         self,
@@ -571,14 +568,12 @@ class Reports:
         bulbs: int,
         nominal: int,
         reported: range,
-        physical_limit: int | None = None,
+        physical_limit: int,
     ) -> Lights:
-        capacity = max(reported) * bulbs
-        if physical_limit is not None:
-            capacity = min(capacity, physical_limit)
+        capacity = min(max(reported) * bulbs, physical_limit)
         value = self.configured
         length = min(value * bulbs, capacity) if value is not None and value in reported else nominal
-        lights = self.installed_lights(nominal=length, maximum=capacity, physical_limit=physical_limit)
+        lights = self.installed_lights(nominal=length, physical_limit=physical_limit)
         return replace(lights, strings=ConfiguredStrings(bulbs, tuple(counts), max(reported)))
 
 
@@ -697,7 +692,7 @@ class Operations(SceneRoutes):
         bulbs: int,
         nominal: int,
         reported: range,
-        physical_limit: int | None = None,
+        physical_limit: int,
         visible_default: bool,
         enabled_default: bool,
         reported_in: ReadName,
@@ -723,14 +718,14 @@ class Operations(SceneRoutes):
         maximum: int,
         *,
         nominal: int,
+        physical_limit: int,
         spec: ControlSpec,
         confirm: Evidence,
         reread: tuple[ReadName, ...],
     ) -> Installation:
         """Calibrate any count by locating the last light, which a cancel abandons."""
         counts = range(minimum, maximum + 1)
-        count = self.reports.physical
-        lights = Lights(count if count in counts else nominal, maximum)
+        lights = self.reports.installed_lights(nominal=nominal, physical_limit=physical_limit)
         return Installation(
             lights,
             counts,
@@ -1233,7 +1228,7 @@ class Resolved:
         layout = self.layout
         count = self.sections.count if self.sections else _WHOLE_LAMP
         if isinstance(count, Lights):
-            count = count.groups(1, limit=count.maximum or _known(count.count), round_up=True)
+            count = count.groups(1, limit=count.physical_limit or _known(count.count), round_up=True)
         if layout is None:
             return Geometry(count)
         return Geometry(count, layout.count, layout.strings, layout.physical_limit)
@@ -1533,8 +1528,9 @@ class Resolved:
     def recovery_settings(self) -> tuple[ConnectRead, ...]:
         unrecovered = {route.name for route in self.setting_operations if not route.recover}
         required = {self.control_spec(route.name).read for route in self.setting_operations if route.required}
+        modes: dict[ReadName, str] = {Read.CAMERA_STATUS: self._camera.only_in} if self._camera else {}
         return tuple(
-            ConnectRead(read, optional=read not in required, unless_known=False)
+            ConnectRead(read, optional=read not in required, unless_known=False, only_in=modes.get(read))
             for read in self.setting_reads
             if read not in unrecovered
         )

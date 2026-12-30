@@ -1,7 +1,9 @@
 """Product discovery must find conditional features without offering them prematurely."""
 
 from collections.abc import Iterator
-from dataclasses import replace
+from dataclasses import fields, replace
+
+import pytest
 
 from custom_components.ha_govee_led_ble.models.identity import connect_reads
 from custom_components.ha_govee_led_ble.models.product import (
@@ -20,7 +22,7 @@ from custom_components.ha_govee_led_ble.models.scenes import (
     SceneRoutes,
     bind_scenes,
 )
-from custom_components.ha_govee_led_ble.models.status import Read
+from custom_components.ha_govee_led_ble.models.status import Connection, Read
 from custom_components.ha_govee_led_ble.protocol.advertisement import ProtocolId
 from custom_components.ha_govee_led_ble.runtime.identity import Identity
 from tests.identified import resolve_for, synthetic
@@ -83,6 +85,7 @@ def _installed(unit: Unit, spec: Specification, via: Operations, read: Reports) 
         1,
         20,
         nominal=20,
+        physical_limit=20,
         spec=LIGHT_COUNT,
         confirm=Read.PHYSICAL_IC_COUNT,
         reread=(Read.POWER, Read.COLOUR_MODE, Read.SEGMENTS),
@@ -158,3 +161,9 @@ def test_scenes_confirmed_by_an_observation_stay_hashable() -> None:
     flagged = replace(Reports.mode, flagged=False)
     assert hash(listed(flagged)) == hash(listed(replace(Reports.mode, flagged=False)))
     assert not flagged.flagged
+
+
+def test_a_lamp_must_state_its_bluetooth_addresses() -> None:
+    stated = {field.name: getattr(PLAIN, field.name) for field in fields(PLAIN) if field.name != "addresses"}
+    with pytest.raises(TypeError, match="addresses"):
+        Connection(**stated)

@@ -44,6 +44,7 @@ from custom_components.ha_govee_led_ble.protocol.transport import (
     BYTE_INDEX_UPLOAD_PREFIX,
     COMMAND_PREFIX,
     COUNTED_UPLOAD_PREFIX,
+    ENCRYPTION_UUID,
     QUERY_PREFIX,
     fragment_byte_indexed,
     uploads,
@@ -75,7 +76,18 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
 )
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from custom_components.ha_govee_led_ble.runtime.trace import Trace
-from tests.fake_lamp import ADDRESS, WRITE_UUID, Domain, FakeClient, Lamp, Speaks, advertisement, frame, heard, lamp_for
+from tests.fake_lamp import (
+    ADDRESS,
+    WRITE_UUID,
+    Domain,
+    FakeClient,
+    Lamp,
+    Speaks,
+    advertisement,
+    frame,
+    heard,
+    lamp_for,
+)
 from tests.identified import answered_within, resolve_for
 from tests.lamps import BORDER_VIDEO, DIRECT_VIDEO, HRGBIC, HVIDEO, PARTS
 from tests.lamps.colour import SECTIONED
@@ -174,7 +186,7 @@ def _counted(unit, spec, via, read, *, fixed=False, capacity=20):
     yield spec.upload_answered_after_last_packet(seconds=6.0, packets=100)
     if fixed:
         nominal = 50 if unit.firmware.at_least("1.00.00") else 30
-        lights = read.installed_lights(nominal=nominal, maximum=nominal)
+        lights = read.installed_lights(nominal=nominal, physical_limit=nominal)
         yield spec.reports(read.music(described_music))
         yield spec.music(
             strip_music,
@@ -229,6 +241,7 @@ def _counted(unit, spec, via, read, *, fixed=False, capacity=20):
             1,
             capacity,
             nominal=capacity,
+            physical_limit=capacity,
             spec=LIGHT_COUNT,
             confirm=Read.PHYSICAL_IC_COUNT,
             reread=(Read.POWER, Read.COLOUR_MODE, Read.SEGMENTS),
@@ -2006,6 +2019,34 @@ async def test_every_failure_closes_the_client(device, lamp, where, error, stale
     assert not device.link.connected
     assert client.cache_cleared == stale
     assert device.state.field("power").requested is None  # nothing was delivered
+
+
+@pytest.mark.parametrize(
+    ("offered", "confirmed"),
+    [
+        (("write-without-response",), False),
+        (("write", "write-without-response"), False),
+        (("write",), True),
+    ],
+)
+async def test_writes_ask_for_confirmation_only_when_the_lamp_takes_no_other_kind(
+    device, lamp, offered, confirmed
+) -> None:
+    lamp.write_properties = offered
+    await device.refresh()
+    assert await device.submit(Power(True))
+    assert set(lamp.clients[-1].confirmed) == {confirmed}
+    assert device.link.write_evidence()["response"] is confirmed
+
+
+@pytest.mark.parametrize("wrong", ["service", "write", "read"])
+async def test_the_link_uses_only_the_addresses_the_lamp_states(hass, device, lamp, wrong) -> None:
+    connection = device.model.connection
+    stated = replace(connection, addresses=replace(connection.addresses, **{wrong: ENCRYPTION_UUID}))
+    device = heard(Device(hass, ADDRESS, replace(device.model, connection=stated)))
+    with pytest.raises(BleakCharacteristicNotFoundError):
+        await device.refresh()
+    assert not lamp.written
 
 
 async def test_stale_service_cleanup_and_late_disconnect_do_not_interrupt_reconnection(device, lamp) -> None:

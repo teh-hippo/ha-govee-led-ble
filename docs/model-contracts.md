@@ -15,6 +15,7 @@ How to represent behaviour already [proven from the reference](evidence.md).  Th
   unless `bulk_partial=True`, which leaves missing fields unchanged.
   Where one request gives identity and state together, use `bulk_connect` and `identity_reads = connect_reads(versions=())`.
   Where one value is spread over several records, `OwnProtocol.gathered` puts it together.
+- **Camera status:** `read.camera_status` states the mode it is read in.
 - **Polling:** `read.polled` states what a held connection asks for again, and when.
 - **After power changes outside:** the lamp names what to read again.
 - **Confirmation:** each lamp states it for every control.  Prefer a read the lamp answers.  Use `ACK` for write-only values,

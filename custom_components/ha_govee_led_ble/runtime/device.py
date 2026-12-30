@@ -44,6 +44,7 @@ class Device:
             self._lost,
             model.pacing.idle_release,
             self._subscribed,
+            addresses=model.connection.addresses,
             handshake_timeout=model.pacing.handshake,
             latch=EncryptionLatch() if latch is None else latch,
         )

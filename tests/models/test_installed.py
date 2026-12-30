@@ -23,7 +23,6 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
 from custom_components.ha_govee_led_ble.runtime.status import reply_keys
 from tests.fake_lamp import ADDRESS, Domain, heard
 from tests.identified import resolve_for
-from tests.models import factory_lights
 
 
 @pytest.mark.parametrize("sku", ["H605C", "H6097", "H6099", "H66A0"])
@@ -87,7 +86,7 @@ def test_h6127_sends_a_sketch_of_300_frames_as_the_app_numbers_them() -> None:
     assert [key is not None for key in reply_keys(model, written)[:300]] == [False] * 299 + [True]
 
 
-UNREADABLE_LARGE_COUNT = {"H1A42", "H1A43", "H1AB2", "H612A", "H61E5", "H61F5", "H7046"}
+UNREADABLE_LARGE_COUNT = {"H1A42", "H1A43", "H1AB2", "H612A", "H61E5", "H61F5", "H7046", "H705A", "H705F"}
 COUNTING = sorted(sku for sku, model in MODELS.items() if Read.PHYSICAL_IC_COUNT in model.required_reads)
 
 
@@ -124,7 +123,7 @@ async def test_output_sections_size_only_the_current_read(hass, lamp, quick_read
         assert evidence is not None and isinstance(evidence["field_revisions"], dict)
         assert str(("colour", records)) in evidence["field_revisions"]
         assert str(("colour", records + 1)) not in evidence["field_revisions"]
-        assert (device.identity.current.lights, device.identity.current.segments) == (20, 10)
+        assert (device.identity.current.lights, device.identity.current.segments) == (20 + second, 10)
         last_page = await device.commands.read([Query(Read.SEGMENTS, (records + 3) // 4)], once=True)
         assert ("colour", records) in last_page
         assert ("colour", records + 1) not in last_page
@@ -234,8 +233,7 @@ async def test_count_change_stops_remaining_appearance_writes(hass, lamp, monkey
 async def test_an_odd_installed_count_does_not_block_setup(hass, setup_entry, lamp, quick_reads, reported) -> None:
     speaks = lamp.speaks
     unreadable = reported >= 0x1000 and speaks.model.sku in UNREADABLE_LARGE_COUNT
-    limit = 0x7FFF if speaks.model.sku == "H8604" else factory_lights(speaks.model)
-    expected = limit if reported > 0 and not unreadable else speaks.lights
+    expected = speaks.model.geometry.physical_limit if reported > 0 and not unreadable else speaks.lights
     sections = speaks.model.geometry.sections
     lamp.white_balance_position = b"\x01"  # the HDMI-free video lamps report a position before setup completes
     lamp.versions[Domain.physical_ic_count] = reported.to_bytes(2, signed=True)

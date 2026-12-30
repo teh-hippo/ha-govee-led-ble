@@ -52,7 +52,7 @@ from custom_components.ha_govee_led_ble.runtime import intents
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from tests.fake_lamp import mode_colours
 from tests.frames import frame
-from tests.models import factory_lights, supports_static_restore
+from tests.models import supports_static_restore
 from tests.templates import templates
 
 _SEGMENT_CAPABILITIES = {
@@ -60,7 +60,7 @@ _SEGMENT_CAPABILITIES = {
     Capability.SEGMENT_BRIGHTNESS,
     Capability.SEGMENT_COLOUR_TEMP,
 }
-_MUSIC_LIGHTS = (1, 15, 29, 30, 31, 200)  # either side of where strips change their sums, and both ends
+_MUSIC_LIGHTS = (1, 15, 29, 30, 31, 200, 0xFFF)  # either side of where strips change their sums, and both ends
 _INTEGRATION = Path(__file__).parents[2] / "custom_components/ha_govee_led_ble"
 _STRINGS = _INTEGRATION / "strings.json"
 _TRANSLATIONS = _INTEGRATION / "translations/en.json"
@@ -120,10 +120,11 @@ def _recipes(model: Resolved) -> list[str]:
     if isinstance(sections, SectionLayout):
         if sections.per_section < 1 or sections.max_sections < 1:
             errors.append("section layout needs positive per_section and max_sections")
-        if sections.max_lights is not None and sections.max_lights < 1:
-            errors.append("section layout max_lights must be positive")
         if not has_lights and not (lights is None and Read.PHYSICAL_IC_COUNT in model.product.required_reads):
             errors.append("section layout needs a positive nominal light count")
+    counted = Read.PHYSICAL_IC_COUNT in model.product.required_reads or model.status.reports_light_count
+    if counted and not model.geometry.physical_limit:
+        errors.append("a lamp that counts its lights states the most it may count")
     if any(callable(design.editor.choices) for design in model.designs) and not has_lights:
         errors.append("layered recipe needs a positive light count")
     return errors
@@ -343,7 +344,7 @@ def _controls(model: Resolved) -> list[str]:
         if write_op != query_op:
             errors.append(f"gradual write opcode 0x{write_op:02x} does not match gradual query opcode 0x{query_op:02x}")
     if Control.LIGHT_COUNT in model.controls and (
-        not isinstance(model.geometry.sections, SectionLayout) or factory_lights(model) < 1
+        not isinstance(model.geometry.sections, SectionLayout) or not model.geometry.lights
     ):
         errors.append("light count control needs a section layout and a positive factory light count")
     if any(action.recounts for action in model.actions) and (
@@ -359,7 +360,7 @@ def _controls(model: Resolved) -> list[str]:
             or strings is None
             or min(strings.counts) < 1
             or strings.per_string < 1
-            or max(strings.counts) * strings.per_string > factory_lights(model)
+            or max(strings.counts) * strings.per_string > (model.geometry.physical_limit or 0)
             or sum(
                 ConnectRead(read, optional=False, unless_known=False) in model.identity_reads
                 for read in (Read.CONFIGURED_STRINGS, Read.PHYSICAL_IC_COUNT)

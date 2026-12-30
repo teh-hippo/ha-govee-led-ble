@@ -10,7 +10,7 @@ from ..layered_presets import LayerCounts
 from ..music_replies import described_music
 from ..product import Declaration, Operations, Reports, Specification, Unit, as_picked
 from ..scenes import EVERY_SCENE_OPERATION, SceneColours
-from ..status import EVERY_SECTION, REREAD_EVERYTHING, Connection, Pacing, Read
+from ..status import EVERY_SECTION, REREAD_EVERYTHING, Addresses, Connection, Pacing, Read
 from ..vocab import (
     ACK,
     RED,
@@ -35,6 +35,11 @@ protocols = ("1/1", "2/1")
 name_chosen = False
 identity_reads = connect_reads(query="physical_ic_count", versions=("firmware", "hardware"))
 connection = Connection(
+    addresses=Addresses(
+        service="00010203-0405-0607-0809-0a0b0c0d1910",
+        write="00010203-0405-0607-0809-0a0b0c0d2b11",
+        read="00010203-0405-0607-0809-0a0b0c0d2b10",
+    ),
     section_pages_report_static_appearance_in_any_mode=True,
     pacing=Pacing(
         identity_interval=0.0,
@@ -82,6 +87,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         1,
         36,
         nominal=36,
+        physical_limit=36,
         spec=LIGHT_COUNT_CONTROL,
         confirm=Read.PHYSICAL_IC_COUNT,
         reread=(Read.POWER, Read.COLOUR_MODE, Read.SEGMENTS),

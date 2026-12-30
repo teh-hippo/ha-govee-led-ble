@@ -8,7 +8,7 @@ from ..identity import Advertised, Decision, as_reported, connect_reads, listed_
 from ..layered_presets import LayerCounts
 from ..product import Declaration, Operations, Reports, Specification, Unit, as_picked
 from ..scenes import ALL_LAYERED_OPERATIONS, ANY_FORMAT, SceneColours
-from ..status import EVERY_SECTION, REREAD_EVERYTHING, Connection, Pacing, Read
+from ..status import EVERY_SECTION, REREAD_EVERYTHING, Addresses, Connection, Pacing, Read
 from ..vocab import (
     ACK,
     RED,
@@ -43,6 +43,11 @@ identity_reads = connect_reads(
 )
 # Its mode reply carries the zone levels too, so an earlier separate reading must not stand in for them.
 connection = Connection(
+    addresses=Addresses(
+        service="00010203-0405-0607-0809-0a0b0c0d1910",
+        write="00010203-0405-0607-0809-0a0b0c0d2b11",
+        read="00010203-0405-0607-0809-0a0b0c0d2b10",
+    ),
     section_pages_report_static_appearance_in_any_mode=False,
     fresh_only=frozenset({Read.RELATIVE_BRIGHTNESS}),
     pacing=Pacing(
@@ -83,7 +88,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
     wait_on_1x = 0.12 if unit.hardware_1x else 0.0
     wait_on_1x_or_2_01 = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
-    lights = read.installed_lights(nominal=100)
+    lights = read.installed_lights(nominal=100, physical_limit=32767)
 
     yield spec.layout(lights=lights)
     yield spec.colour_pieces(14)
@@ -238,7 +243,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
     yield spec.reports(
         read.mode,
-        read.camera_status(CAMERA_STATUS_SENSOR),
+        read.camera_status(CAMERA_STATUS_SENSOR, only_in="video"),
         read.sections(
             4,
             colour=read.steady_reply_fills_sections_white,

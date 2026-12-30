@@ -10,9 +10,6 @@ from enum import StrEnum
 from . import load_generated_class
 
 Framing = load_generated_class("framing", "Framing")
-LIGHT_SERVICE_UUID = "00010203-0405-0607-0809-0a0b0c0d1910"
-WRITE_UUID = "00010203-0405-0607-0809-0a0b0c0d2b11"
-READ_UUID = "00010203-0405-0607-0809-0a0b0c0d2b10"
 ENCRYPTION_UUID = "00010203-0405-0607-0809-0a0b0c0d2b12"
 
 FRAME_SIZE = 20  # every frame, either way, ends with the XOR of the bytes before it

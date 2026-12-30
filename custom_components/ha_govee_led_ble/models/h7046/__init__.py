@@ -10,7 +10,7 @@ from ..layered_presets import LayerCounts
 from ..music_replies import described_music
 from ..product import Declaration, Operations, Reports, Specification, Unit, as_picked
 from ..scenes import EVERY_SCENE_OPERATION, SceneColours
-from ..status import EVERY_SECTION, REREAD_EVERYTHING, Connection, Pacing, Read
+from ..status import EVERY_SECTION, REREAD_EVERYTHING, Addresses, Connection, Pacing, Read
 from ..vocab import (
     RED,
     RGB_WHITE,
@@ -37,6 +37,11 @@ protocols = ("1/1", "1/2", "1/3")
 name_chosen = False
 identity_reads = connect_reads(versions=())
 connection = Connection(
+    addresses=Addresses(
+        service="00010203-0405-0607-0809-0a0b0c0d1910",
+        write="00010203-0405-0607-0809-0a0b0c0d2b11",
+        read="00010203-0405-0607-0809-0a0b0c0d2b10",
+    ),
     section_pages_report_static_appearance_in_any_mode=False,
     bulk_connect=(Read.POWER_ON_BEHAVIOUR, Read.PHYSICAL_IC_COUNT, Read.SEGMENTS),
     pacing=Pacing(
@@ -78,7 +83,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.upload_answered_after_last_packet(seconds=6.0, packets=100)
     yield spec.brush(RED)
     wait_on_1x_or_2_01 = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
-    lights = read.installed_lights(nominal=1100)
+    lights = read.installed_lights(nominal=1100, physical_limit=0xFFF)
 
     white = (
         via.kelvin(1000, 10000, direct_rgb=RGB_WHITE, palette_aliases=False)
@@ -103,7 +108,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         blank=BLANK_LAYER,
         fill_patterns=FILL_PATTERNS,
         move_distance=MOVE_DISTANCE,
-        editor_lights=read.installed_lights(nominal=20).count,  # until the lamp reports its own count
+        # 20 until the lamp reports its own count.
+        editor_lights=read.installed_lights(nominal=20, physical_limit=0xFFF).count,
         brightness_orders=(
             "Brightest to Darkest",
             "Brightest, Darkest, Brightest",

@@ -6,7 +6,7 @@ from ...protocol.writers.effect_bodies import composed_scene
 from ..identity import Advertised, Decision, as_reported, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit, as_picked
 from ..scenes import EVERY_SCENE_OPERATION, SceneColours
-from ..status import EVERY_SECTION, Connection, Pacing, PartStatus, Read, ReadName
+from ..status import EVERY_SECTION, Addresses, Connection, Pacing, PartStatus, Read, ReadName
 from ..vocab import (
     READ_BY_NAME,
     RED,
@@ -55,6 +55,11 @@ def _mode_when_on(on: bool) -> tuple[ReadName, ...]:
 
 identity_reads = connect_reads(versions=("firmware", "hardware"))
 connection = Connection(
+    addresses=Addresses(
+        service="00010203-0405-0607-0809-0a0b0c0d1910",
+        write="00010203-0405-0607-0809-0a0b0c0d2b11",
+        read="00010203-0405-0607-0809-0a0b0c0d2b10",
+    ),
     section_pages_report_static_appearance_in_any_mode=False,
     power_refresh=_mode_when_on,
     pacing=Pacing(

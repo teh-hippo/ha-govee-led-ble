@@ -90,11 +90,21 @@ class Pacing:
     handshake: float
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class Addresses:
+    """The Bluetooth service that controls the lamp, and where in it to write and to listen."""
+
+    service: str
+    write: str
+    read: str
+
+
 @dataclass(frozen=True, slots=True)
 class Connection:
     # Section and part fields set the static baseline in any mode.
     section_pages_report_static_appearance_in_any_mode: bool
     pacing: Pacing
+    addresses: Addresses = field(kw_only=True)
     power_refresh: PowerRefresh = field(kw_only=True)  # what is read after the lamp was switched
     bulk_connect: BulkReads = ()
     optional_reads: tuple[ReadName, ...] = ()
@@ -119,6 +129,7 @@ class ConnectRead:
     optional: bool
     reply_interval: float | None = None  # wait for the opcode, not a usable identity value; repeat while connected
     unless_known: bool = field(kw_only=True)  # asked again only while an earlier read of the same value went unanswered
+    only_in: str | None = None  # the mode the lamp must report first
 
 
 class Clock(StrEnum):
