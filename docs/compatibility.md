@@ -153,6 +153,7 @@ H60A1, H60A4, H60A6, H60B0, H60B2, H6199, H66A0, H7020, H7025, H7029, H7046, H70
 Scene uploads on these lamps, except H70B1, wait 120 ms before each packet on hardware 1.x and 2.01; most layered and painted uploads wait on 1.x.
 Layered effects built from scratch on H7020 and H7029 do not wait; their templates do on 1.x.
 Layered uploads on H6042, H6046, H6053, H6072, H6076 and H607C wait on 1.x and 2.01.
+Painted uploads on H607C, H705A and H705F wait on 1.x and 2.01.
 H1771's two-section editor starts with both sections on, each breathing at 1700 K.
 H605C, H6097 and H6099 no longer offer a camera position setting, which the reference does not offer for them.
 H6199, H605C and H8604 music effects start with the style last used, and on H605C and H8604 the colour too.
