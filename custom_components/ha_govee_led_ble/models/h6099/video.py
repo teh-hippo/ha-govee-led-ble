@@ -1,5 +1,6 @@
 """Video as the H6099 takes it."""
 
+from ..status import exactly_one
 from ..video import AreaNames, VideoNames, WhiteBalanceScale, capture_region_video
 from ..vocab import (
     BlankDetection,
@@ -18,6 +19,7 @@ VIDEO = capture_region_video(
     start_sound=False,
     remembers=True,
     partial_edits=True,
+    sound_is_on=exactly_one,
 )
 WHITE_BALANCE = WhiteBalanceScale(
     scale=range(1, 101),

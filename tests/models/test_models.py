@@ -2419,7 +2419,7 @@ def test_configured_strings_resolves_the_layout_without_a_physical_count(variabl
             reported=range(1, 3),
             physical_limit=30,
             odd_count=capped_or_normal,
-            title="configured_strings",
+            title="number_of_light_strings",
             visible_default=True,
             enabled_default=True,
             reported_in=Read.CONFIGURED_STRINGS,

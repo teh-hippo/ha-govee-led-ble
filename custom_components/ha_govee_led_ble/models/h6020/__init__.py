@@ -91,8 +91,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         power_is_on=read.exactly_one,
         combined_power_is_on=read.not_zero,
     )
-    yield spec.part("top", 0, power=via.part_switch)
-    yield spec.part("base", 1, power=via.part_switch)
+    yield spec.part("top", 0, title="light_body", power=via.part_switch)
+    yield spec.part("base", 1, title="base", power=via.part_switch)
     yield individual_switches(
         remembers_appearance=False,
         confirm=ACK,

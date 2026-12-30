@@ -161,8 +161,8 @@ Choose **Paint** instead to colour individual positions.
 Choose **Canvas layers and frames** for Graffiti: up to five painted layers, shown together or in turn, each with its own motion, speed and brightness.
 Each canvas row is one ring, from the centre outwards.
 Frames last 0.1 to 0.9 seconds in tenths, or 1 to 30 whole seconds.
-On H60A6 protocols 1/2, 1/3 and 1/4, the ring's sections take colour, and on 1/3 and 1/4 colour temperature.
-The panel's brightness slider adjusts the whole lamp.  Home Assistant also shows one for the ring, but using it gives an error.
+On H60A6 protocols 1/2, 1/3 and 1/4, the sections of Back light take colour, and on 1/3 and 1/4 colour temperature.
+The brightness slider of Main light adjusts the whole lamp.  Home Assistant also shows one for Back light, but using it gives an error.
 To dim sections, use the [`set_segment_brightness` action](../README.md#automation-actions).
 
 H60B0 offers the lamp's own Basic effects as fades, depending on its controller.
@@ -208,7 +208,7 @@ and **Canvas → Effect per bulb** gives bulbs their own effects.  Canvases of 2
 
 The H705F Govee Permanent Outdoor Lights 2 (150 ft) is a string of RGB and white lights for mounting along eaves.
 Nine strings of 12 lights form up to 27 colour sections.  Use **Paint** for individual lights, or **Canvas** for static section colours.
-The **Gradual** switch blends neighbouring sections.
+The **Gradient** switch blends neighbouring sections.
 The **Splicing brightness settings** configuration select chooses Fixed brightness or Smart brightness, independently of the light's brightness level.
 Where the light reports a compatible controller and layout, choose **Multi-Layered → Scene groups** in Effect Studio to run a built-in scene on each group at the same time.
 Choose a scene for every reported group.  The list uses the lamp's scene groups, not its 27 colour sections, and saved assignments stay in Home Assistant.

@@ -95,6 +95,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         power_is_on=read.exactly_one,
     )
     yield bars.controls(
+        titles={"left_bar": "left_bar", "right_bar": "right_bar"},
         power=via.bar_switch(left_bar=0, right_bar=4),
         rgb=via.fill_sections,
         brightness=via.set_section_levels,

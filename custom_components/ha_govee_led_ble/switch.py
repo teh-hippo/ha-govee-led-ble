@@ -85,7 +85,7 @@ class GoveePartSwitch(GoveeEntity, SwitchEntity):
     def __init__(self, coordinator: GoveeCoordinator, part: Part) -> None:
         super().__init__(coordinator)
         self._part = part
-        self._attr_translation_key = f"{part.key}_enabled"
+        self._attr_translation_key = f"{part.title}_enabled"
         self._attr_unique_id = f"{self.addr}_{part.key}_enabled"
 
     @property

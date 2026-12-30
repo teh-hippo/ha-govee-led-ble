@@ -207,7 +207,7 @@
       }
     },
     "swap_light_bars": {
-      "name": "Swap light bars",
+      "name": "Switch light bar positions",
       "description": "Swap the light bars' relative positions and refresh their appearance."
     },
     "paint_segments": {
@@ -431,20 +431,32 @@
       "top": {
         "name": "Top"
       },
+      "light_body": {
+        "name": "Light body"
+      },
+      "ripple_light": {
+        "name": "Ripple Light"
+      },
+      "nebula_light": {
+        "name": "Nebula Light"
+      },
       "middle": {
         "name": "Middle"
       },
-      "side": {
-        "name": "Side"
+      "sidelight": {
+        "name": "Sidelight"
       },
       "bottom": {
         "name": "Bottom"
       },
-      "source_0": {
-        "name": "Main"
+      "lower_light": {
+        "name": "Lower Light"
       },
-      "source_1": {
-        "name": "Back"
+      "night_light": {
+        "name": "Night Light"
+      },
+      "wall_washing_light": {
+        "name": "Wall-washing Light"
       },
       "left_bar": {
         "name": "Left light bar"
@@ -455,17 +467,17 @@
       "projection": {
         "name": "Projection"
       },
-      "pole": {
-        "name": "Pole"
+      "strip_light": {
+        "name": "Strip Light"
       },
       "base": {
         "name": "Base"
       },
-      "panel": {
-        "name": "Panel"
+      "main_light": {
+        "name": "Main light"
       },
-      "ring": {
-        "name": "Ring"
+      "back_light": {
+        "name": "Back light"
       }
     },
     "number": {
@@ -478,22 +490,22 @@
         "unit_of_measurement": "min"
       },
       "flicker_speed": {
-        "name": "Flicker speed"
+        "name": "Blink speed"
       },
       "movement_speed": {
-        "name": "Movement speed"
+        "name": "Orbit speed"
       },
       "aurora_flow_speed": {
-        "name": "Aurora flow speed"
+        "name": "Aurora Flow Rate"
       },
       "aurora_effect_speed": {
-        "name": "Aurora effect speed"
+        "name": "Aurora Change Speed"
       },
       "speaker_volume": {
         "name": "Speaker volume"
       },
       "low_blue_light": {
-        "name": "Low blue light level"
+        "name": "Blu-ray Ratio"
       },
       "light_count": {
         "name": "Light count"
@@ -504,7 +516,7 @@
     },
     "select": {
       "aurora_change_type": {
-        "name": "Aurora change type",
+        "name": "Aurora Change Mode",
         "state": {
           "gradient": "Gradient",
           "breathe": "Breathe",
@@ -515,8 +527,8 @@
       "aurora_channels": {
         "name": "Aurora channels",
         "state": {
-          "unified": "Unified",
-          "split": "Split"
+          "unified": "Basic",
+          "split": "Advanced"
         }
       },
       "white_noise": {
@@ -556,17 +568,24 @@
           "smart": "Smart brightness"
         }
       },
-      "bulb_count": {
-        "name": "Bulb count",
+      "string_sets": {
+        "name": "Number of light strings",
         "state": {
-          "8": "8",
-          "16": "16",
-          "23": "23",
-          "24": "24"
+          "8": "1 string (8 bulbs)",
+          "16": "2 strings (8 + 8 bulbs)",
+          "23": "2 strings (8 + 15 bulbs)",
+          "24": "3 strings (8 + 8 + 8 bulbs)"
         }
       },
-      "configured_strings": {
-        "name": "Configured strings",
+      "number_of_light_strings": {
+        "name": "Number of light strings",
+        "state": {
+          "1": "1",
+          "2": "2"
+        }
+      },
+      "number_of_segments": {
+        "name": "Settings of Number of Segments",
         "state": {
           "1": "1",
           "2": "2",
@@ -580,7 +599,7 @@
         }
       },
       "curtain_direction": {
-        "name": "Curtain direction",
+        "name": "Switch Installation Direction",
         "state": {
           "right": "Right",
           "left": "Left"
@@ -607,7 +626,7 @@
         }
       },
       "camera_position": {
-        "name": "Camera position",
+        "name": "Camera installation location",
         "state": {
           "top": "Top",
           "bottom": "Bottom"
@@ -621,15 +640,15 @@
         }
       },
       "power_on_behaviour": {
-        "name": "Power-on behaviour",
+        "name": "Power-off Memory",
         "state": {
-          "previous": "Previous state",
-          "on": "On",
-          "off": "Off"
+          "previous": "Stay in the status before powering off",
+          "on": "Stay On",
+          "off": "Stay Off"
         }
       },
       "local_sound": {
-        "name": "Local sound",
+        "name": "Music Library",
         "state": {
           "deep_sea": "Deep Sea",
           "starry_sky": "Starry Sky",
@@ -672,16 +691,16 @@
         "name": "Disconnect speaker"
       },
       "forget_phone": {
-        "name": "Forget phone"
+        "name": "Forget This Device"
       },
       "refresh_installation": {
-        "name": "Refresh installation"
+        "name": "Refreshing Light Segment"
       },
       "calibrate_white_balance": {
         "name": "Calibrate white balance"
       },
       "calibrate_hdr": {
-        "name": "Calibrate HDR colours"
+        "name": "HDR calibration"
       },
       "begin_ring_calibration": {
         "name": "Begin ring calibration"
@@ -701,8 +720,8 @@
     },
     "sensor": {
       "logo": {
-        "name": "Logo",
-        "state": {"auto": "Automatic", "custom": "Custom"}
+        "name": "Logo Effects",
+        "state": {"auto": "Auto", "custom": "Custom"}
       },
       "game": {
         "name": "Game",
@@ -763,46 +782,46 @@
         "name": "Light off after breathing"
       },
       "flicker": {
-        "name": "Flicker"
+        "name": "Blink"
       },
       "movement": {
-        "name": "Movement"
+        "name": "Orbit"
       },
       "white_noise_enabled": {
         "name": "White noise enabled"
       },
       "low_blue_light": {
-        "name": "Low blue light"
+        "name": "Low Blue Light Mode"
       },
       "power_on_behaviour": {
-        "name": "Power-off memory"
+        "name": "Power-off Memory"
       },
       "current_limit": {
-        "name": "Current limit"
+        "name": "Adaption to current"
       },
       "gradual": {
-        "name": "Gradual"
+        "name": "Gradient"
       },
       "bluetooth_speaker": {
-        "name": "Bluetooth speaker"
+        "name": "Bluetooth Speaker"
       },
       "speaker_pairing": {
-        "name": "Speaker pairing"
+        "name": "Pairing Status"
       },
       "pairing_sound": {
         "name": "Pairing sound"
       },
       "pairing_effect": {
-        "name": "Pairing light effect"
+        "name": "Pairing Lighting Effect"
       },
       "energy_saving": {
-        "name": "Energy saving"
+        "name": "Battery Saver"
       },
       "indicator_light": {
         "name": "Indicator light"
       },
       "touch_wake": {
-        "name": "Wake on touch"
+        "name": "Wake-up function"
       },
       "silent_power_up": {
         "name": "Silent power-up"
@@ -811,25 +830,37 @@
         "name": "Shield mode"
       },
       "touch_key": {
-        "name": "Touch key"
+        "name": "Touch Button"
       },
       "top_enabled": {
         "name": "Top enabled"
       },
+      "light_body_enabled": {
+        "name": "Light body enabled"
+      },
+      "ripple_light_enabled": {
+        "name": "Ripple Light enabled"
+      },
+      "nebula_light_enabled": {
+        "name": "Nebula Light enabled"
+      },
       "middle_enabled": {
         "name": "Middle enabled"
       },
-      "side_enabled": {
-        "name": "Side enabled"
+      "sidelight_enabled": {
+        "name": "Sidelight enabled"
       },
       "bottom_enabled": {
         "name": "Bottom enabled"
       },
-      "panel_enabled": {
-        "name": "Panel enabled"
+      "lower_light_enabled": {
+        "name": "Lower Light enabled"
       },
-      "ring_enabled": {
-        "name": "Ring enabled"
+      "main_light_enabled": {
+        "name": "Main light enabled"
+      },
+      "back_light_enabled": {
+        "name": "Back light enabled"
       },
       "left_bar_enabled": {
         "name": "Left light bar enabled"
@@ -840,35 +871,35 @@
       "projection_enabled": {
         "name": "Projection enabled"
       },
-      "pole_enabled": {
-        "name": "Pole enabled"
+      "strip_light_enabled": {
+        "name": "Strip Light enabled"
       },
       "base_enabled": {
         "name": "Base enabled"
       },
-      "source_0_enabled": {
-        "name": "Main enabled"
+      "night_light_enabled": {
+        "name": "Night Light enabled"
       },
-      "source_1_enabled": {
-        "name": "Back enabled"
+      "wall_washing_light_enabled": {
+        "name": "Wall-washing Light enabled"
       },
       "local_sound_enabled": {
-        "name": "Local sound mode"
+        "name": "White Noise"
       },
       "local_sound_playback": {
         "name": "Local sound playback"
       },
       "projector_pairing": {
-        "name": "Speaker pairing"
+        "name": "Pairing Status"
       },
       "pairing_prompt": {
-        "name": "Speaker pairing prompt"
+        "name": "Pairing Sound"
       },
       "quiet_start": {
-        "name": "Quiet startup"
+        "name": "Silent Power-Up"
       },
       "dreamview_laser": {
-        "name": "Stars in DreamView"
+        "name": "DreamView Laser"
       }
     }
   }

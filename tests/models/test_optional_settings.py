@@ -13,6 +13,7 @@ from custom_components.ha_govee_led_ble.models.vocab import Control, Register
 from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX
 from custom_components.ha_govee_led_ble.runtime.intents import Query, SetRegister, frames
 from tests.fake_lamp import Domain, lamp_for
+from tests.identified import resolve_for
 
 
 def _settings_queries(sku: str) -> set[bytes]:
@@ -69,6 +70,19 @@ async def test_installation_direction_shows_the_title_its_lamp_states(hass, lamp
     entry = await setup_entry(lamp.speaks.model.sku)
     rows = er.async_entries_for_config_entry(er.async_get(hass), entry.entry_id)
     assert [row.original_name for row in rows if row.unique_id.endswith("_strip_direction")] == [title]
+
+
+@pytest.mark.parametrize(
+    ("sku", "protocol", "titles"),
+    [
+        ("H6020", "1/1", {"top": "light_body", "base": "base"}),
+        ("H60B0", "1/2", {"top": "ripple_light", "side": "sidelight", "bottom": "lower_light"}),
+        ("H60B0", "1/3", {"top": "nebula_light", "side": "sidelight", "bottom": "lower_light"}),
+        ("H60B2", "1/1", {"bottom": "bottom", "middle": "middle", "top": "top"}),
+    ],
+)
+def test_light_parts_show_the_titles_their_lamp_states(sku, protocol, titles) -> None:
+    assert {part.key: part.title for part in resolve_for(MODELS[sku], protocol=protocol).parts} == titles
 
 
 @pytest.mark.parametrize("lamp", ["H6097", "H6099", "H66A0", "H8604"], indirect=True)

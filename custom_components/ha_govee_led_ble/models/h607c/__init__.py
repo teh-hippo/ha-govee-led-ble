@@ -117,8 +117,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         confirm_power=read.power,
         power_is_on=read.exactly_one,
     )
-    yield spec.part("pole", 0, power=via.part_switch)
-    yield spec.part("base", 1, power=via.part_switch)
+    yield spec.part("pole", 0, title="strip_light", power=via.part_switch)
+    yield spec.part("base", 1, title="base", power=via.part_switch)
     yield spec.sections(
         13,
         rgb=colour,

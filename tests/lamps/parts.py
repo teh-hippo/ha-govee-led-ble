@@ -90,6 +90,7 @@ def describe(
     yield spec.part(
         panel_name,
         int(reverse),
+        title="main_light",
         sections=panel,
         power=via.part_switch,
         brightness=via.part_level,
@@ -99,6 +100,7 @@ def describe(
     yield spec.part(
         "ring",
         int(not reverse),
+        title="back_light",
         sections=ring,
         power=via.part_switch,
         brightness=via.set_section_levels if dim_ring else None,
@@ -126,7 +128,7 @@ def _indexed(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         lowest_brightness=None,
     )
     for index, name in enumerate(("bottom", "middle", "top")):
-        yield spec.part(name, index, sections=(index + 1,), power=via.indexed_switch)
+        yield spec.part(name, index, title=name, sections=(index + 1,), power=via.indexed_switch)
     yield individual_switches(remembers_appearance=False, confirm=ACK, restore_order="as listed")
     yield spec.reports(
         read.on_connect(Read.POWER, Read.PARTS),

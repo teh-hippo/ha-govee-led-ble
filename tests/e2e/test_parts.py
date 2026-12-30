@@ -37,7 +37,7 @@ NAME = "ihoment_HPART_EEFF"
 _ADDR = ADDRESS.replace(":", "").lower()
 RED = (255, 0, 0)
 SEGMENT_COLOUR = bytes([0x33, 0x05])  # a command, then the multi opcode that carries colour
-MAIN, PANEL, RING = "light.govee_hpart", "light.govee_hpart_panel", "light.govee_hpart_ring"
+MAIN, PANEL, RING = "light.govee_hpart", "light.govee_hpart_main_light", "light.govee_hpart_back_light"
 LAMP = pytest.mark.parametrize(
     "lamp", [Speaks(resolve_for(PARTS), NAME, b"1.00.00", b"1.00.00", "segments", 3)], indirect=True
 )
@@ -68,8 +68,8 @@ async def test_each_part_is_a_light_of_the_one_device(hass, setup_entry, lamp) -
     device = lights[MAIN][2]
     assert lights == {
         MAIN: (addr, None, device),
-        PANEL: (f"{addr}_panel", "panel", device),
-        RING: (f"{addr}_ring", "ring", device),
+        PANEL: (f"{addr}_panel", "main_light", device),
+        RING: (f"{addr}_ring", "back_light", device),
     }
 
 
@@ -320,7 +320,7 @@ async def test_the_gradual_register_is_a_switch_without_a_camera(hass, setup_ent
     lamp.camera[register] = 0
     with patch.dict(MODELS, {PARTS.sku: lamp.speaks.model.product}):
         await setup_loaded(setup_entry, PARTS)
-        switch = "switch.govee_hpart_gradual"
+        switch = "switch.govee_hpart_gradient"
         assert hass.states.get(switch).state == STATE_OFF
         assert not hass.states.async_entity_ids("select")  # the gradual register brings no camera controls
 
@@ -352,7 +352,7 @@ async def test_current_limit_is_an_opt_in_read_back_switch(hass, setup_entry, la
     lamp.current_limit = 2  # only a reply byte of 1 enables the limit
     with patch.dict(MODELS, {PARTS.sku: model}):
         await setup_loaded(setup_entry, model)
-        switch = "switch.govee_hpart_current_limit"
+        switch = "switch.govee_hpart_adaption_to_current"
         query = frame(0xAA, 0x0E)
         if not enabled:
             assert hass.states.get(switch) is None

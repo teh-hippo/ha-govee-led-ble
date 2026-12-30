@@ -174,9 +174,9 @@ def _listed_music(model: Resolved) -> list[str]:
 
 def _control_translations() -> list[str]:
     """Every Control must have the entity and option keys that lamps offer in strings.json and translations/en.json."""
-    offered: dict[str, dict[str, set[str] | None]] = {control: {} for control in Control}
-    for product in MODELS.values():
-        offered |= {name: {} for variant in product.variants for name in variant.listed_controls if name not in offered}
+    controls = {*Control, *(name for p in MODELS.values() for each in p.variants for name in each.listed_controls)}
+    listed: set[str] = set()
+    offered: dict[str, dict[str, set[str] | None]] = {}
     for product in MODELS.values():
         for kind, platforms in _PLATFORMS.items():
             stored = (
@@ -191,20 +191,21 @@ def _control_translations() -> list[str]:
                     names = {
                         name if isinstance(name, str) else name[0] for name in getattr(spec, "options", ())
                     } or None
+                    listed.add(control)
                     shown = getattr(spec, "title", control)
                     known = offered.setdefault(shown, {}).setdefault(platform, names)
                     if known is not None and names is not None:
                         known |= names
-    errors = [f"no lamp offers {control}" for control, entries in offered.items() if not entries]
+    errors = [f"no lamp offers {control}" for control in sorted(controls - listed)]
     for label, path in (("strings.json", _STRINGS), ("translations/en.json", _TRANSLATIONS)):
         entity = json.loads(path.read_text(encoding="utf-8"))["entity"]
-        for control, entries in offered.items():
+        for title, entries in offered.items():
             for platform, names in entries.items():
-                entry = entity.get(platform, {}).get(control)
+                entry = entity.get(platform, {}).get(title)
                 if not isinstance(entry, dict):
-                    errors.append(f"add {platform}.{control} to {label}")
+                    errors.append(f"add {platform}.{title} to {label}")
                 elif names is not None and set(entry.get("state", {})) != names:
-                    errors.append(f"{platform}.{control} state keys in {label} must match {sorted(names)}")
+                    errors.append(f"{platform}.{title} state keys in {label} must match {sorted(names)}")
     return errors
 
 
@@ -633,8 +634,13 @@ def _authoring(model: Resolved) -> list[str]:
 
 def parts(model: Resolved) -> list[str]:
     """Each part is a light with its own name, number and segments of the lamp."""
-    names = json.loads(_STRINGS.read_text(encoding="utf-8"))["entity"]["light"]
-    errors = [f"add a light name for part {part.key} to strings.json" for part in model.parts if part.key not in names]
+    names = json.loads(_STRINGS.read_text(encoding="utf-8"))["entity"]
+    errors = [
+        f"add a {platform} name for part {part.key} to strings.json"
+        for part in model.parts
+        for platform, title in (("light", part.title), ("switch", f"{part.title}_enabled"))
+        if title not in names[platform]
+    ]
     for values, what in (([p.key for p in model.parts], "keys"), ([p.enable for p in model.parts], "numbers")):
         if len(set(values)) != len(values):
             errors.append(f"part {what} must be unique")

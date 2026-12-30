@@ -161,6 +161,7 @@ def _combined(unit, spec, via, read, *, mask=True, kelvin=False):
         yield spec.part(
             name,
             index,
+            title="main_light" if name == "panel" else "back_light",
             sections=bars.members[name],
             power=via.bar_switch if mask else via.part_switch,
             brightness=via.part_level if name == "panel" else via.set_section_levels,

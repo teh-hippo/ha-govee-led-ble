@@ -15,7 +15,7 @@ from tests.templates import templates
 ENTITY = "light.govee_hnative"
 NAME = "ihoment_NATIVE_EEFF"
 MODEL = resolve_for(NATIVE, firmware="1.00.41", hardware="1.04.03")
-PANEL, RING = f"{ENTITY}_panel", f"{ENTITY}_ring"
+PANEL, RING = f"{ENTITY}_main_light", f"{ENTITY}_back_light"
 TEMPLATE = next(iter(templates(MODEL).values()))
 
 
@@ -34,8 +34,8 @@ async def test_parts_start_unknown_and_keep_their_existing_registry_ids(hass, se
     assert entry.state.value == "loaded", entry.reason
     assert hass.states.get(PANEL).state == hass.states.get(RING).state == STATE_UNKNOWN
     registry = er.async_get(hass)
-    for key in ("panel", "ring"):
-        assert registry.async_get_entity_id("light", DOMAIN, f"aabbccddeeff_{key}") == f"{ENTITY}_{key}"
+    for key, shown in (("panel", PANEL), ("ring", RING)):
+        assert registry.async_get_entity_id("light", DOMAIN, f"aabbccddeeff_{key}") == shown
         switch = registry.async_get_entity_id("switch", DOMAIN, f"aabbccddeeff_{key}_enabled")
         assert switch is not None
         row = registry.async_get(switch)

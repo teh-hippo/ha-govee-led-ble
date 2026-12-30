@@ -92,11 +92,16 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         combined_power_is_on=read.not_zero,
     )
     yield spec.parts(top=(9,), side=tuple(range(1, 9))).controls(
-        power=via.part_switch(top=1, side=2), rgb=via.fill_sections, white=white, brightness=via.set_section_levels
+        titles={"top": "nebula_light" if unit.protocol == "1/3" else "ripple_light", "side": "sidelight"},
+        power=via.part_switch(top=1, side=2),
+        rgb=via.fill_sections,
+        white=white,
+        brightness=via.set_section_levels,
     )
     yield spec.part(
         "bottom",
         3,
+        title="lower_light",
         power=via.part_switch,
         brightness=via.set_section_levels,
         white=white,

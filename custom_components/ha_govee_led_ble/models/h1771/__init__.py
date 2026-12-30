@@ -123,7 +123,11 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         combined_power_is_on=read.not_zero,
     )
     yield spec.parts(source_0=(1, 2, 3), source_1=(4,)).controls(
-        power=via.indexed_switch, rgb=via.fill_sections, white=white, brightness=via.set_section_levels
+        titles={"source_0": "night_light", "source_1": "wall_washing_light"},
+        power=via.indexed_switch,
+        rgb=via.fill_sections,
+        white=white,
+        brightness=via.set_section_levels,
     )
     yield spec.sections(
         4,

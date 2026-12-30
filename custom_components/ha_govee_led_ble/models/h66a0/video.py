@@ -10,6 +10,7 @@ from ...protocol.frame import child, schema_root, serialize_frame
 from ...protocol.writers import standard_queries, video_settings
 from ..actions import Action, Completion
 from ..own_protocol import OwnProtocol
+from ..status import exactly_one
 from ..video import (
     Captures,
     PictureSettings,
@@ -55,7 +56,7 @@ class PictureStyle(IntEnum):
 
 def _observe(reply: Any) -> Mapping[str, object]:
     return {
-        **observe_picture(reply, _LEVELS),
+        **observe_picture(reply, _LEVELS, exactly_one),
         "picture_style": PictureStyle(reply.picture_style),
         "capture_raw": int(reply.raw_picture_style),
     }

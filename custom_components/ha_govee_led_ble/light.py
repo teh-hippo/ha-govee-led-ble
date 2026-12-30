@@ -671,7 +671,7 @@ class GoveePartLight(_Whites, GoveeEntity, LightEntity):
         super().__init__(coordinator)
         self._part = part
         self.device_light = main  # light services act on the whole device, through the main light
-        self._attr_translation_key = part.key
+        self._attr_translation_key = part.title
         self._attr_unique_id = f"{self.addr}_{part.key}"
         if (whites := coordinator.resolved.commands.whites) is not None:
             self._attr_min_color_temp_kelvin, self._attr_max_color_temp_kelvin = whites.display_bounds
