@@ -50,6 +50,7 @@ SCENE_COLOURS = SceneColours(
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    yield spec.upload_answered_after_last_packet(seconds=6.0, packets=100)
     wait = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
     white = via.kelvin(2700, 6500, direct_rgb=RGB_WHITE, palette_aliases=False)
     yield spec.colour_pieces(1)
@@ -74,9 +75,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             compose=None,
             confirm_start=False,
             upload_reply="status",
-        )
-        .with_recolouring(SCENE_COLOURS)
-        .with_before_write_interval(wait),
+            before_write_interval=wait,
+        ).with_recolouring(SCENE_COLOURS),
         confirm=read.mode,
         speed_names=(),
         start=via.scene_selector,
@@ -90,6 +90,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             write_start=via.diy_selector,
             numbered=False,
             confirm_start=False,
+            before_write_interval=0.0,
         ),
         confirm=read.mode,
     )

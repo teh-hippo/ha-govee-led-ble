@@ -131,6 +131,7 @@ def _state_reads(read: Reports, *, pages: bool) -> tuple[Observation, ...]:
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    yield spec.upload_answered_after_last_packet(seconds=6.0, packets=100)
     yield spec.brush(RED)
     fw, hw, pair = unit.firmware, unit.hardware, None if unit.name_chosen else unit.protocol
     scene_wait = 0.12 if unit.hardware_1x or hw.in_half_open_range("2.01.00", "2.02.00") else 0.0
@@ -233,6 +234,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
                 compose=composed_scene,
                 confirm_start=False,
                 upload_reply="status",
+                before_write_interval=scene_wait,
             ).with_recolouring(SCENE_COLOURS)
             if fw.at_least("1.06.00")
             else via.scenes_by_upload(
@@ -242,11 +244,12 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
                 compose=None,
                 confirm_start=False,
                 upload_reply="status",
+                before_write_interval=scene_wait,
             ).with_recolouring(SCENE_COLOURS)
         )
         yield spec.scenes(
             unit.menu.scenes,
-            upload.with_before_write_interval(scene_wait),
+            upload,
             confirm=trusted,
             speed_names=(("Slow", "Medium", "Fast"), ("Slowest", "Slow", "Fast", "Fastest")),
             start=via.scene_selector,
@@ -259,6 +262,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
                 operations=frozenset({SceneOperation.PLAIN}),
                 scene_formats=frozenset(),
                 selects_every_scene=False,
+                before_write_interval=0.0,
             ),
             confirm=trusted,
             speed_names=(("Slow", "Medium", "Fast"), ("Slowest", "Slow", "Fast", "Fastest")),
@@ -307,6 +311,7 @@ def _own_editors(unit: Unit, spec: Specification, via: Operations, *, protocol_2
         keeps_colour=False,
         start_mode="energetic",
         upload_reply="status",
+        before_write_interval=0.0,
     )
     palettes = unit.menu.palettes(PALETTE, combined=unit.firmware.at_least("1.02.03"))
     yield spec.design(
@@ -317,7 +322,8 @@ def _own_editors(unit: Unit, spec: Specification, via: Operations, *, protocol_2
             write_start=via.diy_selector,
             numbered=False,
             confirm_start=False,
-        ).with_before_write_interval(0.0, authored=None)
+            before_write_interval=0.0,
+        )
         if protocol_2_or_3
         else via.counted_upload_then_start(
             slots=DIY_SLOTS,
@@ -325,7 +331,8 @@ def _own_editors(unit: Unit, spec: Specification, via: Operations, *, protocol_2
             write_start=via.diy_selector,
             numbered=False,
             confirm_start=False,
-        ).with_before_write_interval(0.12, authored=0.12),
+            before_write_interval=0.12,
+        ),
         confirm=Reports.mode,
     )
 
@@ -340,7 +347,8 @@ def _palettes_without_protocol(unit: Unit, spec: Specification, via: Operations,
             write_start=via.diy_selector,
             numbered=False,
             confirm_start=False,
-        ).with_before_write_interval(0.12, authored=0.12),
+            before_write_interval=0.12,
+        ),
         confirm=read.ack,
     )
 
@@ -382,6 +390,7 @@ def _editors(
             write_start=via.diy_selector,
             numbered=False,
             confirm_start=False,
+            before_write_interval=0.0,
         )
         if protocol_2_or_3
         else via.counted_upload_then_start(
@@ -390,7 +399,8 @@ def _editors(
             write_start=via.diy_selector,
             numbered=False,
             confirm_start=False,
-        ).with_before_write_interval(0.12, authored=0.12),
+            before_write_interval=0.12,
+        ),
         confirm=Reports.mode,
     )
     wait_on_1x = 0.12 if unit.hardware_1x else 0.0
@@ -403,7 +413,8 @@ def _editors(
                 write_start=via.diy_selector,
                 numbered=False,
                 confirm_start=False,
-            ).with_before_write_interval(wait_on_1x, authored=wait_on_1x),
+                before_write_interval=wait_on_1x,
+            ),
             confirm=Reports.mode,
         )
     if protocol_2_or_3 or fw.at_least("1.04.00"):
@@ -413,7 +424,9 @@ def _editors(
             write_start=via.scene_selector,
             numbered=False,
             confirm_start=False,
-        ).with_before_write_interval(wait_on_1x, authored=wait_on_1x)
+            before_write_interval=wait_on_1x,
+            authored_before_write_interval=wait_on_1x,
+        )
         if levels:
             layers = layers.with_authored_brightness_algorithm(1)
         yield spec.design(unit.menu.layers(templates), layers, confirm=Reports.mode)

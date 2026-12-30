@@ -185,7 +185,11 @@ async def test_a_device_service_on_several_of_its_lights_runs_once(hass, setup_e
 
 @LAMP
 async def test_relative_swap_service_is_one_shot_and_reports_an_uncertain_result(hass, setup_entry, lamp) -> None:
-    model = _with_operation(PARTS, Operations.swap_bars(then=(Read.COLOUR_MODE, Read.SEGMENTS)), action=True)
+    model = _with_operation(
+        PARTS,
+        Operations.swap_bars(then=(Read.COLOUR_MODE, Read.SEGMENTS), rearranges=True, button=False),
+        action=True,
+    )
     with patch.dict(MODELS, {PARTS.sku: model}):
         lamp.power = True
         await setup_loaded(setup_entry, model)

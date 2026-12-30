@@ -10,7 +10,7 @@ from ..vocab import ConnectRead, PolledRead
 from . import projector, status
 from .presets import PRESETS
 from .projection import PROJECTION
-from .scenes import SCENES, start_scene
+from .scenes import scene_route, start_scene
 from .sounds import SOUNDS
 
 DIY_SLOTS = (1, 240)
@@ -37,6 +37,7 @@ connection = Connection(
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    yield spec.upload_answered_after_last_packet(seconds=6.0, packets=100)
     live = unit.protocol == "1/1"
     scene_wait = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
 
@@ -61,7 +62,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         yield spec.actions(projector.DISCONNECT_SPEAKER)
     yield spec.scenes(
         unit.menu.scenes,
-        SCENES.with_before_write_interval(scene_wait),
+        scene_route(scene_wait),
         confirm=read.mode,
         speed_names=(("Slow", "Medium", "Fast"),),
         start=start_scene,
@@ -76,6 +77,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             write_start=via.diy_selector,
             numbered=False,
             confirm_start=True,
+            before_write_interval=0.0,
         ).sent_as("a3"),
         confirm=read.mode,
     )

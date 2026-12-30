@@ -85,6 +85,7 @@ SCENE_COLOURS = SceneColours(
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    yield spec.upload_answered_after_last_packet(seconds=6.0, packets=100)
     yield spec.brush(RED)
     protocol_1_1 = unit.protocol == "1/1"
     fw, hw = unit.firmware, unit.hardware
@@ -169,9 +170,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
                 compose=None,
                 confirm_start=False,
                 upload_reply="status",
-            )
-            .with_recolouring(SCENE_COLOURS)
-            .with_before_write_interval(wait_before_each_write),
+                before_write_interval=wait_before_each_write,
+            ).with_recolouring(SCENE_COLOURS),
             confirm=read.mode,
             speed_names=(("Slow", "Medium", "Fast"), ("Slowest", "Slow", "Fast", "Fastest")),
             start=via.scene_selector,
@@ -184,7 +184,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
                 operations=frozenset({SceneOperation.PLAIN}),
                 scene_formats=frozenset(),
                 selects_every_scene=False,
-            ).with_before_write_interval(wait_before_each_write),
+                before_write_interval=wait_before_each_write,
+            ),
             confirm=read.mode,
             speed_names=(("Slow", "Medium", "Fast"), ("Slowest", "Slow", "Fast", "Fastest")),
             start=via.scene_selector,
@@ -200,6 +201,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         keeps_colour=False,
         start_mode="energetic",
         upload_reply=None,
+        before_write_interval=0.0,
     )
     yield from _describe_video(unit, spec, via, read, protocol_1_1, uploads_scenes_and_plays_video_sound)
     unread = (fw.value or 0) <= 0 or (hw.value or 0) <= 0  # as in the reference, a version not above 0 is unknown
@@ -218,7 +220,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             write_start=via.diy_selector,
             numbered=False,
             confirm_start=False,
-        ).with_before_write_interval(0.12, authored=0.12)
+            before_write_interval=0.12,
+        )
         if protocol_1_1
         else via.upload_then_start(
             slots=DIY_SLOTS,
@@ -226,6 +229,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             write_start=via.diy_selector,
             numbered=False,
             confirm_start=False,
+            before_write_interval=0.0,
         ),
         confirm=read.mode,
     )
@@ -243,7 +247,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
                 write_start=via.scene_selector,
                 numbered=False,
                 confirm_start=False,
-            ).with_before_write_interval(layers_wait, authored=layers_wait),
+                before_write_interval=layers_wait,
+                authored_before_write_interval=layers_wait,
+            ),
             confirm=read.mode,
         )
     yield spec.reports(
@@ -311,7 +317,7 @@ def _describe_video(
         else None,
         whole_brightness=Slider(1, 100, 50) if whole else None,
         white_balance=white_balance(adjustable=balance and not protocol_1_1),
-        blank_screen=via.blank_screen(SAME_TONE_DETECTION, 10, 300, BLANK_SCREEN_TIMERS, start=False)
+        blank_screen=via.blank_screen(SAME_TONE_DETECTION, 10, 300, BLANK_SCREEN_TIMERS, evidence=ACK, start=False)
         if edges
         else None,
         border=None,

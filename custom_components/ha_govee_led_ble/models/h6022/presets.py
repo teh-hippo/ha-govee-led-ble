@@ -5,6 +5,7 @@ from dataclasses import replace
 from ...protocol.transport import Upload
 from ...protocol.writers.effect_bodies import Subtype
 from ..separate_presets import SCENE_CODE_BYTES, SHARED_OPERATIONS, no_sound, separate_presets
+from ..upload_terms import UploadTerms
 
 _STORED_LAYERS = 5
 
@@ -23,4 +24,5 @@ PRESETS = separate_presets(
     music_code_bytes=SCENE_CODE_BYTES,
     stored=_stored,
     scene_sound=no_sound,
+    upload=UploadTerms("status", before_write_interval=0.0),
 )

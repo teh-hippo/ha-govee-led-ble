@@ -76,6 +76,7 @@ SCENE_COLOURS = SceneColours(
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    yield spec.upload_answered_after_last_packet(seconds=6.0, packets=100)
     yield spec.brush(RED)
     wait_on_1x = 0.12 if unit.hardware_1x else 0.0
     wait_on_1x_or_2_01 = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
@@ -151,9 +152,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             compose=composed_scene,
             confirm_start=False,
             upload_reply="status",
-        )
-        .with_recolouring(SCENE_COLOURS)
-        .with_before_write_interval(wait_on_1x_or_2_01),
+            before_write_interval=wait_on_1x_or_2_01,
+        ).with_recolouring(SCENE_COLOURS),
         confirm=read.mode,
         speed_names=(("Slow", "Medium", "Fast"), ("Slowest", "Slow", "Fast", "Fastest")),
         start=via.scene_selector,
@@ -170,6 +170,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         keeps_colour=False,
         start_mode="energetic",
         upload_reply="status",
+        before_write_interval=0.0,
     )
     yield spec.sync(
         via.music_group,
@@ -187,6 +188,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             write_start=via.diy_selector,
             numbered=False,
             confirm_start=False,
+            before_write_interval=0.0,
         ),
         confirm=read.mode,
     )
@@ -198,6 +200,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             write_start=via.diy_selector,
             numbered=False,
             confirm_start=False,
+            before_write_interval=0.0,
         ),
         confirm=read.mode,
     )
@@ -209,7 +212,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             write_start=via.scene_selector,
             numbered=False,
             confirm_start=False,
-        ).with_before_write_interval(wait_on_1x, authored=wait_on_1x),
+            before_write_interval=wait_on_1x,
+            authored_before_write_interval=wait_on_1x,
+        ),
         confirm=read.mode,
     )
 

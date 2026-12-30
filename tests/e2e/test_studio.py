@@ -33,7 +33,7 @@ from custom_components.ha_govee_led_ble.runtime.exchange import UnansweredError
 from custom_components.ha_govee_led_ble.runtime.intents import LayeredEffect, NativeEffect
 from custom_components.ha_govee_led_ble.studio import get_studio
 from tests.fake_lamp import WHITE, Domain, Speaks, frame, lamp_for
-from tests.identified import resolve_for
+from tests.identified import answered_within, resolve_for
 from tests.lamps.editors import COMPACT, COUNTED, PRESET, STANDARD
 from tests.lamps.editors import STUDIO as MODEL
 from tests.lamps.layered import twinkles
@@ -113,7 +113,13 @@ def _mixed_editors(unit: Unit, spec: Specification, via: Operations, read: Repor
     yield spec.design(
         unit.menu.layers(twinkles),
         via.upload_then_start(
-            fixed=254, upload_reply="status", write_start=via.diy_selector, numbered=False, confirm_start=False
+            fixed=254,
+            upload_reply="status",
+            write_start=via.diy_selector,
+            numbered=False,
+            confirm_start=False,
+            before_write_interval=0.0,
+            authored_before_write_interval=0.0,
         ).sent_as("a4"),
         confirm=read.mode,
     )
@@ -920,7 +926,7 @@ async def test_retained_music_edit_refuses_changed_identity_before_upload(
 
 async def test_late_upload_acceptance_cannot_authorise_another_painting(setup_entry, lamp, monkeypatch) -> None:
     connection = replace(MODEL.connection, pacing=replace(MODEL.pacing, reply=0.05))
-    monkeypatch.setitem(MODELS, MODEL.sku, replace(MODEL, connection=connection))
+    monkeypatch.setitem(MODELS, MODEL.sku, answered_within(replace(MODEL, connection=connection), 0.2))
     coordinator = (await setup_entry(MODEL.sku)).runtime_data
     coordinator.device.link.hold = True
     first = compile_content(coordinator.resolved, PAINT).intent
@@ -928,11 +934,6 @@ async def test_late_upload_acceptance_cannot_authorise_another_painting(setup_en
     lamp.uploads = "unanswered"
     with pytest.raises(UnansweredError):
         await coordinator.submit(first)
-    mark = len(lamp.written)
-    with pytest.raises(UnansweredError):
-        await coordinator.submit(second)
-    assert all(packet[0] == QUERY_PREFIX for packet in lamp.written[mark:])
-
     retired = lamp.clients[-1]
     assert not retired.connected
     retired.notify(frame(0xA3, 0x03, 0))

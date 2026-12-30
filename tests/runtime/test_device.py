@@ -51,7 +51,7 @@ from custom_components.ha_govee_led_ble.protocol.transport import (
 from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import composed_scene
 from custom_components.ha_govee_led_ble.runtime.commands import MAX_CONSECUTIVE_MISSES, RejectedError, UnansweredError
 from custom_components.ha_govee_led_ble.runtime.device import Device
-from custom_components.ha_govee_led_ble.runtime.identity import IdentityUnresolvedError
+from custom_components.ha_govee_led_ble.runtime.identity import IdentityChangedError, IdentityUnresolvedError
 from custom_components.ha_govee_led_ble.runtime.intents import (
     BlackBorder,
     Brightness,
@@ -76,7 +76,7 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from custom_components.ha_govee_led_ble.runtime.trace import Trace
 from tests.fake_lamp import ADDRESS, WRITE_UUID, Domain, FakeClient, Lamp, Speaks, advertisement, frame, heard, lamp_for
-from tests.identified import resolve_for
+from tests.identified import answered_within, resolve_for
 from tests.lamps import BORDER_VIDEO, DIRECT_VIDEO, HRGBIC, HVIDEO, PARTS
 from tests.lamps.colour import SECTIONED
 from tests.lamps.connection import PACING
@@ -97,6 +97,7 @@ def _strip(unit, spec, via, read):
             palette_colours=(1, 8),
             confirm_start=False,
             upload_reply="status",
+            before_write_interval=0.0,
         ),
         confirm=read.mode,
         speed_names=(("Slow", "Medium", "Fast"), ("Slowest", "Slow", "Fast", "Fastest")),
@@ -108,11 +109,15 @@ def _strip(unit, spec, via, read):
 MODEL = replace(HRGBIC, describe=_strip)
 PAIRED_MUSIC = pair(music_only=True)
 LAMP_SKU = MODEL.sku
-FAST = paced(MODEL, replace(PACING, reply=0.05, read=0.1, state_poll=0, segment_poll=0))  # every poll reads all
+UPLOAD_ANSWERED = 0.5
+FAST = answered_within(
+    paced(MODEL, replace(PACING, reply=0.05, read=0.1, state_poll=0, segment_poll=0)), UPLOAD_ANSWERED
+)  # every poll reads all
 SLOW = paced(MODEL, replace(PACING, reply=0.05, read=0.1))
 
 
 def _combined(unit, spec, via, read, *, mask=True, kelvin=False):
+    yield spec.upload_answered_after_last_packet(seconds=6.0, packets=100)
     bars = spec.parts(panel=tuple(range(1, 6)), ring=tuple(range(6, 11)))
     white = via.kelvin(2700, 6500, direct_rgb=RGB_WHITE, palette_aliases=False)
     colour = white_by_bar(send_section_rgb_and_kelvin, bars.members) if kelvin else SECTIONED
@@ -147,7 +152,7 @@ def _combined(unit, spec, via, read, *, mask=True, kelvin=False):
             white=white,
         )
     yield replace(NO_PART_STATUS, query=READ_BY_NAME, confirm=Read.PARTS)
-    yield spec.actions(via.swap_bars(then=(Read.COLOUR_MODE, Read.SEGMENTS)))
+    yield spec.actions(via.swap_bars(then=(Read.COLOUR_MODE, Read.SEGMENTS), rearranges=True, button=False))
     yield spec.reports(read.mode, read.switch_mask, read.sections(3, colour_only=False, colour=None))
     yield spec.reports(
         read.on_connect(Read.POWER, Read.BRIGHTNESS, Read.COLOUR_MODE, Read.PARTS, Read.SEGMENTS),
@@ -166,6 +171,7 @@ COMBINED_LAMP = pytest.mark.parametrize(
 
 
 def _counted(unit, spec, via, read, *, fixed=False, capacity=20):
+    yield spec.upload_answered_after_last_packet(seconds=6.0, packets=100)
     if fixed:
         nominal = 50 if unit.firmware.at_least("1.00.00") else 30
         lights = read.installed_lights(nominal=nominal, maximum=nominal)
@@ -180,6 +186,7 @@ def _counted(unit, spec, via, read, *, fixed=False, capacity=20):
             keeps_colour=False,
             start_mode="energetic",
             upload_reply="status",
+            before_write_interval=0.0,
         )
         yield spec.layer_limits(
             effects=LayerCounts(layers=5, colours=6, brightness_patterns=3),
@@ -207,7 +214,13 @@ def _counted(unit, spec, via, read, *, fixed=False, capacity=20):
         yield spec.design(
             unit.menu.layers(twinkles),
             via.upload_then_start_as_scene(
-                default=402, upload_reply="status", write_start=via.diy_selector, numbered=False, confirm_start=False
+                default=402,
+                upload_reply="status",
+                write_start=via.diy_selector,
+                numbered=False,
+                confirm_start=False,
+                before_write_interval=0.0,
+                authored_before_write_interval=0.0,
             ),
             confirm=read.mode,
         )
@@ -271,7 +284,7 @@ FIXED_COUNTED_LAMP = pytest.mark.parametrize(
     [Speaks(resolve_for(FIXED_COUNTED), "synthetic", b"1.00.00", b"1.00.00", "segments", 3, lights=37)],
     indirect=True,
 )
-COUNTED_UPLOAD_MODEL = paced(HVIDEO, FAST.pacing)
+COUNTED_UPLOAD_MODEL = answered_within(paced(HVIDEO, FAST.pacing), UPLOAD_ANSWERED)
 COUNTED_UPLOAD_LAMP = pytest.mark.parametrize(
     "lamp",
     [
@@ -1585,6 +1598,40 @@ async def test_an_upload_ack_may_come_well_after_the_reply_wait(device, lamp) ->
     assert any(data[0] == COMMAND_PREFIX for data in lamp.written[before:])
 
 
+@pytest.mark.parametrize("answered", [False, True])
+async def test_a_cancelled_upload_ends_the_link_only_while_its_answer_is_owed(device, lamp, answered) -> None:
+    await device.refresh()
+    device.link.hold = True
+    lamp.uploads = "unanswered"
+    written = asyncio.Event()
+    lamp.on_write = lambda data: written.set() if data[:2] == bytes((BYTE_INDEX_UPLOAD_PREFIX, 0xFF)) else None
+    palette = 4  # the upload subtype the lamp echoes
+    task = asyncio.create_task(device.submit(PaletteDiy(((0, 0),), 50, ((255, 0, 0),), combined=False, code=1)))
+    await asyncio.wait_for(written.wait(), 2)
+    await asyncio.sleep(0)
+    if answered:
+        lamp.clients[-1].notify(frame(BYTE_INDEX_UPLOAD_PREFIX, palette, 0))
+    task.cancel()
+    await asyncio.gather(task, return_exceptions=True)
+    assert device.link.connected is answered
+
+
+async def test_an_upload_refused_before_its_first_packet_keeps_the_link(device, lamp, monkeypatch) -> None:
+    await device.refresh()
+    device.link.hold = True
+    write = device.link.write
+
+    async def refuse(data: bytes, **kwargs) -> None:
+        if data[0] == BYTE_INDEX_UPLOAD_PREFIX:
+            raise IdentityChangedError("rules changed")
+        await write(data, **kwargs)
+
+    monkeypatch.setattr(device.link, "write", refuse)
+    with pytest.raises(IdentityChangedError):
+        await device.submit(PaletteDiy(((0, 0),), 50, ((255, 0, 0),), combined=False, code=1))
+    assert device.link.connected
+
+
 async def test_upload_accepted_but_activation_write_failed(hass, lamp, monkeypatch) -> None:
     device = heard(Device(hass, ADDRESS, FAST))
     scene = CatalogueScene("Test", 23, SceneType.GRAFFITI, bytes.fromhex("01000000000000000100000000"))
@@ -1824,12 +1871,13 @@ async def test_a_late_counted_upload_ack_cannot_answer_a_later_upload(hass, lamp
     try:
         with pytest.raises(TimeoutError):
             await device.submit(COUNTED_UPLOAD_EFFECT)
-        assert device.link.connected
-        lamp.clients[-1].notify(frame(0xA1, 0x02, 0))  # the first upload's acceptance, late
+        first = lamp.clients[-1]
+        assert not device.link.connected  # an unanswered upload ends its link
+        first.notify(frame(0xA1, 0x02, 0))  # its acceptance, late
 
         with pytest.raises(TimeoutError):
             await device.submit(COUNTED_UPLOAD_EFFECT)
-        assert len(lamp.clients) == 1
+        assert lamp.clients[-1] is not first
         assert not any(data[0] == COMMAND_PREFIX for data in lamp.written)
     finally:
         await device.link.release()

@@ -49,4 +49,5 @@ SCENES = SceneRoute(
         start=0,
         by_type={},
     ),
+    before_write_interval=0.0,
 )

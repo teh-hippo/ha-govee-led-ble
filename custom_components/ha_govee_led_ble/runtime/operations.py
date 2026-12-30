@@ -5,10 +5,10 @@ from dataclasses import dataclass, field
 
 from ..models.appearance import SettingEdit, SourceEdit
 from ..models.product import Resolved
+from ..models.upload_terms import UploadTerms
 from ..models.vocab import (
     ACK,
     Evidence,
-    LayeredReply,
     Read,
     ReadName,
 )
@@ -22,7 +22,7 @@ class Operation:
     intent: Intent
     frames: tuple[bytes, ...] = ()
     keys: tuple[ReplyKey | None, ...] = ()
-    upload_reply: LayeredReply | None = field(kw_only=True)  # None: not an upload
+    upload: UploadTerms | None = field(kw_only=True)
     confirm_start: bool = field(kw_only=True)
 
     @classmethod
@@ -38,30 +38,9 @@ class Operation:
             intent,
             tuple(frames),
             tuple(status.reply_keys(m, frames)),
-            upload_reply=_upload_reply(m, intent),
+            upload=intents.upload_terms(m, intent),
             confirm_start=activate,
         )
-
-
-def _upload_reply(m: Resolved, intent: Intent) -> LayeredReply | None:
-    """The form the lamp's declaration gives the acknowledgement of this request's upload; None: it uploads nothing."""
-    match intent:
-        case intents.LayeredEffect():
-            return intent.reply
-        case intents.AuthoredUpload() | intents.PaintDiy() | intents.PaletteDiy() | intents.NativeEffect(scene=False):
-            kind = intents.effect_kind(intent)
-            assert kind is not None
-            return m.effects[kind].upload_reply
-        case intents.Scene() | intents.SceneGroups() | intents.NativeEffect():
-            assert m.scenes is not None
-            return m.scenes.upload_reply
-        case intents.MusicIntent():
-            assert m.music is not None
-            return m.music.upload_reply
-        case SourceEdit() | SettingEdit():
-            assert m.appearance is not None
-            return m.appearance.upload_reply
-    return None
 
 
 def expected_state(m: Resolved, intent: Intent, steps: list[Operation]) -> dict[FieldKey, object]:

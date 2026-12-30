@@ -15,6 +15,7 @@ from ..vocab import (
     Register,
     Span,
     SwitchSpec,
+    UploadTerms,
     colour_from_section_pages,
     individual_switches,
     send_section_rgb_and_kelvin,
@@ -63,6 +64,7 @@ SCENE_COLOURS = SceneColours(
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    yield spec.upload_answered_after_last_packet(seconds=6.0, packets=100)
     yield spec.brush(RED)
     wait = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
     white = via.kelvin(2700, 6500, palette_aliases=True, direct_rgb=RGB_WHITE)
@@ -142,9 +144,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             compose=composed_scene,
             confirm_start=False,
             upload_reply="status",
-        )
-        .with_recolouring(SCENE_COLOURS)
-        .with_before_write_interval(wait),
+            before_write_interval=wait,
+        ).with_recolouring(SCENE_COLOURS),
         confirm=read.mode,
         speed_names=(),
         start=via.scene_selector,
@@ -161,6 +162,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         start_mode="ripple",
         start=None,
         upload_reply="status",
+        before_write_interval=0.0,
     )
     yield spec.sync(
         via.music_group,
@@ -176,9 +178,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             write_start=via.diy_selector,
             numbered=False,
             confirm_start=False,
-        )
-        .sent_as("a4")
-        .with_before_write_interval(LARGE_PACKET_GAP, authored=LARGE_PACKET_GAP),
+            before_write_interval=LARGE_PACKET_GAP,
+        ).sent_as("a4"),
         confirm=read.mode,
     )
     yield spec.design(
@@ -189,11 +190,12 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             write_start=via.diy_selector,
             numbered=False,
             confirm_start=False,
+            before_write_interval=0.0,
         ).sent_as("a3"),
         confirm=read.mode,
     )
 
-    yield spec.paged_presets(limit=9)
+    yield spec.paged_presets(limit=9, upload=UploadTerms("status", before_write_interval=0.0))
     yield spec.reports(
         read.mode,
         read.sections(

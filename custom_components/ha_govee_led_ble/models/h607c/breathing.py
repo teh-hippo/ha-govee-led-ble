@@ -1,7 +1,9 @@
 """The lamp's guided breathing programmes."""
 
 from ..breathing import STOP, Programme, ProgrammeCode, Session, exhale, hold, inhale, start_action
+from ..upload_terms import UploadTerms
 
+_UPLOAD = UploadTerms("status", before_write_interval=0.0)
 _SESSION = Session(minutes=5, brightness=80, keeps_light_on=True)
 
 _WARM = ((250, 240, 150), (255, 170, 0))
@@ -20,6 +22,7 @@ BREATHING = (
         _SESSION,
         minutes=(1, 60),
         brightness=(20, 100),
+        upload=_UPLOAD,
     ),
     start_action(
         "start_balance_breathing",
@@ -35,6 +38,7 @@ BREATHING = (
         _SESSION,
         minutes=(1, 60),
         brightness=(20, 100),
+        upload=_UPLOAD,
     ),
     start_action(
         "start_focus_breathing",
@@ -44,6 +48,7 @@ BREATHING = (
         _SESSION,
         minutes=(1, 60),
         brightness=(20, 100),
+        upload=_UPLOAD,
     ),
     start_action(
         "start_quick_breathing",
@@ -53,6 +58,7 @@ BREATHING = (
         _SESSION,
         minutes=(1, 60),
         brightness=(20, 100),
+        upload=_UPLOAD,
     ),
     STOP,
 )

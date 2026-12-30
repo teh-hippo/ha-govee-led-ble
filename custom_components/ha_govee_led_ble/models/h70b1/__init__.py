@@ -46,6 +46,7 @@ connection = Connection(
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    yield spec.upload_answered_after_last_packet(seconds=6.0, packets=100)
     yield spec.brush(RED)
     white = via.kelvin(2000, 9000, direct_rgb=RGB_WHITE, palette_aliases=False)
 
@@ -86,6 +87,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         start_mode="meteor_shower",
         start=None,
         upload_reply="status",
+        before_write_interval=0.0,
     )
     yield spec.design(
         unit.menu.drawing(editor=DRAWING),
@@ -95,6 +97,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             write_start=via.diy_selector,
             numbered=False,
             confirm_start=False,
+            before_write_interval=0.0,
         ).sent_as("a3"),
         confirm=read.mode,
     )
@@ -106,6 +109,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             write_start=via.diy_selector,
             numbered=False,
             confirm_start=False,
+            before_write_interval=0.0,
         ).sent_as("a3"),
         confirm=read.mode,
     )
@@ -117,6 +121,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             write_start=via.diy_selector,
             numbered=False,
             confirm_start=False,
+            before_write_interval=0.0,
         ).sent_as("a3 batched"),
         confirm=read.mode,
     )

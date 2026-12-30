@@ -116,6 +116,7 @@ def _state_reads(read: Reports, *, pages: bool) -> tuple[Observation, ...]:
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    yield spec.upload_answered_after_last_packet(seconds=6.0, packets=100)
     yield spec.brush(RED)
     fw, hw, pair = unit.firmware, unit.hardware, None if unit.name_chosen else unit.protocol
     scene_wait = 0.12 if unit.hardware_1x or hw.in_half_open_range("2.01.00", "2.02.00") else 0.0
@@ -247,9 +248,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
                 compose=None,
                 confirm_start=False,
                 upload_reply="status",
-            )
-            .with_recolouring(SCENE_COLOURS)
-            .with_before_write_interval(scene_wait),
+                before_write_interval=scene_wait,
+            ).with_recolouring(SCENE_COLOURS),
             confirm=trusted,
             speed_names=(("Slow", "Medium", "Fast"), ("Slowest", "Slow", "Fast", "Fastest")),
             start=via.scene_selector,
@@ -262,6 +262,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
                 operations=frozenset({SceneOperation.PLAIN}),
                 scene_formats=frozenset(),
                 selects_every_scene=False,
+                before_write_interval=0.0,
             ),
             confirm=trusted,
             speed_names=(("Slow", "Medium", "Fast"), ("Slowest", "Slow", "Fast", "Fastest")),
@@ -275,6 +276,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
                 operations=frozenset({SceneOperation.PLAIN}),
                 scene_formats=frozenset(),
                 selects_every_scene=False,
+                before_write_interval=0.0,
             ),
             confirm=trusted,
             speed_names=(("Slow", "Medium", "Fast"), ("Slowest", "Slow", "Fast", "Fastest")),
@@ -309,7 +311,8 @@ def _palettes_without_protocol(unit: Unit, spec: Specification, via: Operations,
             write_start=via.diy_selector,
             numbered=False,
             confirm_start=False,
-        ).with_before_write_interval(0.12, authored=0.12),
+            before_write_interval=0.12,
+        ),
         confirm=read.ack,
     )
 
@@ -364,7 +367,8 @@ def _editors(
                 write_start=via.diy_selector,
                 numbered=False,
                 confirm_start=False,
-            ).with_before_write_interval(0.12, authored=0.12),
+                before_write_interval=0.12,
+            ),
             confirm=confirm,
         )
     elif own:
@@ -376,7 +380,8 @@ def _editors(
                 write_start=via.diy_selector,
                 numbered=False,
                 confirm_start=False,
-            ).with_before_write_interval(0.0, authored=None),
+                before_write_interval=0.0,
+            ),
             confirm=Reports.mode,
         )
     else:
@@ -388,6 +393,7 @@ def _editors(
                 write_start=via.diy_selector,
                 numbered=False,
                 confirm_start=False,
+                before_write_interval=0.0,
             ),
             confirm=Reports.mode,
         )
@@ -403,7 +409,8 @@ def _editors(
                 write_start=via.diy_selector,
                 numbered=False,
                 confirm_start=False,
-            ).with_before_write_interval(wait_on_1x, authored=wait_on_1x),
+                before_write_interval=wait_on_1x,
+            ),
             confirm=Reports.mode,
         )
     if fw.at_least("1.04.00") or ten or pair == "1/2":
@@ -413,7 +420,9 @@ def _editors(
             write_start=via.scene_selector,
             numbered=False,
             confirm_start=False,
-        ).with_before_write_interval(wait_on_1x, authored=wait_on_1x)
+            before_write_interval=wait_on_1x,
+            authored_before_write_interval=wait_on_1x,
+        )
         if levels:
             layers = layers.with_authored_brightness_algorithm(1)
         yield spec.design(unit.menu.layers(templates), layers, confirm=Reports.mode)

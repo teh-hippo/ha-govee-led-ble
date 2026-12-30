@@ -169,7 +169,13 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
 
     yield spec.layout(lights=lights)
-    yield from (spec.brush(RED), spec.colour_pieces(15 if segmented else 1))
+    yield from (
+        spec.upload_answered_after_last_packet(seconds=6.0, packets=100)
+        if segmented
+        else spec.upload_answered_from_first_packet(seconds=3.0, packets=4),
+        spec.brush(RED),
+        spec.colour_pieces(15 if segmented else 1),
+    )
     yield from _layer_rules(spec, lights=lights)
     yield spec.light(
         power=via.power,
@@ -250,9 +256,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
                 compose=None,
                 confirm_start=False,
                 upload_reply="status",
-            )
-            .with_recolouring(SCENE_COLOURS)
-            .with_before_write_interval(scene_wait),
+                before_write_interval=scene_wait,
+            ).with_recolouring(SCENE_COLOURS),
             confirm=trusted,
             speed_names=(("Slow", "Medium", "Fast"),),
             start=via.scene_selector,
@@ -274,6 +279,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
                 operations=frozenset({SceneOperation.PLAIN}),
                 scene_formats=frozenset(),
                 selects_every_scene=False,
+                before_write_interval=0.0,
             ),
             confirm=trusted,
             speed_names=(("Slow", "Medium", "Fast"),),
@@ -332,6 +338,7 @@ def _own_editors(unit: Unit, spec: Specification, via: Operations, *, confirm: O
         keeps_colour=False,
         start_mode="energetic",
         upload_reply="status",
+        before_write_interval=0.0,
     )
     palettes = (
         unit.menu.palettes(PALETTE, combined=True)
@@ -346,7 +353,8 @@ def _own_editors(unit: Unit, spec: Specification, via: Operations, *, confirm: O
             write_start=via.diy_selector,
             numbered=True,
             confirm_start=False,
-        ).with_before_write_interval(0.3, authored=0.3),
+            before_write_interval=0.3,
+        ),
         confirm=confirm,
     )
 
@@ -361,7 +369,8 @@ def _palettes_without_protocol(unit: Unit, spec: Specification, via: Operations,
             write_start=via.diy_selector,
             numbered=False,
             confirm_start=False,
-        ).with_before_write_interval(0.12, authored=0.12),
+            before_write_interval=0.12,
+        ),
         confirm=read.ack,
     )
 
@@ -402,6 +411,7 @@ def _editors(
             write_start=via.diy_selector,
             numbered=False,
             confirm_start=False,
+            before_write_interval=0.0,
         )
         if ten
         else via.counted_upload_then_start(
@@ -410,7 +420,8 @@ def _editors(
             write_start=via.diy_selector,
             numbered=False,
             confirm_start=False,
-        ).with_before_write_interval(0.12, authored=0.12),
+            before_write_interval=0.12,
+        ),
         confirm=Reports.mode,
     )
     wait_on_1x = 0.12 if unit.hardware_1x else 0.0
@@ -423,7 +434,8 @@ def _editors(
                 write_start=via.diy_selector,
                 numbered=False,
                 confirm_start=False,
-            ).with_before_write_interval(wait_on_1x, authored=wait_on_1x),
+                before_write_interval=wait_on_1x,
+            ),
             confirm=Reports.mode,
         )
     if fw.at_least("1.04.00") or ten or pair == "1/2":
@@ -433,7 +445,9 @@ def _editors(
             write_start=via.scene_selector,
             numbered=False,
             confirm_start=False,
-        ).with_before_write_interval(wait_on_1x, authored=wait_on_1x)
+            before_write_interval=wait_on_1x,
+            authored_before_write_interval=wait_on_1x,
+        )
         if levels:
             layers = layers.with_authored_brightness_algorithm(1)
         yield spec.design(unit.menu.layers(templates), layers, confirm=Reports.mode)

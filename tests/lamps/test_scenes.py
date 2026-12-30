@@ -25,6 +25,7 @@ def test_layered_groups_require_an_allowed_operation_and_a_selector_or_body(vers
             palette_colours=(1, 8),
             confirm_start=False,
             upload_reply="status",
+            before_write_interval=0.0,
         ),
         confirm=Reports.mode,
         speed_names=(),

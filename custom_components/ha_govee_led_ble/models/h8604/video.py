@@ -252,4 +252,5 @@ CALIBRATE_HDR = Action(
     then=("hdr_calibration",),
     rearranges=False,
     button=True,
+    upload=None,
 )

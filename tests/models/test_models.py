@@ -121,7 +121,6 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     SetRegister,
     SetSceneGroupLayout,
     VideoIntent,
-    before_write_interval,
     cancel_light_count,
     check_video,
     edit_video,
@@ -130,7 +129,7 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
 )
 from custom_components.ha_govee_led_ble.studio import projection
 from tests.fake_lamp import bulk_frames, frame, mode_colours
-from tests.identified import protocol_ids, resolve_for
+from tests.identified import before_write_interval, protocol_ids, resolve_for
 from tests.lamps import DIRECT_VIDEO, HPAGES, HRGBIC, INDEXED_PARTS, PARTS
 from tests.lamps.layered import BLANK_LAYER
 from tests.lamps.music import ENERGETIC_WITH_PALETTE, strip_music
@@ -160,6 +159,7 @@ def _music_model(music: tuple[MusicMode, ...], lights: int = 15) -> Resolved:
                 keeps_choices=False,
                 keeps_colour=False,
                 start_mode=music[0].slug,
+                before_write_interval=0.0,
             ),
         ),
     )
@@ -195,6 +195,7 @@ def test_scene_operation_admission(kind: SceneType, version: int, operation: int
         palette_colours=(1, 8),
         confirm_start=False,
         upload_reply="status",
+        before_write_interval=0.0,
     )
     assert (
         bind_scenes(
@@ -216,6 +217,7 @@ def test_scene_operation_admission(kind: SceneType, version: int, operation: int
             palette_colours=(1, 8),
             confirm_start=False,
             upload_reply="status",
+            before_write_interval=0.0,
         ),
         confirm=Reports.mode,
         speed_names=(),
@@ -2405,6 +2407,7 @@ def test_memory_dialect_writes_the_flag_directly_and_cannot_replay_three_state_o
 @pytest.mark.parametrize("variable", [True, False])
 def test_configured_strings_resolves_the_layout_without_a_physical_count(variable: bool) -> None:
     def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+        yield spec.upload_answered_after_last_packet(seconds=6.0, packets=100)
         installation = via.strings(
             (1, 2),
             bulbs=15,
@@ -2444,6 +2447,7 @@ def test_configured_strings_resolves_the_layout_without_a_physical_count(variabl
 
 def test_inherited_music_sensitivity_follows_a_resolved_limit() -> None:
     def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+        yield spec.upload_answered_after_last_packet(seconds=6.0, packets=100)
         yield spec.layout(lights=15)
         yield spec.light(
             power=via.power,
@@ -2463,6 +2467,7 @@ def test_inherited_music_sensitivity_follows_a_resolved_limit() -> None:
             keeps_colour=False,
             start_mode="energetic",
             upload_reply="status",
+            before_write_interval=0.0,
         )
 
     model = replace(HRGBIC, describe=describe)

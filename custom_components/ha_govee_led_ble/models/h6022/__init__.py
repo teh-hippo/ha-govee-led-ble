@@ -20,7 +20,7 @@ from .drawing import DRAWING
 from .effects import PALETTE
 from .music import MUSIC
 from .presets import PRESETS
-from .scenes import SCENES
+from .scenes import scene_route
 
 DIY_SLOTS = (1, 240)
 
@@ -49,6 +49,7 @@ GRADUAL_CONTROL = SwitchSpec(Register.GRADUAL, visible_default=True, reported_in
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    yield spec.upload_answered_after_last_packet(seconds=6.0, packets=100)
     yield spec.brush(RED)
     wait = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
     white = via.kelvin(2700, 6500, direct_rgb=(0, 0, 0), palette_aliases=False)
@@ -78,7 +79,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
     yield spec.scenes(
         unit.menu.scenes,
-        SCENES.with_before_write_interval(wait),
+        scene_route(wait),
         confirm=read.mode,
         speed_names=(),
         start=via.scene_selector,
@@ -95,6 +96,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         start_mode="energetic",
         start=None,
         upload_reply="status",
+        before_write_interval=0.0,
     )
     yield spec.design(
         unit.menu.drawing(editor=DRAWING),
@@ -104,6 +106,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             write_start=via.diy_selector,
             numbered=False,
             confirm_start=False,
+            before_write_interval=0.0,
         ).sent_as("a3"),
         confirm=read.mode,
     )
@@ -115,6 +118,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             write_start=via.diy_selector,
             numbered=False,
             confirm_start=False,
+            before_write_interval=0.0,
         ),
         confirm=read.mode,
     )

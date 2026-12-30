@@ -171,6 +171,7 @@ _PROTOCOL_1_1_MUSIC = (
 def describe(
     unit: Unit, spec: Specification, via: Operations, read: Reports, *, diagrams: bool = False
 ) -> Iterator[Declaration]:
+    yield spec.upload_answered_after_last_packet(seconds=6.0, packets=100)
     protocol_1_1 = unit.protocol == "1/1"
     fw, hw = unit.firmware, unit.hardware
     expanded = (
@@ -239,6 +240,7 @@ def describe(
                 palette_colours=(1, 8),
                 confirm_start=False,
                 upload_reply="status",
+                before_write_interval=0.0,
             ),
             confirm=read.mode,
             speed_names=(("Slow", "Medium", "Fast"), ("Slowest", "Slow", "Fast", "Fastest")),
@@ -252,6 +254,7 @@ def describe(
                 operations=frozenset({SceneOperation.PLAIN}),
                 scene_formats=frozenset(),
                 selects_every_scene=False,
+                before_write_interval=0.0,
             ),
             confirm=read.mode,
             speed_names=(("Slow", "Medium", "Fast"), ("Slowest", "Slow", "Fast", "Fastest")),
@@ -269,6 +272,7 @@ def describe(
         keeps_colour=False,
         start_mode=(_PROTOCOL_1_1_MUSIC if protocol_1_1 else STANDARD_MUSIC_MODES)[0].slug,
         upload_reply=None,
+        before_write_interval=0.0,
     )
     wifi, board = unit.wifi_firmware, unit.wifi_hardware
     edges = (
@@ -286,7 +290,7 @@ def describe(
         sound=expanded,
         edges=via.edge_levels(preserve_pair=False, editor=Slider(1, 100, 50), confirm=ACK) if edges else None,
         white_balance=_WHITE_BALANCE if balance else None,
-        blank_screen=via.blank_screen(SAME_TONE_DETECTION, 10, 120, BLANK_SCREEN_TIMERS, start=False)
+        blank_screen=via.blank_screen(SAME_TONE_DETECTION, 10, 120, BLANK_SCREEN_TIMERS, evidence=ACK, start=False)
         if edges
         else None,
         border=None,
@@ -303,7 +307,8 @@ def describe(
             write_start=via.diy_selector,
             numbered=False,
             confirm_start=False,
-        ).with_before_write_interval(0.12, authored=0.12)
+            before_write_interval=0.12,
+        )
         if protocol_1_1
         else via.upload_then_start(
             slots=DIY_SLOTS,
@@ -311,6 +316,7 @@ def describe(
             write_start=via.diy_selector,
             numbered=False,
             confirm_start=False,
+            before_write_interval=0.0,
         ),
         confirm=read.mode,
     )
@@ -346,6 +352,8 @@ def describe(
                 write_start=via.scene_selector,
                 numbered=False,
                 confirm_start=False,
+                before_write_interval=0.0,
+                authored_before_write_interval=0.0,
             ),
             confirm=read.mode,
         )
@@ -362,6 +370,7 @@ def describe(
 
 
 def _picture(unit: Unit, spec: Specification, via: Operations, read: Reports, *, border: bool) -> Iterator[Declaration]:
+    yield spec.upload_answered_after_last_packet(seconds=6.0, packets=100)
     yield spec.light(
         confirm_power=read.power,
         power=via.power,
@@ -385,7 +394,7 @@ def _picture(unit: Unit, spec: Specification, via: Operations, read: Reports, *,
         (("movie", "Movie"), ("game", "Game")),
         _CAMERA.contract,
         border=via.black_border(start=False) if border else None,
-        blank_screen=via.blank_screen(SAME_TONE_DETECTION, 10, 120, BLANK_SCREEN_TIMERS, start=False)
+        blank_screen=via.blank_screen(SAME_TONE_DETECTION, 10, 120, BLANK_SCREEN_TIMERS, evidence=ACK, start=False)
         if border
         else None,
         white_balance=None

@@ -283,11 +283,15 @@ class Link:
         self._shutdown = True
         await self.release()
 
-    async def release(self) -> None:
-        """Disconnect because we are done with the link."""
+    def abandon(self) -> None:
+        """Stop using the link at once; it disconnects in the background, and the next session opens a new one."""
         if self._cancel_release:
             self._cancel_release()
         self._begin_release()
+
+    async def release(self) -> None:
+        """Disconnect because we are done with the link."""
+        self.abandon()
         await self._await_closing()
 
     def _lost(self, client: BleakClient) -> None:

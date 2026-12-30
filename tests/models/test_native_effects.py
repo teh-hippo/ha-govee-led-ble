@@ -412,6 +412,7 @@ def test_type_five_scenes_keep_their_explicit_family_and_selector(tmp_path, monk
                     palette_colours=None,
                     confirm_start=False,
                     upload_reply="status",
+                    before_write_interval=0.0,
                 ),
                 confirm=Reports.mode,
                 speed_names=(),

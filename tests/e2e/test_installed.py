@@ -47,6 +47,7 @@ LIGHTS = 72  # 18 segments, past what two mask bytes address
 def _counted(
     unit: Unit, spec: Specification, via: Operations, read: Reports, *, round_up: bool = True
 ) -> Iterator[Declaration]:
+    yield spec.upload_answered_after_last_packet(seconds=6.0, packets=100)
     installation = via.locate_last_light(
         1,
         LIGHTS,
@@ -85,6 +86,7 @@ def _counted(
 
 
 def _fixed(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    yield spec.upload_answered_after_last_packet(seconds=6.0, packets=100)
     yield spec.layout(lights=50)
     yield spec.light(
         power=via.power,

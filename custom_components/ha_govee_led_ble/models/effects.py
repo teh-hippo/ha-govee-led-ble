@@ -8,7 +8,7 @@ from typing import Any, Final, Literal
 from ..protocol.transport import Transfer
 from ..protocol.writers.recolour import Recolour
 from .editing import Editor, OwnBody
-from .layered_presets import LayeredReply
+from .upload_terms import LayeredReply
 
 _CATALOGUE_MARKER = b"\x50"
 
@@ -62,12 +62,11 @@ class EffectRoute:
     upload_destination: bool = field(kw_only=True)
     upload_reply: LayeredReply = field(kw_only=True)
     confirm_start: bool = field(kw_only=True)
-    before_write_interval: float | None = field(default=None, kw_only=True)
+    before_write_interval: float = field(kw_only=True)  # seconds, the first write and the start included
     # Brightness algorithm sent in every layer of a layered effect not started from a preset; None: the content's own.
     authored_brightness_algorithm: int | None = field(default=None, kw_only=True)
-    authored_before_write_interval: float | None = field(
-        default=None, kw_only=True
-    )  # seconds, for layers not started from a preset
+    # Seconds for layers not started from a preset; a layers editor must state it.
+    authored_before_write_interval: float | None = field(default=None, kw_only=True)
     editor: Editor | None = field(default=None, kw_only=True)
 
     def destination(self, code: int | None) -> int:

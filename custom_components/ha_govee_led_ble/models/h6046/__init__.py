@@ -48,6 +48,7 @@ SCENE_COLOURS = SceneColours(
 
 
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    yield spec.upload_answered_after_last_packet(seconds=6.0, packets=100)
     yield spec.brush(RED)
     wait_on_1x_or_2_01 = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
     bars = spec.parts(left_bar=(1, 2, 3, 4, 5), right_bar=(6, 7, 8, 9, 10))
@@ -98,7 +99,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         white_reach=as_picked,
         brightness_reach=as_picked,
     )
-    yield spec.actions(via.swap_bars(then=(Read.COLOUR_MODE, Read.SEGMENTS)))
+    yield spec.actions(via.swap_bars(then=(Read.COLOUR_MODE, Read.SEGMENTS), rearranges=True, button=False))
     yield BAR_POWER
     yield PartStatus(
         individual=False,
@@ -118,9 +119,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             compose=composed_scene,
             confirm_start=False,
             upload_reply="status",
-        )
-        .with_recolouring(SCENE_COLOURS)
-        .with_before_write_interval(wait_on_1x_or_2_01),
+            before_write_interval=wait_on_1x_or_2_01,
+        ).with_recolouring(SCENE_COLOURS),
         confirm=read.mode,
         speed_names=(("Slow", "Medium", "Fast"),),
         start=via.scene_selector,
@@ -136,6 +136,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         keeps_choices=False,
         start_mode="energetic",
         upload_reply="status",
+        before_write_interval=0.0,
     )
     yield spec.design(
         unit.menu.palettes(PALETTE, combined=True),
@@ -145,6 +146,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             write_start=via.diy_selector,
             numbered=False,
             confirm_start=False,
+            before_write_interval=0.0,
         ),
         confirm=read.mode,
     )
@@ -156,7 +158,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             write_start=via.scene_selector,
             numbered=False,
             confirm_start=False,
-        ).with_before_write_interval(wait_on_1x_or_2_01, authored=wait_on_1x_or_2_01),
+            before_write_interval=wait_on_1x_or_2_01,
+            authored_before_write_interval=wait_on_1x_or_2_01,
+        ),
         confirm=read.mode,
     )
 

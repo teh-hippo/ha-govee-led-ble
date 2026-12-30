@@ -8,11 +8,10 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     LayeredEffect,
     PaintDiy,
     Scene,
-    before_write_interval,
     frames,
 )
 from custom_components.ha_govee_led_ble.runtime.operations import requested_fields
-from tests.identified import resolve_for
+from tests.identified import before_write_interval, resolve_for
 
 TV_BACKLIGHTS = ("H6097", "H6099", "H605C", "H66A0", "H8604")
 SWATCH = (255, 185, 105)  # 3000 K on the white table

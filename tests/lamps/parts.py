@@ -44,6 +44,7 @@ def describe(
     gradual_14: bool = False,
     status: PartStatus = SWITCHES,
 ) -> Iterator[Declaration]:
+    yield spec.upload_answered_after_last_packet(seconds=6.0, packets=100)
     white = via.kelvin(2700, 6500, direct_rgb=RGB_WHITE, palette_aliases=False)
     yield spec.light(
         confirm_power=read.power,
@@ -100,6 +101,7 @@ def describe(
 
 
 def _indexed(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    yield spec.upload_answered_after_last_packet(seconds=6.0, packets=100)
     yield spec.light(
         power=via.power,
         brightness=via.percent(confirm=read.ack),

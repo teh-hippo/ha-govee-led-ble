@@ -391,7 +391,7 @@ class Commands:
                     if submission is not None:
                         submission.attempted = True
                     with self._exchange.choosing(choice):
-                        events = await self._exchange.send(frames, m.pacing.reply, upload_reply=None)
+                        events = await self._exchange.send(frames, m.pacing.reply, upload=None)
                     if any(isinstance(event, Ack) and not event.ok for event in events):
                         self.state.withdraw(generations)
                         raise RejectedError(f"{m.sku} refused video")
@@ -473,17 +473,17 @@ class Commands:
             if isinstance(step, SourceEdit | SettingEdit):
                 if m.appearance is None:
                     raise ValueError("independent edits require a stored appearance")
-                built.append(operations.Operation(step, upload_reply=None, confirm_start=False))
+                built.append(operations.Operation(step, upload=None, confirm_start=False))
             elif isinstance(step, intents.SetRegister) and (setting := m.setting(step.register)) and setting.prepare:
                 intents.check_register(m, step)
-                built.append(operations.Operation(step, upload_reply=None, confirm_start=False))
+                built.append(operations.Operation(step, upload=None, confirm_start=False))
             elif isinstance(step, intents.PartPower) and m.commands.writers.part_mask is not None:
                 part_mask_bits(m.parts)
                 if Read.PARTS not in m.reads or Read.PARTS in m.status.bulk:
                     raise ValueError("combined part writes need a standalone part read")
                 bit = 1 << intents.lamp_part(m, step.key).enable
                 intents.frames(m, intents.PartPower(step.key, step.on, bit if step.on else 0))
-                built.append(operations.Operation(step, upload_reply=None, confirm_start=False))
+                built.append(operations.Operation(step, upload=None, confirm_start=False))
             else:
                 built.append(operations.Operation.from_frames(m, step, intents.frames(m, step, defer_edges=True)))
         return built
@@ -495,7 +495,7 @@ class Commands:
         assert presets is not None
         while query := presets.request(replies):
             (event,) = await self._exchange.send(
-                guard(model.schema, [query], model.transfers), model.pacing.read, upload_reply=None
+                guard(model.schema, [query], model.transfers), model.pacing.read, upload=None
             )
             if not isinstance(event, Reply) or Read.LAMP_PRESETS.value not in event.fields:
                 raise UnansweredError("No complete lamp preset inventory")
@@ -535,7 +535,7 @@ class Commands:
                             guard(model.schema, frames, model.transfers),
                             model.pacing.reply,
                             ack_each=True,
-                            upload_reply="status",
+                            upload=presets.upload,
                         )
                     if not isinstance(events[-1], Ack) or not events[-1].ok:
                         raise UnansweredError("Lamp preset change not acknowledged")
@@ -663,7 +663,7 @@ class Commands:
         if not (frames := m.product.connection.after_connect) or self._after_connect_link == self.link.generation:
             return
         self._after_connect_link = self.link.generation
-        await self._exchange.send(list(frames), m.pacing.reply, upload_reply=None)
+        await self._exchange.send(list(frames), m.pacing.reply, upload=None)
 
     async def _command_identity(self, new: bool, intent: Intent) -> None:
         if new:
@@ -957,7 +957,7 @@ class Commands:
         if op.confirm_start:
             await self._send_step(m, op, ack_each=True)
             return
-        (ack,) = await self._exchange.send(list(op.frames), m.pacing.reply, keys=op.keys, upload_reply=op.upload_reply)
+        (ack,) = await self._exchange.send(list(op.frames), m.pacing.reply, keys=op.keys, upload=op.upload)
         if not isinstance(ack, Ack):
             raise UnansweredError("the change may have happened but was not acknowledged")
         if not ack.ok:
@@ -1053,7 +1053,7 @@ class Commands:
         ):
             self.state.confirm(generations)
             return True
-        (ack,) = await self._exchange.send(frames, model.pacing.reply, upload_reply=None)
+        (ack,) = await self._exchange.send(frames, model.pacing.reply, upload=None)
         if not isinstance(ack, Ack):
             raise UnansweredError("the lamp did not acknowledge the installation change")
         if not ack.ok:
@@ -1072,7 +1072,7 @@ class Commands:
         self.link.trace.stage("action_completion")
         async with self._exchange.waiting(key, model.pacing.reply) as completed:
             try:
-                (ack,) = await self._exchange.send(list(op.frames), model.pacing.reply, upload_reply=op.upload_reply)
+                (ack,) = await self._exchange.send(list(op.frames), model.pacing.reply, upload=op.upload)
                 if isinstance(ack, Ack) and not ack.ok:
                     completed.set_result(None)  # a refused action owes no completion
                     raise RejectedError(f"the lamp refused to {action.words}")
@@ -1195,14 +1195,12 @@ class Commands:
         if op.confirm_start:
             self.state.fields.pop(Read.APPEARANCE.value, None)
             generation = self.link.generation
-            interval = intents.before_write_interval(m, intent)
             events = await self._exchange.send(
                 frames[:-1],
                 m.pacing.reply,
                 keys=op.keys[:-1],
                 ack_each=ack_each,
-                upload_reply=op.upload_reply,
-                before_write_interval=interval,
+                upload=op.upload,
             )
 
             def before_activation() -> None:
@@ -1217,8 +1215,7 @@ class Commands:
                 keys=op.keys[-1:],
                 ack_each=True,
                 activation=True,
-                upload_reply=None,
-                before_write_interval=interval,
+                upload=op.upload,
                 before_write=before_activation,
             )
             if not isinstance(activation[0], Ack):
@@ -1235,8 +1232,7 @@ class Commands:
             ack_each=ack_each or (setting is not None and setting.ack_each),
             on_ack=on_ack,
             before_write=before_write,
-            upload_reply=op.upload_reply,
-            before_write_interval=intents.before_write_interval(m, intent),
+            upload=op.upload,
             geometry=m.geometry if guard_layout else None,
         )
         if guard_layout and self.identity.current.geometry != m.geometry:
@@ -1319,7 +1315,7 @@ class Commands:
                     keys=keys,
                     required=required,
                     before_write=before_write,
-                    upload_reply=None,
+                    upload=None,
                 )
                 if event is not None or ask_once:
                     break
@@ -1337,7 +1333,7 @@ class Commands:
     async def _read_retained_edges(
         self, m: Resolved, query: bytes, *, before_write: Callable[[], None] | None = None
     ) -> tuple[Reply, bytes]:
-        (reply,) = await self._exchange.send([query], m.pacing.read, upload_reply=None, before_write=before_write)
+        (reply,) = await self._exchange.send([query], m.pacing.read, upload=None, before_write=before_write)
         if isinstance(reply, Reply) and isinstance(pair := reply.fields.get("retained_edge_pair"), bytes):
             return reply, pair
         raise UnansweredError("relative brightness needs a fresh complete edge reply")
@@ -1346,4 +1342,4 @@ class Commands:
         if (cancel := intents.cancel_light_count(m)) is None:
             return
         with suppress(BleakError, TimeoutError, RejectedError, UnansweredError):
-            await self._exchange.send([cancel], m.pacing.reply, upload_reply=None)
+            await self._exchange.send([cancel], m.pacing.reply, upload=None)

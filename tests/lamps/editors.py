@@ -95,6 +95,7 @@ def _music_by_speed(lights: int) -> tuple[MusicMode, ...]:
 
 
 def _studio(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    yield spec.upload_answered_after_last_packet(seconds=6.0, packets=100)
     white = via.kelvin(2000, 9000, direct_rgb=RGB_WHITE, palette_aliases=False)
     yield spec.layout(lights=15)
     yield spec.light(
@@ -126,6 +127,7 @@ def _studio(unit: Unit, spec: Specification, via: Operations, read: Reports) -> 
             palette_colours=(1, 8),
             confirm_start=False,
             upload_reply="status",
+            before_write_interval=0.0,
         )
         if unit.firmware.at_least("1.06.00")
         else via.scenes_by_upload(
@@ -135,6 +137,7 @@ def _studio(unit: Unit, spec: Specification, via: Operations, read: Reports) -> 
             palette_colours=(1, 8),
             confirm_start=False,
             upload_reply="status",
+            before_write_interval=0.0,
         ),
         confirm=read.mode,
         speed_names=(("Slow", "Medium", "Fast"), ("Slowest", "Slow", "Fast", "Fastest")),
@@ -152,18 +155,29 @@ def _studio(unit: Unit, spec: Specification, via: Operations, read: Reports) -> 
         keeps_colour=False,
         start_mode="energetic",
         upload_reply="status",
+        before_write_interval=0.0,
     )
     yield spec.design(
         unit.menu.palettes(choices.PALETTE, combined=True),
         via.upload_then_start(
-            slots=DIY_SLOTS, upload_reply="status", write_start=via.diy_selector, numbered=False, confirm_start=False
+            slots=DIY_SLOTS,
+            upload_reply="status",
+            write_start=via.diy_selector,
+            numbered=False,
+            confirm_start=False,
+            before_write_interval=0.0,
         ),
         confirm=read.mode,
     )
     yield spec.design(
         unit.menu.paint(15, choices.paint()),
         via.upload_then_start(
-            fixed=800, upload_reply="status", write_start=via.diy_selector, numbered=False, confirm_start=False
+            fixed=800,
+            upload_reply="status",
+            write_start=via.diy_selector,
+            numbered=False,
+            confirm_start=False,
+            before_write_interval=0.0,
         ),
         confirm=read.mode,
     )
@@ -193,6 +207,8 @@ def _studio(unit: Unit, spec: Specification, via: Operations, read: Reports) -> 
             write_start=via.scene_selector,
             numbered=False,
             confirm_start=False,
+            before_write_interval=0.0,
+            authored_before_write_interval=0.0,
         ),
         confirm=read.mode,
     )
@@ -204,6 +220,7 @@ def _studio(unit: Unit, spec: Specification, via: Operations, read: Reports) -> 
 
 
 def _compact(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    yield spec.upload_answered_after_last_packet(seconds=6.0, packets=100)
     yield spec.light(
         confirm_power=read.power,
         power=via.power,
@@ -223,6 +240,7 @@ def _compact(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         keeps_colour=False,
         start_mode="energetic",
         upload_reply="status",
+        before_write_interval=0.0,
     )
     yield spec.reports(read.mode)
     yield spec.reports(
@@ -232,6 +250,7 @@ def _compact(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
 
 def _counted(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    yield spec.upload_answered_after_last_packet(seconds=6.0, packets=100)
     yield spec.light(
         confirm_power=read.power,
         power=via.power,
@@ -251,6 +270,7 @@ def _counted(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         keeps_colour=False,
         start_mode="stippling",
         upload_reply="status",
+        before_write_interval=0.0,
     )
     yield spec.reports(read.mode)
     yield spec.reports(
@@ -260,6 +280,7 @@ def _counted(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
 
 def _standard(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    yield spec.upload_answered_after_last_packet(seconds=6.0, packets=100)
     yield spec.layout(lights=15)
     yield spec.light(
         confirm_power=read.power,
@@ -280,6 +301,7 @@ def _standard(unit: Unit, spec: Specification, via: Operations, read: Reports) -
         keeps_colour=False,
         start_mode="energetic",
         upload_reply="status",
+        before_write_interval=0.0,
     )
     yield spec.reports(read.mode)
     yield spec.reports(
@@ -289,6 +311,7 @@ def _standard(unit: Unit, spec: Specification, via: Operations, read: Reports) -
 
 
 def _accumulation(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    yield spec.upload_answered_after_last_packet(seconds=6.0, packets=100)
     yield spec.light(
         confirm_power=read.power,
         power=via.power,
@@ -300,7 +323,12 @@ def _accumulation(unit: Unit, spec: Specification, via: Operations, read: Report
     yield spec.design(
         unit.menu.accumulation(_ACCUMULATION),
         via.upload_then_start(
-            fixed=254, upload_reply="status", write_start=via.diy_selector, numbered=False, confirm_start=False
+            fixed=254,
+            upload_reply="status",
+            write_start=via.diy_selector,
+            numbered=False,
+            confirm_start=False,
+            before_write_interval=0.0,
         ).sent_as("a3"),
         confirm=read.mode,
     )

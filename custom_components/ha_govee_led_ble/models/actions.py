@@ -6,6 +6,7 @@ from types import MappingProxyType
 from typing import Any
 
 from .status import Read, ReadName
+from .upload_terms import UploadTerms
 
 
 @dataclass(frozen=True, slots=True)
@@ -34,6 +35,7 @@ class Action:
     completion: Completion | None = None  # for one that takes a while
     rearranges: bool = field(kw_only=True)  # the appearance known before no longer holds
     button: bool = field(kw_only=True)
+    upload: UploadTerms | None = field(kw_only=True)  # None: it is a plain command
     while_reported: str | None = None  # the field that must be reported true for its button to work
     options: tuple[Option, ...] = ()
     takes: tuple[str, ...] = ()  # further values a caller may give for one run; nothing keeps them

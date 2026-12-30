@@ -30,6 +30,7 @@ def test_binding_video_does_not_prevent_resolving_another_controller() -> None:
 
 
 def _conditional(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    yield spec.upload_answered_after_last_packet(seconds=6.0, packets=100)
     yield spec.light(
         power=via.power,
         brightness=via.percent(confirm=read.brightness),
@@ -71,6 +72,7 @@ def test_nested_conditions_are_discovered_but_only_activate_on_report() -> None:
 
 
 def _installed(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
+    yield spec.upload_answered_after_last_packet(seconds=6.0, packets=100)
     installation = via.locate_last_light(
         1,
         20,
@@ -122,7 +124,10 @@ def test_scenes_confirmed_by_an_observation_stay_hashable() -> None:
         return bind_scenes(
             SceneMenu(sku),
             SceneRoutes.scenes_by_code(
-                operations=EVERY_SCENE_OPERATION, scene_formats=frozenset(), selects_every_scene=False
+                operations=EVERY_SCENE_OPERATION,
+                scene_formats=frozenset(),
+                selects_every_scene=False,
+                before_write_interval=0.0,
             ),
             confirm=confirm,
             speed_names=(),
