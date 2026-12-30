@@ -199,15 +199,17 @@ def _unknown_mode() -> Reply:
 
 
 def _installed_lights(geometry: Geometry, data: Any, key: ReplyKey) -> Reply | None:
-    if getattr(data, "count_unreadable", False):
-        # The count stays as it was; the nominal count stands in only while none is known.
-        return None if key[0] == REPORT else Reply(key, identity={COUNT_FALLBACK: str(geometry.lights or 0)})
-    count: int = data.count
-    limit = geometry.physical_limit
-    if limit is None:  # the lamp's page never takes a count
+    limit, odd_count = geometry.physical_limit, geometry.odd_count
+    if limit is None or odd_count is None:  # the lamp's page never takes a count
         return None
-    if key[0] != REPORT:  # setup waits for an answer it asked for, so an odd one is made usable
-        count = min(count, limit) if count > 0 else geometry.lights or 0
+    if getattr(data, "count_unreadable", False):
+        # The count stays as it was; the lamp's rule stands in only while none is known.
+        if key[0] == REPORT:
+            return None
+        return Reply(key, identity={COUNT_FALLBACK: str(odd_count(None, limit, geometry.lights or 0))})
+    count: int = data.count
+    if key[0] != REPORT:  # setup waits for an answer it asked for
+        count = odd_count(count, limit, geometry.lights or 0)
     if not 1 <= count <= limit:
         return None
     domain = Read.PHYSICAL_IC_COUNT.value

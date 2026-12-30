@@ -5,6 +5,7 @@ from collections.abc import Iterator
 from ...protocol.writers.effect_bodies import composed_scene
 from ...protocol.writers.recolour import LAYERED_SCENE
 from ..catalogue import SceneType
+from ..geometry import capped_or_normal
 from ..identity import Advertised, Decision, as_reported, connect_reads, listed_rules
 from ..layered_presets import LayerCounts
 from ..music_replies import described_music
@@ -89,7 +90,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.brush(RED)
     wait_on_1x = 0.12 if unit.hardware_1x else 0.0
     wait_on_1x_or_2_01 = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
-    lights = read.installed_lights(nominal=50, physical_limit=0xFFF)
+    lights = read.installed_lights(nominal=50, physical_limit=0xFFF, odd_count=capped_or_normal)
     coolest, warmest = (10000, 1000) if unit.protocol == "4/1" else (6500, 2700)
     white = via.kelvin(warmest, coolest, palette_aliases=True, direct_rgb=RGB_WHITE)
     colour = white_swatch_sent_as_kelvin(

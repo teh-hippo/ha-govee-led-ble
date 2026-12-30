@@ -30,7 +30,6 @@ const tools = [
   ["gradient", "Gradient", "M3 4h18v16H3ZM6 5v14M8 5v14M11 5v14M15 5v14"],
   ["erase", "Erase", "M3 14 14 3l7 7-10 11H9Zm5-5 7 7M10 21h11"],
 ] as const;
-const layerName = (role: Role) => role === "overlay" ? "layer" : role;
 
 export function renderDrawing(content: DrawingContent, catalogue: DrawingCatalogue, disabled: boolean, change: Change) {
   return html`<govee-drawing-editor .content=${content} .catalogue=${catalogue} .disabled=${disabled}
@@ -293,10 +292,8 @@ class DrawingEditor extends LitElement {
       @colour-changed=${({ detail }: CustomEvent<{ colour: RGB }>) => update(detail.colour)}></govee-single-colour-field>`;
   }
 
-  private choices<T extends string>(label: string, value: T, values: T[], update: (value: T) => void, disabled = false) {
-    const options = values.map(value => ({
-      value, label: value === "overlay" ? (label === "Mode" ? "Picture" : "Layer") : value[0].toUpperCase() + value.slice(1),
-    }));
+  private choices<T extends string>(label: string, value: T, values: T[], names: Record<string, string>, update: (value: T) => void, disabled = false) {
+    const options = values.map(value => ({ value, label: names[value] }));
     return html`<govee-segmented-control .label=${label} .value=${value} .options=${options} .disabled=${this.disabled || disabled}
       @value-changed=${({ detail }: CustomEvent<{ value: T }>) => update(detail.value)}></govee-segmented-control>`;
   }
@@ -310,7 +307,8 @@ class DrawingEditor extends LitElement {
   }
 
   private bank(role: Role) {
-    const name = layerName(role);
+    const title = this.catalogue.role_names[role];
+    const name = title.toLowerCase();
     const playing = this.previewFrame !== undefined;
     const { layers } = this.content;
     const indices = layers.flatMap((layer, i) => layer.role === role ? [i] : []);
@@ -319,10 +317,10 @@ class DrawingEditor extends LitElement {
       ariaDescription: `${index === this.selected ? "Selected. " : ""}${this.motion(layers[index])}${role === "frame" ? `, ${layers[index].duration / 1000} s` : ""}`,
     }));
     return html`<div class="parameter-group">
-      <span class="parameter-label">${name[0].toUpperCase() + name.slice(1)}s</span>
+      <span class="parameter-label">${title}s</span>
       <govee-reorderable-strip class="layer-strip" itemRole="tab" .items=${items} .activeIndex=${indices.indexOf(this.selected)}
         .separateActions=${role === this.layer.role}
-        .ariaLabel=${role === "overlay" ? "Layers" : `${role} layers`} .addLabel=${`Add ${name}`} .addDisabled=${this.disabled}
+        .ariaLabel=${role === "overlay" ? `${title}s` : `${name} layers`} .addLabel=${`Add ${name}`} .addDisabled=${this.disabled}
         .addHidden=${capacity(role, layers, this.catalogue) <= 0} .reorderDisabled=${this.disabled}
         @item-selected=${({ detail }: CustomEvent<{ index: number }>) => this.select(indices[detail.index])}
         @item-added=${() => {
@@ -366,7 +364,7 @@ class DrawingEditor extends LitElement {
     const locked = layers.length > this.catalogue.max_layers || this.catalogue.single_actions.includes(this.layer.action);
     return html`
       <section class="card stack">
-        ${this.choices("Mode", mode, this.catalogue.modes,
+        ${this.choices("Mode", mode, this.catalogue.modes, this.catalogue.mode_names,
           mode => this.commit(composition(this.content, mode, this.catalogue)), locked)}
         ${this.colour("Background", this.content.background, background => this.commit({ background }))}
         ${this.slider("Brightness", this.content.brightness, brightness => this.commit({ brightness }), this.catalogue.brightness_min, this.catalogue.brightness_max)}
@@ -440,8 +438,8 @@ class DrawingEditor extends LitElement {
     const { mode, layers } = this.content;
     const roles = banks(mode, this.catalogue).filter(bank => bank === role || capacity(bank, layers, this.catalogue) > 0 || shared);
     return html`<div class="stack">
-      ${mode === "mixed" ? this.choices("Bank", role, roles, role => this.patch({ role, priority: 1 })) : nothing}
-      ${targets.length > 1 ? this.choices("Target", target, targets, target => {
+      ${mode === "mixed" ? this.choices("Bank", role, roles, this.catalogue.role_names, role => this.patch({ role, priority: 1 })) : nothing}
+      ${targets.length > 1 ? this.choices("Target", target, targets, this.catalogue.target_names, target => {
         const next = retarget(this.layer, target, this.catalogue);
         if (!next) {
           this.targetWarning = `Erase the painted cells outside the ${target} before changing the target to it.`;
@@ -496,8 +494,8 @@ class DrawingEditor extends LitElement {
         </label>
         <p class="muted">${rules.hint}. The grid does not show the text.</p>
         ${this.colour("Text colour", text.colour, colour => update({ colour }))}
-        ${this.choices("Size", text.size, rules.sizes, size => update({ size }))}
-        ${this.choices("Position", text.position, rules.positions, position => update({ position }))}
+        ${this.choices("Size", text.size, rules.sizes, rules.size_names, size => update({ size }))}
+        ${this.choices("Position", text.position, rules.positions, rules.position_names, position => update({ position }))}
         ${this.detail()}
       </section>`;
   }
@@ -513,8 +511,8 @@ class DrawingEditor extends LitElement {
             </button>`)}
           ${this.historyButtons()}
           <button ?disabled=${this.disabled || playing || !this.layer.pixels.some(Boolean)}
-            title="Clear this ${layerName(this.layer.role)}" @click=${() => this.patch({ pixels: this.layer.pixels.map(() => null) })}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"></path></svg>Clear ${layerName(this.layer.role)}</button>
+            title="Clear this ${this.catalogue.role_names[this.layer.role].toLowerCase()}" @click=${() => this.patch({ pixels: this.layer.pixels.map(() => null) })}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M6 6l1 15h10l1-15M10 10v7m4-7v7"></path></svg>Clear ${this.catalogue.role_names[this.layer.role].toLowerCase()}</button>
         </div>
         ${this.tool === "paint" ? this.colour("Brush colour", this.ink, ink => this.ink = ink) : nothing}
         ${this.tool === "gradient" ? this.gradientTools() : nothing}

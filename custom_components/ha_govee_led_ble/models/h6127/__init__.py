@@ -4,6 +4,7 @@ from collections.abc import Iterator
 
 from ...protocol.writers.recolour import LAYERED_SCENE, PALETTE_SCENE
 from ..catalogue import SceneOperation, SceneType
+from ..geometry import capped_or_normal
 from ..identity import (
     Advertised,
     Decision,
@@ -156,9 +157,19 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     # The reported count is a signed 16-bit value the sketch tab takes as it is.  Below 1.03.01 the device page never
     # reads it.
     limit = 32767
-    sketched = read.installed_lights(nominal=lights, physical_limit=limit) if heartbeat_only else Lights(lights)
+    sketched = (
+        read.installed_lights(nominal=lights, physical_limit=limit, odd_count=capped_or_normal)
+        if heartbeat_only
+        else Lights(lights)
+    )
 
-    yield spec.layout(lights=Lights(lights, physical_limit=limit if unit.name_chosen else None))
+    yield spec.layout(
+        lights=Lights(
+            lights,
+            physical_limit=limit if unit.name_chosen else None,
+            odd_count=capped_or_normal if unit.name_chosen else None,
+        )
+    )
     yield from (
         spec.upload_answered_after_last_packet(seconds=6.0, packets=100),
         spec.brush(RED),
@@ -242,7 +253,12 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
                 before_write_interval=scene_wait,
             ).with_recolouring(SCENE_COLOURS),
             confirm=trusted,
-            speed_names=(("Slow", "Medium", "Fast"), ("Slowest", "Slow", "Fast", "Fastest")),
+            speed_names=(
+                ("Slow", "Medium", "Fast"),
+                ("Slowest", "Slow", "Fast", "Fastest"),
+                ("Speed 1", "Speed 2", "Speed 3", "Speed 4", "Speed 5"),
+                ("Speed 1", "Speed 2", "Speed 3", "Speed 4", "Speed 5", "Speed 6", "Speed 7"),
+            ),
             start=via.scene_selector,
             edited_start=edited_start,
         )
@@ -256,7 +272,12 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
                 before_write_interval=0.0,
             ),
             confirm=trusted,
-            speed_names=(("Slow", "Medium", "Fast"), ("Slowest", "Slow", "Fast", "Fastest")),
+            speed_names=(
+                ("Slow", "Medium", "Fast"),
+                ("Slowest", "Slow", "Fast", "Fastest"),
+                ("Speed 1", "Speed 2", "Speed 3", "Speed 4", "Speed 5"),
+                ("Speed 1", "Speed 2", "Speed 3", "Speed 4", "Speed 5", "Speed 6", "Speed 7"),
+            ),
             start=via.scene_selector,
             edited_start=edited_start,
         )
@@ -270,7 +291,12 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
                 before_write_interval=0.0,
             ),
             confirm=trusted,
-            speed_names=(("Slow", "Medium", "Fast"), ("Slowest", "Slow", "Fast", "Fastest")),
+            speed_names=(
+                ("Slow", "Medium", "Fast"),
+                ("Slowest", "Slow", "Fast", "Fastest"),
+                ("Speed 1", "Speed 2", "Speed 3", "Speed 4", "Speed 5"),
+                ("Speed 1", "Speed 2", "Speed 3", "Speed 4", "Speed 5", "Speed 6", "Speed 7"),
+            ),
             start=via.scene_selector,
             edited_start=edited_start,
         )

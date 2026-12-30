@@ -4,6 +4,7 @@ from collections.abc import Iterator
 
 from ...protocol.writers.recolour import LAYERED_SCENE
 from ..catalogue import SceneType
+from ..geometry import capped_or_normal
 from ..identity import Advertised, Decision, as_reported, connect_reads, listed_rules
 from ..layered_presets import LayerCounts
 from ..music_replies import described_music
@@ -14,7 +15,6 @@ from ..vocab import (
     ACK,
     RED,
     RGB_WHITE,
-    SAME_TONE_DETECTION,
     Register,
     SelectSpec,
     SensorSpec,
@@ -32,7 +32,16 @@ from .effects import PALETTE
 from .music import music
 from .paint import PAINT
 from .presets import layers
-from .video import BLANK_SCREEN_TIMERS, CALIBRATE_WHITE_BALANCE, CONTRAST, OWN, OWN_WITH_CALIBRATION, VIDEO
+from .video import (
+    BLANK_SCREEN_TIMERS,
+    CALIBRATE_WHITE_BALANCE,
+    CONTRAST,
+    NAMES,
+    OWN,
+    OWN_WITH_CALIBRATION,
+    SAME_TONE_DETECTION,
+    VIDEO,
+)
 
 DIY_SLOTS = (1, 240)
 
@@ -111,7 +120,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
     wait_on_1x = 0.12 if unit.hardware_1x else 0.0
     wait_on_1x_or_2_01 = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
-    lights = read.installed_lights(nominal=90, physical_limit=32767)
+    lights = read.installed_lights(nominal=90, physical_limit=32767, odd_count=capped_or_normal)
 
     yield spec.layout(lights=lights)
     yield spec.colour_pieces(14)
@@ -225,6 +234,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         ),
         border=via.black_border(is_on=read.exactly_one, start=False),
         controls=(CONTRAST,),
+        names=NAMES,
         confirm=read.mode,
         mode_settings=frozenset({VideoSetting.CAPTURE_REGION, VideoSetting.SATURATION}),
     )

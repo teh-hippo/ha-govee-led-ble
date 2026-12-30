@@ -5,6 +5,8 @@ const names = Object.fromEntries(["Flash", "Up", "Down", "Left", "Right", "Upper
   "Clockwise", "Anticlockwise", "None"].map((name, action) => [action, name]));
 const plain = {
   speed_min: 1, speed_max: 100, moving_speed: null, brightness_min: 1, brightness_max: 100, cells: null, rows: null, modes: ["overlay", "animation", "mixed"], roles: {}, mixed_roles: ["overlay", "frame"], actions: { all: directions }, action_names: names,
+  mode_names: { overlay: "Picture", animation: "Animation", mixed: "Mixed" }, role_names: { overlay: "Layer", frame: "Frame", background: "Background", foreground: "Foreground" },
+  target_names: { all: "All", lamp: "Lamp", base: "Base" },
   layer_brightness: null, targets: {}, kept_on_move: false, single_actions: [], ordered: [], duration_min: 100, duration_max: 30000, duration_step: 10, durations: null, text: null, pictures: false, apply_to_all: false,
   ink: [255, 0, 0], gradient: { colours: [[255, 0, 0], [0, 0, 255]], fewest: 2, most: 3, areas: [
     { left: 0, top: 0, columns: 1, rows: 1, smallest: null, directions: [{ label: "Up", shape: "up", groups: [] }] },
@@ -28,5 +30,6 @@ export const bulb = (content: DrawingContent): DrawingCatalogue => ({
 });
 export const words = {
   characters: "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ !", hint: "English letters and spaces", max_length: 50,
-  sizes: ["small", "large"], size: "small", positions: ["top", "middle", "bottom"], position: "top", actions: [3, 4], action: 3, colour: [255, 0, 0],
+  sizes: ["small", "large"], size: "small", positions: ["top", "middle", "bottom"], position: "top",
+  size_names: { small: "Small", large: "Large" }, position_names: { top: "Top", middle: "Middle", bottom: "Bottom" }, actions: [3, 4], action: 3, colour: [255, 0, 0],
 } satisfies DrawingCatalogue["text"];

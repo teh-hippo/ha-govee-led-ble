@@ -154,7 +154,7 @@ Use these words everywhere: code, Kaitai, docs and diagnostics.
 
 When one combined reply carries both identity and state, resolve the identity first.  Do not add a second query.
 A queued section change is built for the light count confirmed by any calibration ahead of it.
-A count that was asked for is capped at the model's maximum, and becomes its normal count when zero or negative.
+A model that reports a light count states what an unusable one becomes, given its maximum and its normal count.
 Such an adjusted count never confirms a calibration.
 
 **Reads.**  `identity_reads` never depends on the rules.  `status.connect`, `status.polled` and `status.power_refresh` can.

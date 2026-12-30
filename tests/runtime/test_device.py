@@ -18,6 +18,7 @@ from bleak.exc import BleakCharacteristicNotFoundError, BleakDBusError, BleakErr
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.models.catalogue import Scene as CatalogueScene
 from custom_components.ha_govee_led_ble.models.catalogue import SceneType
+from custom_components.ha_govee_led_ble.models.geometry import capped_or_normal
 from custom_components.ha_govee_led_ble.models.identity import connect_reads
 from custom_components.ha_govee_led_ble.models.lamp_presets import PresetEdit
 from custom_components.ha_govee_led_ble.models.layered_presets import LayerCounts
@@ -95,6 +96,7 @@ from tests.lamps.connection import PACING
 from tests.lamps.layered import BLANK_LAYER, FILL_PATTERNS, MOVE_DISTANCE, twinkles
 from tests.lamps.music import strip_music
 from tests.lamps.settings import CURRENT_LIMIT, LIGHT_COUNT
+from tests.lamps.speeds import SPEED_NAMES
 from tests.runtime.products import paced, pair
 
 
@@ -112,7 +114,7 @@ def _strip(unit, spec, via, read):
             before_write_interval=0.0,
         ),
         confirm=read.mode,
-        speed_names=(("Slow", "Medium", "Fast"), ("Slowest", "Slow", "Fast", "Fastest")),
+        speed_names=SPEED_NAMES,
         start=via.scene_selector,
         edited_start=None,
     )
@@ -187,7 +189,7 @@ def _counted(unit, spec, via, read, *, fixed=False, capacity=20):
     yield spec.upload_answered_after_last_packet(seconds=6.0, packets=100)
     if fixed:
         nominal = 50 if unit.firmware.at_least("1.00.00") else 30
-        lights = read.installed_lights(nominal=nominal, physical_limit=nominal)
+        lights = read.installed_lights(nominal=nominal, physical_limit=nominal, odd_count=capped_or_normal)
         yield spec.reports(read.music(described_music))
         yield spec.music(
             strip_music,
@@ -243,6 +245,7 @@ def _counted(unit, spec, via, read, *, fixed=False, capacity=20):
             capacity,
             nominal=capacity,
             physical_limit=capacity,
+            odd_count=capped_or_normal,
             spec=LIGHT_COUNT,
             confirm=Read.PHYSICAL_IC_COUNT,
             reread=(Read.POWER, Read.COLOUR_MODE, Read.SEGMENTS),

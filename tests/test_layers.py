@@ -157,6 +157,7 @@ def test_models_import_only_data_and_protocol_dependencies() -> None:
         ("dataclasses",),
         ("models", "authoring"),
         ("models", "catalogue"),
+        ("models", "geometry"),
         ("models", "identity"),
         ("models", "layered_presets"),
         ("models", "music_replies"),

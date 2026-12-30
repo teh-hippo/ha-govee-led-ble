@@ -27,6 +27,8 @@ export interface TextRules {
   size: string;
   positions: string[];
   position: string;
+  size_names: Record<string, string>;
+  position_names: Record<string, string>;
   actions: number[];
   action: number;
   colour: RGB;
@@ -65,6 +67,9 @@ export interface DrawingCatalogue {
   cells: number | null;
   rows: number[] | null;
   modes: Mode[];
+  mode_names: Record<string, string>;
+  role_names: Record<string, string>;
+  target_names: Record<string, string>;
   roles: Partial<Record<Role, number>>;
   mixed_roles: Role[];
   actions: Record<Target, number[]>;
@@ -355,10 +360,14 @@ function decodeGradient(value: unknown, size: number) {
   }
 }
 
+function decodeNames(value: unknown) {
+  check(typeof value === "object" && value !== null && Object.values(value).every(name => typeof name === "string"));
+}
+
 export function decodeDrawingCatalogue(value: unknown): DrawingCatalogue {
   fields(value, ["width", "height", "max_layers", "duration_min", "duration_max", "duration_step", "durations", "speed_min", "speed_max", "moving_speed",
     "brightness_min", "brightness_max", "layer_brightness", "ink", "gradient", "cells", "rows",
-    "modes", "roles", "mixed_roles", "actions", "action_names", "targets", "kept_on_move", "single_actions", "ordered", "text", "pictures", "apply_to_all", "content"]);
+    "modes", "mode_names", "role_names", "target_names", "roles", "mixed_roles", "actions", "action_names", "targets", "kept_on_move", "single_actions", "ordered", "text", "pictures", "apply_to_all", "content"]);
   for (const key of ["width", "height", "max_layers"]) integer(value[key], 1, 255);
   integer(value.duration_min, 1, Number.MAX_SAFE_INTEGER);
   integer(value.duration_max, Number(value.duration_min), Number.MAX_SAFE_INTEGER);
@@ -391,6 +400,7 @@ export function decodeDrawingCatalogue(value: unknown): DrawingCatalogue {
     check(value.cells === null || value.rows.reduce((sum: number, row: number) => sum + row, 0) === value.cells);
   }
   check(Array.isArray(value.modes) && value.modes.length > 0 && value.modes.every(mode => modes.includes(mode)));
+  for (const names of [value.mode_names, value.role_names, value.target_names]) decodeNames(names);
   check(typeof value.roles === "object" && value.roles !== null && typeof value.actions === "object" && value.actions !== null);
   for (const [role, limit] of Object.entries(value.roles)) {
     check(roles.includes(role));
@@ -414,9 +424,11 @@ export function decodeDrawingCatalogue(value: unknown): DrawingCatalogue {
     Array.isArray(pair) && pair.length === 2 && modes.includes(pair[0]) && roles.includes(pair[1])));
   if (value.text !== null) {
     const text = value.text;
-    fields(text, ["characters", "hint", "max_length", "sizes", "size", "positions", "position", "actions", "action", "colour"]);
+    fields(text, ["characters", "hint", "max_length", "sizes", "size", "positions", "size_names", "position_names", "position", "actions", "action", "colour"]);
     check(typeof text.characters === "string" && typeof text.hint === "string");
     integer(text.max_length, 1, 255);
+    decodeNames(text.size_names);
+    decodeNames(text.position_names);
     for (const [names, start] of [[text.sizes, text.size], [text.positions, text.position]]) {
       check(Array.isArray(names) && names.every(name => typeof name === "string") && names.includes(start as string));
     }

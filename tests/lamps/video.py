@@ -29,7 +29,6 @@ from custom_components.ha_govee_led_ble.models.status import Read, exactly_one
 from custom_components.ha_govee_led_ble.models.video import WhiteBalanceScale, WhiteBalanceSteps
 from custom_components.ha_govee_led_ble.models.vocab import (
     ACK,
-    SAME_TONE_DETECTION,
     Mode0cMusicCode,
     MusicMode,
     Register,
@@ -46,7 +45,8 @@ from tests.lamps.colour import SECTIONED
 from tests.lamps.connection import PACING, PLAIN
 from tests.lamps.layered import BLANK_LAYER, FILL_PATTERNS, MOVE_DISTANCE
 from tests.lamps.music import STANDARD_MUSIC_MODES
-from tests.lamps.picture import BLANK_SCREEN_TIMERS
+from tests.lamps.picture import BLANK_SCREEN_TIMERS, NAMES, SAME_TONE_DETECTION
+from tests.lamps.speeds import SPEED_NAMES
 
 DIY_SLOTS = (1, 240)
 _MODE_SETTINGS = frozenset({VideoSetting.CAPTURE_REGION, VideoSetting.SATURATION})
@@ -123,7 +123,7 @@ _PROTOCOL_1_1_MUSIC = (
         Mode0cMusicCode.energetic,
         colour_modes=(),
         default_colour_mode=None,
-        supports_calm=False,
+        style_labels=None,
         label="Energetic",
         starts=BY_LAMP,
         default_calm=False,
@@ -132,7 +132,7 @@ _PROTOCOL_1_1_MUSIC = (
     MusicMode(
         "rhythm",
         Mode0cMusicCode.rhythm,
-        supports_calm=True,
+        style_labels=("Dynamic", "Soft"),
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         label="Rhythm",
@@ -146,7 +146,7 @@ _PROTOCOL_1_1_MUSIC = (
         Mode0cMusicCode.spectrum,
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
-        supports_calm=False,
+        style_labels=None,
         label="Spectrum",
         starts=BY_LAMP,
         default_calm=False,
@@ -158,7 +158,7 @@ _PROTOCOL_1_1_MUSIC = (
         Mode0cMusicCode.rolling,
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
-        supports_calm=False,
+        style_labels=None,
         label="Rolling",
         starts=BY_LAMP,
         default_calm=False,
@@ -244,7 +244,7 @@ def describe(
                 before_write_interval=0.0,
             ),
             confirm=read.mode,
-            speed_names=(("Slow", "Medium", "Fast"), ("Slowest", "Slow", "Fast", "Fastest")),
+            speed_names=SPEED_NAMES,
             start=via.scene_selector,
             edited_start=None,
         )
@@ -258,7 +258,7 @@ def describe(
                 before_write_interval=0.0,
             ),
             confirm=read.mode,
-            speed_names=(("Slow", "Medium", "Fast"), ("Slowest", "Slow", "Fast", "Fastest")),
+            speed_names=SPEED_NAMES,
             start=via.scene_selector,
             edited_start=None,
         )
@@ -289,6 +289,7 @@ def describe(
         (("movie", "Movie"), ("game", "Game")),
         _CAMERA.contract,
         sound=expanded,
+        names=NAMES,
         edges=via.edge_levels(preserve_pair=False, editor=Slider(1, 100, 50), confirm=ACK) if edges else None,
         white_balance=_WHITE_BALANCE if balance else None,
         blank_screen=via.blank_screen(
@@ -414,6 +415,7 @@ def _picture(unit: Unit, spec: Specification, via: Operations, read: Reports, *,
         if border
         else WhiteBalanceScale(scale=range(1, 101), adjustable=True, start=None, evidence=Read.WHITE_BALANCE),
         sound=False,
+        names=NAMES,
         confirm=read.mode,
         mode_settings=_MODE_SETTINGS,
     )

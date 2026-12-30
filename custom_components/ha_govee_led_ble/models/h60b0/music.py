@@ -37,6 +37,7 @@ _STYLE = {
         _WIRE.MusicStyle.dynamic,
         _WIRE.MusicStyle.soft,
         labels={"dynamic": "Dynamic", "soft": "Soft"},
+        label="Style",
     )
 }
 
@@ -47,7 +48,7 @@ _MODES = (
         _PALETTE,
         colour_modes=(),
         default_colour_mode=None,
-        supports_calm=False,
+        style_labels=None,
         label=music_labels.STIPPLING,
         palette_range=(1, 8),
         default_calm=False,
@@ -63,7 +64,7 @@ _MODES = (
         palette_range=(2, 8),
         colour_modes=(),
         default_colour_mode=None,
-        supports_calm=False,
+        style_labels=None,
         label=music_labels.BLOOM,
         default_calm=False,
         sensitivity_alone=True,
@@ -77,7 +78,7 @@ _MODES = (
         parameters=_STYLE,
         colour_modes=(),
         default_colour_mode=None,
-        supports_calm=False,
+        style_labels=None,
         label=music_labels.SHINY,
         palette_range=(1, 8),
         default_calm=False,
@@ -91,7 +92,7 @@ _MODES = (
         MusicPreset(MUSIC_PALETTE, {"gradient": 1}),
         colour_modes=(),
         default_colour_mode=None,
-        supports_calm=False,
+        style_labels=None,
         label=music_labels.RHYTHM,
         palette_range=(1, 8),
         default_calm=False,
@@ -106,7 +107,7 @@ _MODES = (
         palette_range=(2, 8),
         colour_modes=(),
         default_colour_mode=None,
-        supports_calm=False,
+        style_labels=None,
         label=music_labels.FLOWING_LIGHT,
         default_calm=False,
         sensitivity_alone=True,
@@ -120,7 +121,7 @@ _MODES = (
         palette_range=(4, 8),
         colour_modes=(),
         default_colour_mode=None,
-        supports_calm=False,
+        style_labels=None,
         label=music_labels.LUMINOUS,
         default_calm=False,
         sensitivity_alone=True,
@@ -147,6 +148,7 @@ _MODES = (
                 "colour",
                 NO_COLOUR,
                 allow_none=False,
+                label="Background colour",
             ),
             "relative_brightness": MusicParameterSpec(
                 "number",
@@ -155,11 +157,12 @@ _MODES = (
                 maximum=50,
                 counted=False,
                 allow_none=False,
+                label="Relative brightness",
             ),
         },
         colour_modes=(),
         default_colour_mode=None,
-        supports_calm=False,
+        style_labels=None,
         label=music_labels.HOPPING,
         palette_range=(1, 8),
         default_calm=False,
@@ -175,7 +178,7 @@ _NONE = MusicMode(
     _PALETTE,
     colour_modes=(),
     default_colour_mode=None,
-    supports_calm=False,
+    style_labels=None,
     label=music_labels.NONE,
     palette_range=(1, 8),
     default_calm=False,
@@ -194,7 +197,7 @@ _SIDE = (
         _PALETTE,
         colour_modes=(),
         default_colour_mode=None,
-        supports_calm=False,
+        style_labels=None,
         label=music_labels.WHIRLWIND,
         palette_range=(1, 8),
         default_calm=False,
@@ -205,21 +208,28 @@ _SIDE = (
     _NONE,
 )
 
-MUSIC = counted_palette(
-    *_MODES,
-    music_for_parts(
-        "combined",
-        _CODE.combined,
-        {"top": _TOP, "side": _SIDE},
-        top="bloom",
-        side="stippling",
-        label=music_labels.CUSTOM,
-        palette=MUSIC_PALETTE,
-        colours=(1, 8),
-        sensitivity_alone=True,
-        upload=effect_bodies.music_body,
-        starts=BY_LAMP,
-    ),
-    upload=music_body,
-    starts=selector,
-)
+
+def _with_custom(top_part: str) -> tuple[MusicMode, ...]:
+    return counted_palette(
+        *_MODES,
+        music_for_parts(
+            "combined",
+            _CODE.combined,
+            {"top": _TOP, "side": _SIDE},
+            top="bloom",
+            side="stippling",
+            label=music_labels.CUSTOM,
+            part_labels={"top": top_part, "side": "Sidelight"},
+            palette=MUSIC_PALETTE,
+            colours=(1, 8),
+            sensitivity_alone=True,
+            upload=effect_bodies.music_body,
+            starts=BY_LAMP,
+        ),
+        upload=music_body,
+        starts=selector,
+    )
+
+
+MUSIC = _with_custom("Ripple Light")
+NEBULA_MUSIC = _with_custom("Nebula Light")

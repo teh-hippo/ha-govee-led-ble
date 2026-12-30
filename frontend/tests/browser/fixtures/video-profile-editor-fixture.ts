@@ -32,9 +32,13 @@ const blank: VideoSettingDescriptor = {
   id: "blank_screen", label: "Blank screen", kind: "scalar",
   fields: [{ key: "blank_screen", label: "Blank screen", section: "general", control: { kind: "switch", default: false } }],
   blank_screen_policy: {
-    default_detection: 2, default_low_brightness_seconds: 10, default_same_tone_seconds: 120,
-    detections: [{ value: 1, label: "Low brightness" }, { value: 2, label: "Same tone" }],
-    timer_choices: { low_brightness: [10, 59, 60, 300], same_tone: [120, 600, 1800] },
+    default_detection: 2,
+    detections: [
+      { value: 1, label: "Low Brightness", delay: { key: "blank_screen_low_brightness_duration_seconds", label: "Duration",
+        choices: [10, 59, 60, 300], default: 10 } },
+      { value: 2, label: "Same Hue", delay: { key: "blank_screen_same_tone_duration_seconds", label: "Duration",
+        choices: [120, 600, 1800], default: 120 } },
+    ],
   },
 };
 const whiteBalance: VideoSettingDescriptor = {

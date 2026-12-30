@@ -49,7 +49,7 @@ STANDARD_MUSIC = (
         MusicCode.energetic,
         colour_modes=(),
         default_colour_mode=None,
-        supports_calm=False,
+        style_labels=None,
         label=music_labels.ENERGIC,
         default_calm=False,
         sensitivity_alone=False,
@@ -58,7 +58,7 @@ STANDARD_MUSIC = (
     MusicMode(
         "rhythm",
         MusicCode.rhythm,
-        supports_calm=True,
+        style_labels=("Dynamic", "Soft"),
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         label=music_labels.RHYTHM,
@@ -72,7 +72,7 @@ STANDARD_MUSIC = (
         MusicCode.spectrum,
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
-        supports_calm=False,
+        style_labels=None,
         label=music_labels.SPECTRUM,
         default_calm=False,
         sensitivity_alone=False,
@@ -84,7 +84,7 @@ STANDARD_MUSIC = (
         MusicCode.rolling,
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
-        supports_calm=False,
+        style_labels=None,
         label=music_labels.ROLLING,
         default_calm=False,
         sensitivity_alone=False,
@@ -98,7 +98,7 @@ MASKED_MUSIC = (
         MaskedMusic.MusicMode.energetic,
         colour_modes=(),
         default_colour_mode=None,
-        supports_calm=False,
+        style_labels=None,
         label=music_labels.ENERGIC,
         default_calm=False,
         sensitivity_alone=False,
@@ -107,7 +107,7 @@ MASKED_MUSIC = (
     MusicMode(
         "rhythm",
         MaskedMusic.MusicMode.rhythm,
-        supports_calm=True,
+        style_labels=("Dynamic", "Soft"),
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         label=music_labels.RHYTHM,
@@ -121,7 +121,7 @@ MASKED_MUSIC = (
         MaskedMusic.MusicMode.spectrum,
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
-        supports_calm=False,
+        style_labels=None,
         label=music_labels.SPECTRUM,
         default_calm=False,
         sensitivity_alone=False,
@@ -133,7 +133,7 @@ MASKED_MUSIC = (
         MaskedMusic.MusicMode.rolling,
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
-        supports_calm=False,
+        style_labels=None,
         label=music_labels.ROLLING,
         default_calm=False,
         sensitivity_alone=False,
@@ -147,7 +147,7 @@ PLAIN_MUSIC = (
         PlainMusic.MusicMode.energetic,
         colour_modes=(),
         default_colour_mode=None,
-        supports_calm=False,
+        style_labels=None,
         label=music_labels.ENERGIC,
         default_calm=False,
         sensitivity_alone=False,
@@ -158,7 +158,7 @@ PLAIN_MUSIC = (
         PlainMusic.MusicMode.rhythm,
         colour_modes=(),
         default_colour_mode=None,
-        supports_calm=False,
+        style_labels=None,
         label=music_labels.RHYTHM,
         default_calm=False,
         sensitivity_alone=False,
@@ -170,7 +170,7 @@ PLAIN_MUSIC = (
         colour_modes=("specified",),
         default_colour_mode="specified",
         default_colour=RED,
-        supports_calm=False,
+        style_labels=None,
         label=music_labels.SPECTRUM,
         default_calm=False,
         sensitivity_alone=False,
@@ -182,7 +182,7 @@ PLAIN_MUSIC = (
         colour_modes=("specified",),
         default_colour_mode="specified",
         default_colour=RED,
-        supports_calm=False,
+        style_labels=None,
         label=music_labels.ROLLING,
         default_calm=False,
         sensitivity_alone=False,
@@ -219,6 +219,8 @@ _LONG_STRIP = 30  # lights
 def _separation(lights: int) -> MusicMode:
     speeds = SeparationGradient(99, 98) if lights >= _LONG_STRIP else SeparationGradient(97, 94)
     return separation(
+        point_label="Separation point",
+        gradient_label="Gradient",
         code=MusicCode.separation,
         label=music_labels.SEPARATION,
         point=Span(1, 5, 3),
@@ -234,6 +236,8 @@ def _separation(lights: int) -> MusicMode:
 
 def _hopping(lights: int) -> MusicMode:
     return hopping(
+        background_label="Background colour",
+        brightness_label="Relative brightness",
         code=MusicCode.hopping,
         label=music_labels.HOPPING,
         background=None,
@@ -259,6 +263,7 @@ def _fountain(lights: int) -> MusicMode:
     else:
         straight, two_way, speed = (1, max(1, lights // 3)), (1, max(1, lights // 4)), 80
     return fountain(
+        setting_label="Direction",
         code=MusicCode.fountain,
         label=music_labels.FOUNTAIN,
         pieces={"clockwise": straight, "counterclockwise": straight, "two_way": two_way},
@@ -278,6 +283,8 @@ def _piano_keys(lights: int) -> MusicMode:
     keys = Span(low=9, high=lights * 3 // 5, start=15)
     fewest_off = 1 if lights >= _LONG_STRIP else max(1, (lights + 3) // 4)
     return piano_keys(
+        gradient_label="Gradient",
+        keys_label="Number of keys",
         code=MusicCode.piano_keys,
         label=music_labels.PIANO_KEYS,
         keys=keys,
@@ -296,6 +303,9 @@ def _day_and_night(lights: int) -> MusicMode:
     count = Span(low=1, high=lights // 5, start=7)
     return day_and_night(
         7,
+        count_label="Number of segments",
+        speed_label="Speed",
+        gradient_label="Gradient",
         code=MusicCode.day_and_night,
         label=music_labels.DAY_AND_NIGHT,
         count=count,
@@ -320,7 +330,7 @@ def uploaded_effects(lights: int) -> tuple[MusicMode, ...]:
             "bloom",
             MusicCode.bloom,
             MusicPreset(MUSIC_PALETTE, {"no_rhythm_speed": 10, "rhythm_speed": 80}),
-            supports_calm=True,
+            style_labels=("Dynamic", "Soft"),
             calm_settings={True: {"rhythm_speed": 20}, False: {"rhythm_speed": 80}},
             colour_modes=(),
             default_colour_mode=None,
@@ -335,7 +345,7 @@ def uploaded_effects(lights: int) -> tuple[MusicMode, ...]:
             "shiny",
             MusicCode.shiny,
             MusicPreset(MUSIC_PALETTE, {"minimum_brightness": 5, "maximum_brightness": 100, "speed": 10}),
-            supports_calm=True,
+            style_labels=("Dynamic", "Soft"),
             calm_settings={
                 True: {"minimum_brightness": 20, "maximum_brightness": 70},
                 False: {"minimum_brightness": 5, "maximum_brightness": 100},

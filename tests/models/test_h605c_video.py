@@ -35,6 +35,7 @@ from tests.identified import resolve_for
 from tests.lamps import HVIDEO, PARTS
 from tests.lamps.colour import SECTIONED
 from tests.lamps.connection import PACING
+from tests.lamps.picture import NAMES
 from tests.runtime.products import paced
 from tests.studio_client import SESSION, live, ws
 
@@ -55,6 +56,7 @@ def _inline(unit, spec, via, read, *, three=True):
         (("movie", "Movie"), ("game", "Game")),
         video(three_styles=three, zones=True),
         sound=True,
+        names=NAMES,
         edges=via.edge_levels(preserve_pair=False, editor=Slider(1, 100, 50), confirm=ACK),
         border=None,
         mode_settings=frozenset({VideoSetting.CAPTURE_REGION, VideoSetting.SATURATION}),

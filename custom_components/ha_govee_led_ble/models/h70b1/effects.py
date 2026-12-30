@@ -480,8 +480,8 @@ _DIRECTION_NAMES = {
     _D.snake_from_top_right: "Snake from top right",
     _D.snake_from_bottom_right: "Snake from bottom right",
     _D.converge_clockwise: "Converge clockwise",
-    _D.converge_anticlockwise: "Converge anticlockwise",
-    _D.spread_anticlockwise: "Spread anticlockwise",
+    _D.converge_anticlockwise: "Converge counterclockwise",
+    _D.spread_anticlockwise: "Spread counterclockwise",
     _D.spread_clockwise: "Spread clockwise",
 }
 

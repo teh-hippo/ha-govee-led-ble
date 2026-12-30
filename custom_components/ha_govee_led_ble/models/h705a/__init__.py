@@ -5,6 +5,7 @@ from collections.abc import Iterator
 from ...protocol.writers.effect_bodies import composed_scene
 from ...protocol.writers.recolour import LAYERED_SCENE
 from ..catalogue import SceneType
+from ..geometry import capped_or_normal
 from ..identity import Advertised, Decision, as_reported, connect_reads, listed_rules
 from ..layered_presets import LayerCounts
 from ..music_replies import described_music
@@ -82,6 +83,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             nominal=36,
             reported=range(1, 10),
             physical_limit=0xFFF,
+            odd_count=capped_or_normal,
             visible_default=True,
             enabled_default=True,
             reported_in=Read.CONFIGURED_STRINGS,
@@ -91,7 +93,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         yield spec.settings(installation)
         lights = installation.lights
     else:
-        lights = read.installed_lights(nominal=36, physical_limit=0xFFF)
+        lights = read.installed_lights(nominal=36, physical_limit=0xFFF, odd_count=capped_or_normal)
 
     yield spec.layout(lights=lights)
     yield spec.colour_pieces(read.reported_lights // 4)

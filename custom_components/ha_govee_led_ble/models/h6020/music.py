@@ -37,6 +37,7 @@ _BRIGHTNESS = MusicParameterSpec(
     maximum=30,
     counted=False,
     allow_none=False,
+    label="Relative brightness",
 )
 _RISING = _Wire.MusicVertical.up
 _UPWARD = _Wire.MusicSpread.up
@@ -88,7 +89,7 @@ def _mode(
         palette_range=(minimum_colours, 8),
         colour_modes=(),
         default_colour_mode=None,
-        supports_calm=False,
+        style_labels=None,
         label=label,
         default_calm=False,
         sensitivity_alone=True,
@@ -103,6 +104,7 @@ def _base(colour: Rgb) -> dict[str, MusicParameterSpec]:
             "colour",
             colour,
             allow_none=False,
+            label="Background colour",
         ),
         "relative_brightness": _BRIGHTNESS,
     }
@@ -118,11 +120,13 @@ _DANDELION = {
         _Wire.MusicVertical.up,
         _Wire.MusicVertical.down,
         labels={"up": "Up", "down": "Down"},
+        label="Direction",
     ),
     "colourful_effect": MusicParameterSpec(
         "switch",
         True,
         allow_none=False,
+        label="Colourful",
     ),
 }
 
@@ -137,6 +141,7 @@ _FIRST_TAB_BEFORE_RHYTHM = (
                 "switch",
                 False,
                 allow_none=False,
+                label="Quake Effect",
             ),
             "direction": MusicParameterSpec.choice(
                 _UPWARD,
@@ -144,6 +149,7 @@ _FIRST_TAB_BEFORE_RHYTHM = (
                 _Wire.MusicSpread.spread,
                 _Wire.MusicSpread.down,
                 labels={"up": "Up", "spread": "Spread", "down": "Down"},
+                label="Direction",
             ),
         },
         gradient=0,
@@ -167,6 +173,7 @@ _FIRST_TAB_AFTER_RHYTHM = (
                 _Wire.MusicRotation.clockwise,
                 _Wire.MusicRotation.counterclockwise,
                 labels={"clockwise": "Clockwise", "counterclockwise": "Counterclockwise"},
+                label="Direction",
             )
         },
         direction=_CLOCKWISE,
@@ -183,6 +190,7 @@ _SECOND_TAB = (
                 "colour",
                 BLUE,
                 allow_none=False,
+                label="Background colour",
             )
         },
         base_colour=BLUE,

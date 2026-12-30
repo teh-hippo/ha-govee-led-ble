@@ -123,8 +123,8 @@ def _recipes(model: Resolved) -> list[str]:
         if not has_lights and not (lights is None and Read.PHYSICAL_IC_COUNT in model.product.required_reads):
             errors.append("section layout needs a positive nominal light count")
     counted = Read.PHYSICAL_IC_COUNT in model.product.required_reads or model.status.reports_light_count
-    if counted and not model.geometry.physical_limit:
-        errors.append("a lamp that counts its lights states the most it may count")
+    if counted and not (model.geometry.physical_limit and model.geometry.odd_count):
+        errors.append("a lamp that counts its lights states the most it may count and what an unusable count becomes")
     if any(callable(design.editor.choices) for design in model.designs) and not has_lights:
         errors.append("layered recipe needs a positive light count")
     return errors
@@ -567,6 +567,7 @@ def _catalogue(model: Resolved) -> list[str]:
     if menu := model.scenes:
         try:
             loaded = scenes(menu.catalogue)
+            menu.check_speed_names()
         except (OSError, ValueError, KeyError) as error:
             errors.append(f"scene catalogue {menu.catalogue}: {error}")
         else:

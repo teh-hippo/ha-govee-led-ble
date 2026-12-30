@@ -15,7 +15,7 @@ export function chooseSpatial(content: SpatialContent, defaults: SpatialContent[
 
 export function renderSpatial(content: SpatialContent, defaults: SpatialContent[], disabled: boolean, change: Change, controls?: SpatialControls) {
   if (!controls) return nothing;
-  const label = (key: string) => controls.labels[key] ?? key[0].toUpperCase() + key.slice(1).replaceAll("_", " ");
+  const label = (key: string) => controls.labels[key];
   const limit = (value: number | string, offset: number) => typeof value === "string" ? Number(content[value]) + offset : value;
   const slider = (name: string, field: string, minimum: number, maximum: number, step = 1) =>
     html`<govee-slider-control .label=${name} .value=${content[field]} .valueText=${String(content[field])}

@@ -14,7 +14,7 @@ from custom_components.ha_govee_led_ble.models.authoring import Slider
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.status import Read, exactly_one
 from custom_components.ha_govee_led_ble.models.video import PictureVideo
-from custom_components.ha_govee_led_ble.models.vocab import ACK, SAME_TONE_DETECTION, VideoSetting
+from custom_components.ha_govee_led_ble.models.vocab import ACK, VideoSetting
 from custom_components.ha_govee_led_ble.protocol.converters import RGB_WHITE
 from custom_components.ha_govee_led_ble.protocol.transport import COMMAND_PREFIX, QUERY_PREFIX
 from custom_components.ha_govee_led_ble.runtime.device import Device
@@ -27,7 +27,7 @@ from tests.identified import resolve_for
 from tests.lamps import PARTS
 from tests.lamps.colour import SECTIONED
 from tests.lamps.connection import PACING, scheduled
-from tests.lamps.picture import BLANK_SCREEN_TIMERS, CAPTURE_REGION_VIDEO
+from tests.lamps.picture import BLANK_SCREEN_TIMERS, CAPTURE_REGION_VIDEO, NAMES, SAME_TONE_DETECTION
 from tests.runtime.products import paced
 from tests.studio_client import SESSION, live, ws
 
@@ -52,6 +52,7 @@ def _picture(unit, spec, via, read, *, settings=False):
         (("movie", "Movie"), ("game", "Game")),
         _FORGETFUL,
         sound=True,
+        names=NAMES,
         edges=via.edge_levels(preserve_pair=False, editor=Slider(1, 100, 50), confirm=ACK) if settings else None,
         blank_screen=via.blank_screen(
             SAME_TONE_DETECTION, 10, 120, BLANK_SCREEN_TIMERS, is_on=exactly_one, evidence=ACK, start=False

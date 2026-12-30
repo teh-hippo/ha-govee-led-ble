@@ -163,7 +163,11 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             ).with_recolouring(SCENE_COLOURS)
         ),
         confirm=read.mode,
-        speed_names=(("Slow", "Medium", "Fast"), ("Slowest", "Slow", "Fast", "Fastest")),
+        speed_names=(
+            ("Slow", "Medium", "Fast"),
+            ("Slowest", "Slow", "Fast", "Fastest"),
+            ("Speed 1", "Speed 2", "Speed 3", "Speed 4", "Speed 5"),
+        ),
         start=via.scene_selector,
         edited_start=None,
     )

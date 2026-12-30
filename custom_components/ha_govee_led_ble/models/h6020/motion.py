@@ -115,22 +115,68 @@ _MOTIONS = {
     ),
 }
 
-_LABELS = {
-    "bouncing_ball": {"count": "Balls"},
-    "snake": {"count": "Snakes"},
-    "candy_crush": {"cube": "Cube size"},
+_MOTION_NAMES = {
+    "breathe": "Breathe",
+    "gradient": "Gradient",
+    "fire": "Fire",
+    "rainbow": "Rainbow",
+    "dream": "Dream",
+    "hopping": "Hopping",
+    "fireworks": "Fireworks",
+    "smudge": "Smudge",
+    "ripple": "Ripple",
+    "flexing": "Flexing",
+    "alternate": "Alternate",
+    "alternate_shape": "Alternate shape",
+    "flexing_shape": "Flexing shape",
+    "kaleidoscope": "Kaleidoscope",
+    "stacking": "Stacking",
+    "stacking_shape": "Stacking shape",
+    "bouncing_ball": "Bouncing Ball",
+    "snake": "Greedy Snake",
+    "candy_crush": "Candy Crush",
+    "stripes": "Stripes",
 }
+_WORDS = {
+    "direction": "Direction",
+    "shape": "Shape",
+    "width": "Line Width",
+    "count": "Number of balls",
+    "cube": "Cube Size",
+    "trail": "Trail Effect",
+    "up": "Up",
+    "down": "Down",
+    "horizontal": "Horizontal",
+    "vertical": "Vertical",
+    "diffuse": "Diffuse",
+    "gather": "Gather",
+    "circle": "Round",
+    "square": "Square",
+    "diamond": "Rhomb",
+    "clockwise": "Clockwise",
+    "anticlockwise": "Counterclockwise",
+}
+_OWN_WORDS = {"stripes": {"width": "Stripe Width"}}
+
+
+def _labels(name: str, spec: _Motion) -> dict[str, str]:
+    """The name of each control the motion shows, and of each of its choices."""
+    words = _WORDS | _OWN_WORDS.get(name, {})
+    options = spec.options()
+    shown = [*options, *(value for values in options.values() for value in values if isinstance(value, str))]
+    return {key: words[key] for key in (*shown, *(["trail"] if spec.trail else []))}
 
 
 def controls() -> dict[str, dict[str, Any]]:
     """Choice controls supplement the RGB and boolean fields present in each default."""
     return {
         name: {
+            "label": _MOTION_NAMES[name],
             "speed": [spec.speed_min, _MAX_SPEED],
             "palette": [spec.palette_min, _MAX_COLOURS],
             "options": spec.options(),
             "ranges": {},
-            "labels": _LABELS.get(name, {}),
+            "labels": _labels(name, spec),
             "advanced": name
             in {
                 "flexing_shape",

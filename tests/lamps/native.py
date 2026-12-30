@@ -23,6 +23,7 @@ from tests.lamps import choices
 from tests.lamps.colour import SECTIONED, WHOLE
 from tests.lamps.connection import PLAIN
 from tests.lamps.settings import POWER_ON
+from tests.lamps.speeds import SPEED_NAMES
 
 
 def _scene_folder() -> str:
@@ -112,7 +113,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             before_write_interval=0.0,
         ),
         confirm=read.mode,
-        speed_names=(("Slow", "Medium", "Fast"), ("Slowest", "Slow", "Fast", "Fastest")),
+        speed_names=SPEED_NAMES,
         start=via.scene_selector,
         edited_start=None,
     )
@@ -190,7 +191,7 @@ def _accumulation(unit: Unit, spec: Specification, via: Operations, read: Report
             before_write_interval=0.0,
         ),
         confirm=read.mode,
-        speed_names=(("Slow", "Medium", "Fast"), ("Slowest", "Slow", "Fast", "Fastest")),
+        speed_names=SPEED_NAMES,
         start=via.scene_selector,
         edited_start=None,
     )

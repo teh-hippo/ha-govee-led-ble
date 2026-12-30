@@ -5,6 +5,7 @@ from collections.abc import Iterator
 from ...protocol.writers.effect_bodies import composed_scene
 from ...protocol.writers.recolour import LAYERED_SCENE
 from ..catalogue import SceneType
+from ..geometry import capped_or_normal
 from ..identity import Advertised, Decision, as_reported, connect_reads, listed_rules
 from ..layered_presets import LayerCounts
 from ..music_replies import described_music
@@ -88,6 +89,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         36,
         nominal=36,
         physical_limit=36,
+        odd_count=capped_or_normal,
         spec=LIGHT_COUNT_CONTROL,
         confirm=Read.PHYSICAL_IC_COUNT,
         reread=(Read.POWER, Read.COLOUR_MODE, Read.SEGMENTS),
@@ -169,7 +171,11 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             before_write_interval=wait_on_1x_or_2_01,
         ).with_recolouring(SCENE_COLOURS),
         confirm=read.mode,
-        speed_names=(("Slow", "Medium", "Fast"), ("Slowest", "Slow", "Fast", "Fastest")),
+        speed_names=(
+            ("Slow", "Medium", "Fast"),
+            ("Slowest", "Slow", "Fast", "Fastest"),
+            ("Speed 1", "Speed 2", "Speed 3", "Speed 4", "Speed 5"),
+        ),
         start=via.scene_selector,
         edited_start=via.scene_selector,
     )

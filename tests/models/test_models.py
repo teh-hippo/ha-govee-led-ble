@@ -29,6 +29,7 @@ from custom_components.ha_govee_led_ble.models.authoring import PALETTE_MUSIC
 from custom_components.ha_govee_led_ble.models.catalogue import Scene as CatalogueScene
 from custom_components.ha_govee_led_ble.models.catalogue import SceneType, scenes
 from custom_components.ha_govee_led_ble.models.editing import EffectError
+from custom_components.ha_govee_led_ble.models.geometry import capped_or_normal
 from custom_components.ha_govee_led_ble.models.h66a0.video import CONTRAST
 from custom_components.ha_govee_led_ble.models.h617a.palette import PALETTE as STRIP_PALETTE
 from custom_components.ha_govee_led_ble.models.h8604.video import BOX
@@ -2308,7 +2309,7 @@ def test_music_palette_edit_keeps_unedited_companion_settings() -> None:
         MusicPreset(MUSIC_PALETTE, {"gradient": 0, "key_count": 9, "speed": 35, "off_minimum": 1, "off_maximum": 10}),
         colour_modes=(),
         default_colour_mode=None,
-        supports_calm=False,
+        style_labels=None,
         label="Piano Keys",
         palette_range=(1, 8),
         default_calm=False,
@@ -2410,6 +2411,7 @@ def test_configured_strings_resolves_the_layout_without_a_physical_count(variabl
             nominal=30,
             reported=range(1, 3),
             physical_limit=30,
+            odd_count=capped_or_normal,
             visible_default=True,
             enabled_default=True,
             reported_in=Read.CONFIGURED_STRINGS,

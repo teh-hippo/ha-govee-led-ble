@@ -513,7 +513,7 @@ export class PanelEditorController {
       mode,
       sensitivity: catalogue.music.sensitivity_start,
       colour: settings.starts_fixed ? settings.colour_default ?? null : null,
-      calm: settings.style ? settings.calm_default : null,
+      calm: settings.style_labels ? settings.calm_default : null,
       parameters: Object.fromEntries(Object.entries(settings.parameters).map(([key, spec]) => [key, spec.default])),
       ...(settings.palette ? { palette: settings.palette.default.map(colour => [...colour] as RGB) } : {}),
     };

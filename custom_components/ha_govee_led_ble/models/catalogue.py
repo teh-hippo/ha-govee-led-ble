@@ -150,6 +150,7 @@ def scenes(catalogue: str) -> dict[str, Scene]:
 
 
 def warm_scenes(product: Product) -> None:
-    """Load the scene catalogues selected by any identity in a worker thread."""
-    for folder in {menu.catalogue for variant in product.variants if (menu := variant.scenes)}:
-        scenes(folder)
+    """Load and check every identity's scene catalogue in a worker thread."""
+    for variant in product.variants:
+        if menu := variant.scenes:
+            menu.check_speed_names()

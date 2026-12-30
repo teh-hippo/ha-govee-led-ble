@@ -180,7 +180,12 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             unit.menu.scenes,
             upload,
             confirm=read.mode,
-            speed_names=(("Slow", "Medium", "Fast"), ("Slowest", "Slow", "Fast", "Fastest")),
+            speed_names=(
+                ("Slow", "Medium", "Fast"),
+                ("Slowest", "Slow", "Fast", "Fastest"),
+                ("Speed 1", "Speed 2", "Speed 3", "Speed 4", "Speed 5"),
+                ("Speed 1", "Speed 2", "Speed 3", "Speed 4", "Speed 5", "Speed 6", "Speed 7"),
+            ),
             start=via.scene_selector,
             edited_start=edited_start,
         )
@@ -194,7 +199,12 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
                 before_write_interval=0.0,
             ),
             confirm=read.mode,
-            speed_names=(("Slow", "Medium", "Fast"), ("Slowest", "Slow", "Fast", "Fastest")),
+            speed_names=(
+                ("Slow", "Medium", "Fast"),
+                ("Slowest", "Slow", "Fast", "Fastest"),
+                ("Speed 1", "Speed 2", "Speed 3", "Speed 4", "Speed 5"),
+                ("Speed 1", "Speed 2", "Speed 3", "Speed 4", "Speed 5", "Speed 6", "Speed 7"),
+            ),
             start=via.scene_selector,
             edited_start=edited_start,
         )

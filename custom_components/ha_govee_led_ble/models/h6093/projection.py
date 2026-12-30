@@ -68,8 +68,26 @@ def _body(speed: int, direction: str, stars: Stars, coarse: Aurora, fine: Aurora
 
 _CHANNELS = ("unified", "coarse", "fine")
 _STARS = ("flicker", "movement")
-_LABELS = {"coarse": "Waves", "fine": "Flows"}  # choices not called by their own names
+_LABELS = {
+    "gradient": "Gradient",
+    "breathe": "Breathe",
+    "twinkle": "Twinkle",
+    "rainbow": "Rainbow",
+    "alternate": "Alternate",
+    "starry_sky": "Starry Sky",
+    "up": "Up",
+    "down": "Down",
+    "unified": "Unified",
+    "coarse": "Waves",
+    "fine": "Flows",
+    "flicker": "Blink",
+    "movement": "Orbit",
+    "direction": "Direction of Flow",
+    "flow_speed": "Flow Rate",
+}
 _HEADINGS = {**dict.fromkeys(_STARS, "Stars"), **dict.fromkeys(_CHANNELS, "Aurora")}
+# Everything the editor names: each choice and control, and the heading over each layer.
+_NAMED = (*_MOTIONS, _SKY, *PATTERNS, *DIRECTIONS, *_CHANNELS, *_STARS, "direction", "flow_speed")
 _MAX_COLOURS = 8
 _RAINBOW = ((255, 0, 0), (255, 127, 0), (255, 255, 0), (0, 255, 0), (0, 0, 255), (0, 255, 255), (139, 0, 255))
 
@@ -208,6 +226,16 @@ def encode(content: Mapping[str, Any]) -> bytes:
     return _body(integer(aurora, "speed", 0, 100), _choice(aurora, "direction", DIRECTIONS), stars, coarse, fine)
 
 
+def names(labels: Mapping[str, str], headings: Mapping[str, str]) -> dict[str, Mapping[str, str]]:
+    """The editor's names, refused unless all are stated."""
+    missing = [*(set(_NAMED) - labels.keys()), *({*_CHANNELS, *_STARS} - headings.keys())]
+    if missing:
+        raise ValueError(f"the projection editor has no name for {', '.join(sorted(missing))}")
+    return {"labels": labels, "headings": headings}
+
+
+SHOWN_NAMES = names(_LABELS, _HEADINGS)
+
 PROJECTION = Editor(
     lambda: {
         "projection": defaults(),
@@ -217,8 +245,7 @@ PROJECTION = Editor(
             "palette": [1, _MAX_COLOURS],
             "speed": [0, 100],
             "level": [1, 100],
-            "labels": _LABELS,
-            "headings": _HEADINGS,
+            **SHOWN_NAMES,
         },
     },
     encode,

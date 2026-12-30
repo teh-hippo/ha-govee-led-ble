@@ -1,6 +1,7 @@
 """H6199 DreamView T1."""
 
 from collections.abc import Iterator
+from dataclasses import replace
 
 from ...protocol.writers.recolour import LAYERED_SCENE, PALETTE_SCENE
 from ..catalogue import SceneOperation, SceneType
@@ -13,7 +14,6 @@ from ..vocab import (
     ACK,
     RED,
     RGB_WHITE,
-    SAME_TONE_DETECTION,
     Register,
     SelectSpec,
     SensorSpec,
@@ -38,7 +38,7 @@ from .music import (
 )
 from .palette import PALETTE
 from .settings import GRADIENT, STRIP_DIRECTION
-from .video import BLANK_SCREEN_TIMERS, video, white_balance
+from .video import BLANK_SCREEN_TIMERS, NAMES, SAME_TONE_DETECTION, video, white_balance
 
 DIY_SLOTS = (1, 240)
 
@@ -179,7 +179,12 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
                 before_write_interval=wait_before_each_write,
             ).with_recolouring(SCENE_COLOURS),
             confirm=read.mode,
-            speed_names=(("Slow", "Medium", "Fast"), ("Slowest", "Slow", "Fast", "Fastest")),
+            speed_names=(
+                ("Slow", "Medium", "Fast"),
+                ("Slowest", "Slow", "Fast", "Fastest"),
+                ("Speed 1", "Speed 2", "Speed 3", "Speed 4", "Speed 5"),
+                ("Speed 1", "Speed 2", "Speed 3", "Speed 4", "Speed 5", "Speed 6", "Speed 7"),
+            ),
             start=via.scene_selector,
             edited_start=None,
         )
@@ -193,7 +198,12 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
                 before_write_interval=wait_before_each_write,
             ),
             confirm=read.mode,
-            speed_names=(("Slow", "Medium", "Fast"), ("Slowest", "Slow", "Fast", "Fastest")),
+            speed_names=(
+                ("Slow", "Medium", "Fast"),
+                ("Slowest", "Slow", "Fast", "Fastest"),
+                ("Speed 1", "Speed 2", "Speed 3", "Speed 4", "Speed 5"),
+                ("Speed 1", "Speed 2", "Speed 3", "Speed 4", "Speed 5", "Speed 6", "Speed 7"),
+            ),
             start=via.scene_selector,
             edited_start=None,
         )
@@ -331,6 +341,8 @@ def _describe_video(
         if edges
         else None,
         border=None,
+        # Where the edges also have a level each, the two are told apart by name.
+        names=replace(NAMES, whole_relative_brightness="Whole-strip brightness") if edges else NAMES,
         confirm=read.mode,
         mode_settings=frozenset({VideoSetting.CAPTURE_REGION, VideoSetting.SATURATION}),
     )

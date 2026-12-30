@@ -100,6 +100,30 @@ class Captures:
 
 
 @dataclass(frozen=True)
+class AreaNames:
+    """The names of the full or part screen choice, on a lamp with no captures of its own."""
+
+    title: str
+    label: str
+    whole: str
+    part: str
+
+
+@dataclass(frozen=True, kw_only=True)
+class VideoNames:
+    """What the lamp calls each video setting; None for one it does not offer."""
+
+    saturation: str
+    sound_effects: str | None
+    softness: str | None
+    relative_brightness: str | None  # the edges' levels
+    whole_relative_brightness: str | None  # the one level for the whole strip
+    white_balance: str | None
+    blank_screen: str | None
+    black_border: str | None
+
+
+@dataclass(frozen=True)
 class VideoNumber:
     key: str
     label: str
@@ -161,14 +185,14 @@ class VideoContract:
     fresh: FreshVideo | None = None
     partial_edits: bool = field(kw_only=True)  # an edit may bring only some settings
     captures: Captures | None = None
-    area_labels: tuple[str, str] | None = field(kw_only=True)  # the full and part screen, where there are no captures
+    areas: AreaNames | None = field(kw_only=True)  # the full and part screen, where there are no captures
     brightness: Slider | None = field(kw_only=True)  # the whole-strip level in the mode command, where it has one
     confirms: tuple[str, ...] = ()  # settings the mode reply must match
     carried: tuple[str, ...] = ()  # further reported fields the command repeats
     apart: tuple[VideoControl, ...] = ()  # settings kept in a register of their own, named by its field
 
     def __post_init__(self) -> None:
-        if (self.captures is None) != (self.area_labels is not None):
+        if (self.captures is None) != (self.areas is not None):
             raise ValueError("a video contract names its capture areas, or the captures it offers in their place")
         if self.captures and self.fresh and self.fresh.first_capture() != self.captures.start_value:
             raise ValueError("Studio and the mode command start on different captures")
@@ -317,6 +341,7 @@ class Video:
 
     modes: tuple[VideoMode, ...]
     contract: VideoContract
+    names: VideoNames = field(kw_only=True)
     white_balance: WhiteBalance | None = None
     blank_screen: BlankScreenControl | None = None
     black_border: BlackBorderControl | None = field(kw_only=True)
@@ -452,7 +477,7 @@ def capture_region_video(
     start_level: int,
     start_sound: bool,
     remembers: bool,
-    area_labels: tuple[str, str],
+    areas: AreaNames,
     partial_edits: bool,
 ) -> VideoContract:
     """Movie or Game, with a separate full or part capture region."""
@@ -463,7 +488,7 @@ def capture_region_video(
         fresh=PictureVideo(
             "whole_screen", "whole_screen", whole_screen, start_level, start_sound, levels, _region, remembers
         ),
-        area_labels=area_labels,
+        areas=areas,
         brightness=None,
         partial_edits=partial_edits,
     )

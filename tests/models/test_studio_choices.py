@@ -7,9 +7,12 @@ import pytest
 from custom_components.ha_govee_led_ble.models.authoring import PaletteFamily, resolve_palette
 from custom_components.ha_govee_led_ble.models.drawing import Canvas, Drawing, Gradient, Slider, TextRules
 from custom_components.ha_govee_led_ble.models.effects import NativeEffects
+from custom_components.ha_govee_led_ble.models.h60a6 import spatial as h60a6_spatial
+from custom_components.ha_govee_led_ble.models.h6020 import motion as h6020_motion
 from custom_components.ha_govee_led_ble.models.layered_presets import Choice
+from custom_components.ha_govee_led_ble.models.music import MusicParameterSpec
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.models.video import capture_region_video
+from custom_components.ha_govee_led_ble.models.video import AreaNames, capture_region_video
 from custom_components.ha_govee_led_ble.models.vocab import VideoSettings
 from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import Subtype
 from custom_components.ha_govee_led_ble.studio.projection import catalogue
@@ -35,6 +38,9 @@ def _drawing(*, action_names: dict[int, str], start_action: int, start_mode: str
         fastest=100,
         modes=("overlay", "animation"),
         start_mode=start_mode,
+        mode_names={"overlay": "Picture", "animation": "Animation", "mixed": "Mixed"},
+        role_names={"overlay": "Layer", "frame": "Frame"},
+        target_names={"all": "All"},
         colour=(0, 0, 0),
         background=(0, 0, 0),
         brightness=off,
@@ -93,6 +99,7 @@ def test_a_named_choice_starts_where_the_lamp_states() -> None:
 def test_new_drawing_text_starts_where_the_lamp_states(field: str) -> None:
     stated = {"size": "small", "position": "top"}
     rules = {"characters": "0", "hint": "digits", "max_length": 1, "sizes": ("small",), "positions": ("top",)}
+    rules |= {"size_names": {"small": "Small"}, "position_names": {"top": "Top"}}
     TextRules(**rules, **stated, actions=(0,), action=0, colour=(0, 0, 0))
     with pytest.raises(ValueError, match="not offered"):
         TextRules(**rules, **{**stated, field: "other"}, actions=(0,), action=0, colour=(0, 0, 0))
@@ -123,12 +130,12 @@ def test_a_video_contract_names_its_capture_areas() -> None:
         whole_screen=False,
         start_level=50,
         start_sound=False,
-        area_labels=("All", "Some"),
+        areas=AreaNames("Capture region", "Capture area", "All", "Some"),
         remembers=False,
         partial_edits=True,
     )
     with pytest.raises(ValueError, match="names its capture areas"):
-        replace(contract, area_labels=None)
+        replace(contract, areas=None)
 
 
 def test_scene_speeds_take_the_names_the_lamp_states_for_that_count() -> None:
@@ -136,7 +143,19 @@ def test_scene_speeds_take_the_names_the_lamp_states_for_that_count() -> None:
     assert scenes is not None
     named = replace(scenes, speed_names=(("Low", "High"),))
     assert named.speed_labels(2) == ["Low", "High"]
-    assert named.speed_labels(3) == ["Speed 1", "Speed 2", "Speed 3"]
+    with pytest.raises(ValueError, match="does not name 3"):
+        named.speed_labels(3)
+    with pytest.raises(ValueError, match="once per count"):
+        replace(scenes, speed_names=(("Low", "High"), ("Slow", "Fast")))
+    speeds = resolve_for(MODELS["H1771"]).scenes
+    assert speeds is not None
+    with pytest.raises(ValueError, match="does not name"):
+        replace(speeds, speed_names=()).check_speed_names()
+
+
+def test_a_music_setting_states_its_name() -> None:
+    with pytest.raises(ValueError, match="states its name"):
+        MusicParameterSpec("switch", True, allow_none=False, label="")
 
 
 def test_the_palette_starts_are_ones_the_lamp_offers() -> None:
@@ -154,3 +173,15 @@ def test_the_music_start_is_a_mode_the_lamp_offers() -> None:
     assert music is not None
     with pytest.raises(ValueError, match="starting music mode"):
         replace(music, start_mode="unlisted")
+
+
+@pytest.mark.parametrize("lamp", [h6020_motion, h60a6_spatial])
+def test_every_motion_names_all_it_shows(lamp) -> None:
+    presets = lamp.defaults()
+    for motion, shown in lamp.controls().items():
+        own = [preset for preset in presets if preset["motion"] == motion]
+        keys = {*shown["options"], *shown["ranges"]}
+        keys |= {value for values in shown["options"].values() for value in values if isinstance(value, str)}
+        keys |= {key for preset in own for key, value in preset.items() if isinstance(value, bool)}
+        assert shown["label"]
+        assert keys <= shown["labels"].keys(), motion

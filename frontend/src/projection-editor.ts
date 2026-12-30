@@ -9,7 +9,7 @@ type Simple = { kind: "projection"; mode: "simple"; motion: string; layer: strin
 export type ProjectionContent = Simple | { kind: "projection"; mode: "advanced"; stars: Stars; aurora: Aurora };
 export interface ProjectionControls {
   patterns: string[]; directions: string[]; palette: Limits; speed: Limits; level: Limits;
-  /** Choices not called by their own names. */
+  /** The name of each motion and choice. */
   labels: Record<string, string>;
   /** The heading over each simple layer choice. */
   headings: Record<string, string>;
@@ -100,12 +100,8 @@ export function decodeProjection(value: unknown): ProjectionContent {
   return result;
 }
 
-function title(value: string, labels?: Record<string, string>) {
-  return labels?.[value] ?? value.split("_").map(word => word.charAt(0).toUpperCase() + word.slice(1)).join(" ");
-}
-
 export function projectionLabel(content: ProjectionContent, controls: ProjectionControls): string {
-  return content.mode === "advanced" ? "Advanced" : `${title(content.motion)} · ${title(content.layer, controls.labels)}`;
+  return content.mode === "advanced" ? "Advanced" : `${controls.labels[content.motion]} · ${controls.labels[content.layer]}`;
 }
 
 export function renderProjection(content: ProjectionContent, defaults: ProjectionContent[], controls: ProjectionControls | undefined,
@@ -117,9 +113,10 @@ export function renderProjection(content: ProjectionContent, defaults: Projectio
       @value-changed=${({ detail }: CustomEvent<{ value: number }>) => update(detail.value)}
     ></govee-slider-control>`;
   }
-  function options<T extends string>(label: string, values: readonly T[], value: T, update: (value: T) => void, locked = false) {
+  function options<T extends string>(label: string, values: readonly T[], value: T, update: (value: T) => void, locked = false,
+    names: Record<string, string> = labels) {
     return html`<govee-segmented-control .label=${label} .value=${value} .disabled=${disabled || locked}
-      .options=${values.map(item => ({ value: item, label: title(item, labels) }))}
+      .options=${values.map(item => ({ value: item, label: names[item] }))}
       @value-changed=${({ detail }: CustomEvent<{ value: T }>) => update(detail.value)}
     ></govee-segmented-control>`;
   }
@@ -129,7 +126,7 @@ export function renderProjection(content: ProjectionContent, defaults: Projectio
     ></govee-palette-editor>`;
   }
   function enabled(label: string, value: boolean, update: (value: boolean) => void, required = false) {
-    return options(label, ["off", "on"] as const, value ? "on" : "off", choice => update(choice === "on"), required && value);
+    return options(label, ["off", "on"] as const, value ? "on" : "off", choice => update(choice === "on"), required && value, { off: "Off", on: "On" });
   }
   if (content.mode === "simple") {
     const layers = defaults.flatMap(item => item.mode === "simple" && item.motion === content.motion ? [item.layer] : []);
@@ -137,7 +134,7 @@ export function renderProjection(content: ProjectionContent, defaults: Projectio
       ${options(headings[content.layer], layers, content.layer,
         layer => change({ ...content, layer }))}
       ${content.direction === undefined ? nothing
-        : options("Direction", directions, content.direction, direction => change({ ...content, direction }))}
+        : options(labels.direction, directions, content.direction, direction => change({ ...content, direction }))}
       ${slider("Speed", content.speed, speed => change({ ...content, speed }))}
       ${colours(content.colours, colours => change({ ...content, colours }))}
     </section>`;
@@ -150,7 +147,7 @@ export function renderProjection(content: ProjectionContent, defaults: Projectio
     const part = aurora[key];
     const update = (patch: Partial<Layer>) => setAurora({ [key]: { ...part, ...patch } });
     return html`<section class="parameter-group">
-      ${enabled(title(key, labels), part.enabled, enabled => update({ enabled }), !aurora[key === "fine" ? "coarse" : "fine"].enabled)}
+      ${enabled(labels[key], part.enabled, enabled => update({ enabled }), !aurora[key === "fine" ? "coarse" : "fine"].enabled)}
       ${part.enabled ? html`
         ${slider("Brightness", part.brightness, brightness => update({ brightness }), level)}
         ${options("Pattern", patterns, part.pattern, pattern => update({ pattern }))}
@@ -161,26 +158,26 @@ export function renderProjection(content: ProjectionContent, defaults: Projectio
   }
   return html`<section class="editor">
     <details name="projection-component" open>
-      <summary class="parameter-label">Stars</summary>
+      <summary class="parameter-label">${headings[starEffects[0]]}</summary>
       <section class="parameter-group">
-        ${enabled("Stars", stars.enabled, enabled => setStars({ enabled }), !aurora.enabled)}
+        ${enabled(headings[starEffects[0]], stars.enabled, enabled => setStars({ enabled }), !aurora.enabled)}
         ${stars.enabled ? html`
           ${slider("Brightness", stars.brightness, brightness => setStars({ brightness }), level)}
           ${starEffects.map(effect => html`
-            ${enabled(title(effect), stars[effect], value => setStars({ [effect]: value }))}
-            ${stars[effect] ? slider(`${title(effect)} speed`, stars[`${effect}_speed`], speed => setStars({ [`${effect}_speed`]: speed }), level) : nothing}
+            ${enabled(labels[effect], stars[effect], value => setStars({ [effect]: value }))}
+            ${stars[effect] ? slider(`${labels[effect]} speed`, stars[`${effect}_speed`], speed => setStars({ [`${effect}_speed`]: speed }), level) : nothing}
           `)}
         ` : nothing}
       </section>
     </details>
     <details name="projection-component">
-      <summary class="parameter-label">Aurora</summary>
+      <summary class="parameter-label">${headings.coarse}</summary>
       <section class="parameter-group">
-        ${enabled("Aurora", aurora.enabled, enabled => setAurora(enabled && !aurora.coarse.enabled && !aurora.fine.enabled
+        ${enabled(headings.coarse, aurora.enabled, enabled => setAurora(enabled && !aurora.coarse.enabled && !aurora.fine.enabled
           ? { enabled, coarse: { ...aurora.coarse, enabled }, fine: { ...aurora.fine, enabled } } : { enabled }), !stars.enabled)}
         ${aurora.enabled ? html`
-          ${slider("Movement speed", aurora.speed, speed => setAurora({ speed }))}
-          ${options("Direction", directions, aurora.direction, direction => setAurora({ direction }))}
+          ${slider(labels.flow_speed, aurora.speed, speed => setAurora({ speed }))}
+          ${options(labels.direction, directions, aurora.direction, direction => setAurora({ direction }))}
           ${layer("coarse")}
           ${layer("fine")}
         ` : nothing}

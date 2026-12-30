@@ -16,6 +16,7 @@ from custom_components.ha_govee_led_ble.models.authoring import (
     resolve_palette,
 )
 from custom_components.ha_govee_led_ble.models.editing import EffectError
+from custom_components.ha_govee_led_ble.models.geometry import capped_or_normal
 from custom_components.ha_govee_led_ble.models.layered_presets import LayerCounts
 from custom_components.ha_govee_led_ble.models.music import (
     BY_LAMP,
@@ -42,7 +43,6 @@ from custom_components.ha_govee_led_ble.models.video import (
     WhiteBalanceScale,
 )
 from custom_components.ha_govee_led_ble.models.vocab import (
-    SAME_TONE_DETECTION,
     BlankScreenPolicy,
     CountedPaletteMusic,
     EffectKind,
@@ -77,7 +77,7 @@ from tests.lamps.choices import PALETTE as STRIP_PALETTE
 from tests.lamps.colour import SECTIONED
 from tests.lamps.layered import BLANK_LAYER, FILL_PATTERNS, MOVE_DISTANCE, twinkles
 from tests.lamps.music import STANDARD_MUSIC_MODES, strip_music
-from tests.lamps.picture import CAPTURE_REGION_VIDEO
+from tests.lamps.picture import CAPTURE_REGION_VIDEO, NAMES, SAME_TONE_DETECTION
 from tests.lamps.recipes import LONG_STRIP, MUSIC_PALETTE, day_and_night_mode, fountain_mode, piano_mode
 
 DIY_SLOTS = (1, 240)
@@ -107,7 +107,9 @@ def _music_product(
             power_is_on=exactly_one,
         )
         if lights is not None:
-            yield spec.layout(lights=read.installed_lights(nominal=lights, physical_limit=0x7FFF))
+            yield spec.layout(
+                lights=read.installed_lights(nominal=lights, physical_limit=0x7FFF, odd_count=capped_or_normal)
+            )
         yield spec.brush(RED)
         yield spec.sections(
             sections,
@@ -184,11 +186,12 @@ CHOICE = MusicMode(
             options=("up", "out", "down"),
             labels={"up": "Up", "out": "Out", "down": "Down"},
             allow_none=False,
+            label="Setting",
         )
     },
     colour_modes=(),
     default_colour_mode=None,
-    supports_calm=False,
+    style_labels=None,
     label="Aimed",
     palette_range=(1, 8),
     default_calm=False,
@@ -236,7 +239,7 @@ PAIRED_MUSIC = _music_model(
             colour_target_labels={"left": "Left", "right": "Right"},
             colour_modes=("auto", "specified"),
             default_colour_mode="auto",
-            supports_calm=False,
+            style_labels=None,
             label="Rhythm",
             default_calm=False,
             sensitivity_alone=False,
@@ -318,6 +321,7 @@ def test_black_border_profile_is_optional_typed_and_admitted_by_wifi_firmware() 
             CAPTURE_REGION_VIDEO,
             border=via.black_border(is_on=exactly_one, start=False) if unit.wifi_firmware.at_least("1.00.11") else None,
             sound=False,
+            names=NAMES,
             confirm=read.mode,
             mode_settings=frozenset({VideoSetting.CAPTURE_REGION, VideoSetting.SATURATION}),
         )
@@ -378,11 +382,12 @@ def test_counted_palette_style_edit_uploads_before_selecting(code: int) -> None:
                 CountedPaletteMusic.Rotation.clockwise,
                 *CountedPaletteMusic.Rotation,
                 labels={item.name: item.name for item in CountedPaletteMusic.Rotation},
+                label="Setting",
             )
         },
         colour_modes=(),
         default_colour_mode=None,
-        supports_calm=False,
+        style_labels=None,
         label="Styled",
         palette_range=(1, 8),
         default_calm=False,
@@ -407,7 +412,7 @@ def test_counted_palette_mode_without_preset_starts_with_just_the_selector() -> 
         5,
         colour_modes=(),
         default_colour_mode=None,
-        supports_calm=False,
+        style_labels=None,
         label="Plain",
         default_calm=False,
         sensitivity_alone=True,
@@ -428,7 +433,7 @@ def test_counted_palette_mode_without_preset_starts_with_just_the_selector() -> 
             5,
             colour_modes=("auto", "specified"),
             default_colour_mode="auto",
-            supports_calm=False,
+            style_labels=None,
             label="Plain",
             default_calm=False,
             sensitivity_alone=True,
@@ -440,7 +445,7 @@ def test_counted_palette_mode_without_preset_starts_with_just_the_selector() -> 
             5,
             colour_modes=("auto",),
             default_colour_mode=None,
-            supports_calm=False,
+            style_labels=None,
             label="Plain",
             default_calm=False,
             sensitivity_alone=True,
@@ -451,7 +456,7 @@ def test_counted_palette_mode_without_preset_starts_with_just_the_selector() -> 
             5,
             colour_modes=(),
             default_colour_mode="auto",
-            supports_calm=False,
+            style_labels=None,
             label="Plain",
             default_calm=False,
             sensitivity_alone=True,
@@ -462,7 +467,7 @@ def test_counted_palette_mode_without_preset_starts_with_just_the_selector() -> 
             5,
             colour_modes=(),
             default_colour_mode=None,
-            supports_calm=True,
+            style_labels=("Dynamic", "Soft"),
             label="Plain",
             default_calm=False,
             sensitivity_alone=True,
@@ -473,8 +478,15 @@ def test_counted_palette_mode_without_preset_starts_with_just_the_selector() -> 
             5,
             colour_modes=(),
             default_colour_mode=None,
-            parameters={"style": MusicParameterSpec("switch", False, allow_none=False)},
-            supports_calm=False,
+            parameters={
+                "style": MusicParameterSpec(
+                    "switch",
+                    False,
+                    allow_none=False,
+                    label="Setting",
+                )
+            },
+            style_labels=None,
             label="Plain",
             default_calm=False,
             sensitivity_alone=True,
@@ -484,10 +496,17 @@ def test_counted_palette_mode_without_preset_starts_with_just_the_selector() -> 
             "styled",
             5,
             MusicPreset(((1, 2, 3),), {"background": (4, 5, 6)}),
-            parameters={"background": MusicParameterSpec("colour", (4, 5, 6), allow_none=True)},
+            parameters={
+                "background": MusicParameterSpec(
+                    "colour",
+                    (4, 5, 6),
+                    allow_none=True,
+                    label="Setting",
+                )
+            },
             colour_modes=(),
             default_colour_mode=None,
-            supports_calm=False,
+            style_labels=None,
             label="Styled",
             palette_range=(1, 8),
             default_calm=False,
@@ -499,10 +518,17 @@ def test_counted_palette_mode_without_preset_starts_with_just_the_selector() -> 
             "styled",
             5,
             MusicPreset(((1, 2, 3),), {"background": 0, "brightness": 15}),
-            parameters={"background": MusicParameterSpec("colour", (0, 0, 0), allow_none=False)},
+            parameters={
+                "background": MusicParameterSpec(
+                    "colour",
+                    (0, 0, 0),
+                    allow_none=False,
+                    label="Setting",
+                )
+            },
             colour_modes=(),
             default_colour_mode=None,
-            supports_calm=False,
+            style_labels=None,
             label="Styled",
             palette_range=(1, 8),
             default_calm=False,
@@ -523,14 +549,25 @@ def test_counted_palette_colour_and_brightness_keep_their_declared_order() -> No
         CountedPaletteMusic.OutdoorMode.hopping,
         MusicPreset(((1, 2, 3),), {"background": (0, 0, 0), "relative_brightness": 15}),
         parameters={
-            "background": MusicParameterSpec("colour", (0, 0, 0), allow_none=False),
+            "background": MusicParameterSpec(
+                "colour",
+                (0, 0, 0),
+                allow_none=False,
+                label="Setting",
+            ),
             "relative_brightness": MusicParameterSpec(
-                "number", 15, minimum=0, maximum=50, counted=False, allow_none=False
+                "number",
+                15,
+                minimum=0,
+                maximum=50,
+                counted=False,
+                allow_none=False,
+                label="Setting",
             ),
         },
         colour_modes=(),
         default_colour_mode=None,
-        supports_calm=False,
+        style_labels=None,
         label="Background",
         palette_range=(1, 8),
         default_calm=False,
@@ -555,13 +592,19 @@ def test_counted_palette_music_uses_mode_specific_palette_limits() -> None:
         MusicPreset(((1, 2, 3), (4, 5, 6)), {"background": (0, 0, 0), "relative_brightness": 25}),
         parameters={
             "relative_brightness": MusicParameterSpec(
-                "number", 25, minimum=0, maximum=50, counted=False, allow_none=False
+                "number",
+                25,
+                minimum=0,
+                maximum=50,
+                counted=False,
+                allow_none=False,
+                label="Setting",
             )
         },
         palette_range=(2, 3),
         colour_modes=(),
         default_colour_mode=None,
-        supports_calm=False,
+        style_labels=None,
         label="Hopping",
         default_calm=False,
         sensitivity_alone=True,
@@ -598,11 +641,12 @@ def test_music_select_parameter_uses_its_declared_wire_value() -> None:
                 wire_values=(0, 1),
                 labels={"up": "Up", "down": "Down"},
                 allow_none=False,
+                label="Setting",
             )
         },
         colour_modes=(),
         default_colour_mode=None,
-        supports_calm=False,
+        style_labels=None,
         label="Directional",
         palette_range=(1, 8),
         default_calm=False,
@@ -621,6 +665,7 @@ def test_music_select_parameter_uses_its_declared_wire_value() -> None:
             wire_values=(0,),
             labels={"up": "Up", "down": "Down"},
             allow_none=False,
+            label="Setting",
         )
 
 
@@ -632,7 +677,7 @@ def test_music_body_format_follows_resolved_identity() -> None:
             MusicPreset(((1, 2, 3),), {"background": (0, 0, 0), "relative_brightness": 25}),
             colour_modes=(),
             default_colour_mode=None,
-            supports_calm=False,
+            style_labels=None,
             label="Hopping",
             palette_range=(1, 8),
             default_calm=False,
@@ -1025,7 +1070,7 @@ def test_music_rejects_incompatible_saved_controls(changes, reason) -> None:
         3,
         colour_modes=("auto",),
         default_colour_mode="auto",
-        supports_calm=False,
+        style_labels=None,
         label="Rhythm",
         default_calm=False,
         sensitivity_alone=False,
@@ -1110,7 +1155,7 @@ def test_music_targets_are_mode_and_identity_specific() -> None:
                 colour_target_labels={"left": "Left"},
                 colour_modes=("auto", "specified"),
                 default_colour_mode="auto",
-                supports_calm=False,
+                style_labels=None,
                 label="Rhythm",
                 default_calm=False,
                 sensitivity_alone=False,
@@ -1122,7 +1167,7 @@ def test_music_targets_are_mode_and_identity_specific() -> None:
                 1,
                 colour_modes=("auto", "specified"),
                 default_colour_mode="auto",
-                supports_calm=False,
+                style_labels=None,
                 label="Other",
                 default_calm=False,
                 sensitivity_alone=False,
@@ -1148,7 +1193,7 @@ def test_music_targets_are_mode_and_identity_specific() -> None:
                 3,
                 colour_modes=("auto", "specified"),
                 default_colour_mode="auto",
-                supports_calm=False,
+                style_labels=None,
                 label="Rhythm",
                 default_calm=False,
                 sensitivity_alone=False,
@@ -1180,7 +1225,7 @@ def test_music_target_projection_only_lists_declared_modes() -> None:
                 3,
                 colour_modes=("auto", "specified"),
                 default_colour_mode="auto",
-                supports_calm=False,
+                style_labels=None,
                 label="Rhythm",
                 default_calm=False,
                 sensitivity_alone=False,
@@ -1201,7 +1246,7 @@ def test_music_target_compilation_cannot_mix_identity_capabilities() -> None:
         colour_target_labels={"left": "Left"},
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
-        supports_calm=False,
+        style_labels=None,
         label="Rhythm",
         default_calm=False,
         sensitivity_alone=False,
@@ -1211,7 +1256,7 @@ def test_music_target_compilation_cannot_mix_identity_capabilities() -> None:
     styled = MusicMode(
         "rhythm",
         3,
-        supports_calm=True,
+        style_labels=("Dynamic", "Soft"),
         colour_modes=("auto", "specified"),
         default_colour_mode="auto",
         label="Rhythm",
@@ -1233,7 +1278,15 @@ def test_music_target_compilation_cannot_mix_identity_capabilities() -> None:
         frames(old, intent)
 
 
-_LEVEL = MusicParameterSpec("number", 5, 2, 8, counted=False, allow_none=False)
+_LEVEL = MusicParameterSpec(
+    "number",
+    5,
+    2,
+    8,
+    counted=False,
+    allow_none=False,
+    label="Setting",
+)
 
 
 @pytest.mark.parametrize(
@@ -1242,23 +1295,59 @@ _LEVEL = MusicParameterSpec("number", 5, 2, 8, counted=False, allow_none=False)
         pytest.param(_LEVEL, 1, "integer from 2 to 8", id="below-minimum"),
         pytest.param(_LEVEL, 9, "integer from 2 to 8", id="above-maximum"),
         pytest.param(_LEVEL, True, "integer from 2 to 8", id="bool-is-not-number"),
-        pytest.param(MusicParameterSpec("switch", False, allow_none=False), 1, "true or false", id="not-switch"),
         pytest.param(
             MusicParameterSpec(
-                "select", "one", options=("one", "two"), labels={"one": "One", "two": "Two"}, allow_none=False
+                "switch",
+                False,
+                allow_none=False,
+                label="Setting",
+            ),
+            1,
+            "true or false",
+            id="not-switch",
+        ),
+        pytest.param(
+            MusicParameterSpec(
+                "select",
+                "one",
+                options=("one", "two"),
+                labels={"one": "One", "two": "Two"},
+                allow_none=False,
+                label="Setting",
             ),
             "three",
             "one of",
             id="not-option",
         ),
         pytest.param(
-            MusicParameterSpec("colour", (1, 2, 3), allow_none=False), None, "cannot be null", id="colour-null"
+            MusicParameterSpec(
+                "colour",
+                (1, 2, 3),
+                allow_none=False,
+                label="Setting",
+            ),
+            None,
+            "cannot be null",
+            id="colour-null",
         ),
         pytest.param(
-            MusicParameterSpec("colour", (1, 2, 3), allow_none=False), [1, 2], "an RGB colour", id="colour-too-short"
+            MusicParameterSpec(
+                "colour",
+                (1, 2, 3),
+                allow_none=False,
+                label="Setting",
+            ),
+            [1, 2],
+            "an RGB colour",
+            id="colour-too-short",
         ),
         pytest.param(
-            MusicParameterSpec("colour", (1, 2, 3), allow_none=False),
+            MusicParameterSpec(
+                "colour",
+                (1, 2, 3),
+                allow_none=False,
+                label="Setting",
+            ),
             [1, 2, 256],
             "an RGB colour",
             id="colour-too-high",
@@ -1285,7 +1374,12 @@ def test_music_parameters_follow_their_specs(spec: MusicParameterSpec, value: ob
 def test_music_colour_parameter_allows_none_only_when_its_spec_allows_it() -> None:
     assert MODEL.music is not None
     mode = next(mode for mode in MODEL.music.modes if mode.slug == "rhythm")
-    spec = MusicParameterSpec("colour", None, allow_none=True)
+    spec = MusicParameterSpec(
+        "colour",
+        None,
+        allow_none=True,
+        label="Setting",
+    )
     model = _music_model((replace(mode, parameters={"value": spec}),))
     content = {
         "kind": "music",
@@ -1313,7 +1407,7 @@ def test_mode_palette_bounds_are_shared_by_studio_compiler_and_runtime(code: int
         palette_range=(minimum, 8),
         colour_modes=(),
         default_colour_mode=None,
-        supports_calm=False,
+        style_labels=None,
         label="Choice",
         default_calm=False,
         sensitivity_alone=False,
@@ -1341,7 +1435,7 @@ def test_music_compilation_accepts_palette_for_any_identity_but_runtime_checks_t
         palette_range=(1, 8),
         colour_modes=(),
         default_colour_mode=None,
-        supports_calm=False,
+        style_labels=None,
         label="Palette",
         default_calm=False,
         sensitivity_alone=False,
@@ -1459,7 +1553,7 @@ def test_a_lamp_can_give_a_standard_effect_a_fixed_colour() -> None:
                 STANDARD_MUSIC_MODES[0].code,
                 colour_modes=("auto", "specified"),
                 default_colour_mode="auto",
-                supports_calm=False,
+                style_labels=None,
                 label="Energetic",
                 default_calm=False,
                 sensitivity_alone=False,
@@ -1486,7 +1580,7 @@ def test_a_lamp_can_renumber_effects_by_identity_across_rebuilds() -> None:
                 energetic,
                 colour_modes=("auto", "specified"),
                 default_colour_mode="auto",
-                supports_calm=False,
+                style_labels=None,
                 label="Energetic",
                 default_calm=False,
                 sensitivity_alone=False,
@@ -1704,7 +1798,7 @@ def test_music_effects_reject_impossible_colour_choices(changes, message) -> Non
         MusicMode(
             "made_up",
             1,
-            **{"colour_modes": (), "default_colour_mode": None, "supports_calm": False, **changes},
+            **{"colour_modes": (), "default_colour_mode": None, "style_labels": None, **changes},
             label="Made Up",
             default_calm=False,
             starts=BY_LAMP,

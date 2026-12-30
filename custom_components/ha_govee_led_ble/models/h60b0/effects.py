@@ -300,7 +300,7 @@ def _combined(kind: _Kind, target: str) -> dict[str, Any]:
     return {**_template(kind, target), "side": side}
 
 
-_DIRECTION_LABELS = {"clockwise": "Clockwise", "anticlockwise": "Anticlockwise", "turn_back": "Turn back"}
+_DIRECTION_LABELS = {"clockwise": "Clockwise", "anticlockwise": "Counterclockwise", "turn_back": "Turn back"}
 
 
 def _item(kind: _Kind, template: str, label: str, target: str) -> dict[str, Any]:

@@ -17,6 +17,7 @@ class SceneGrouping:
     start: Callable[[int], bytes]
     reported_code: Callable[[Scene], int]  # the number its reply gives a scene
     arrange: Callable[[SceneGroupLayout], list[bytes]]
+    direction_labels: tuple[str, str] = field(kw_only=True)  # of a group played forwards, and reversed
     confirm: Evidence = field(kw_only=True)  # an assignment's
     layout_confirm: Evidence = field(kw_only=True)
     layout_reread: tuple[ReadName, ...] = field(kw_only=True)

@@ -20,7 +20,7 @@ from ..vocab import (
     white_swatch_sent_as_kelvin,
 )
 from .effects import SECTION_FADES, SOURCE_FADES, scene_route
-from .music import MUSIC
+from .music import MUSIC, NEBULA_MUSIC
 from .presets import PRESETS
 from .sources import OWN_PROTOCOL, PARTS, PARTS_WITH_EXCHANGE, shown_sections
 
@@ -133,7 +133,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
     yield spec.reports(read.music(described_music))
     yield spec.music(
-        MUSIC,
+        NEBULA_MUSIC if unit.protocol == "1/3" else MUSIC,
         sensitivity=Span(0, 99, 99),
         confirm=read.mode,
         kept_sensitivity=None,

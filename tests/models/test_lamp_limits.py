@@ -22,6 +22,7 @@ from custom_components.ha_govee_led_ble.models.static_colour import flagged, sen
 from custom_components.ha_govee_led_ble.models.status import Read, exactly_one
 from custom_components.ha_govee_led_ble.models.upload_terms import UploadTerms
 from custom_components.ha_govee_led_ble.models.video import (
+    AreaNames,
     Captures,
     PictureVideo,
     WhiteBalanceScale,
@@ -32,8 +33,6 @@ from custom_components.ha_govee_led_ble.models.video import (
 )
 from custom_components.ha_govee_led_ble.models.vocab import (
     ACK,
-    LOW_BRIGHTNESS_DETECTION,
-    SAME_TONE_DETECTION,
     BlankScreenTimerChoices,
     Control,
     KelvinRange,
@@ -67,6 +66,7 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
 from custom_components.ha_govee_led_ble.studio.projection import catalogue
 from tests.identified import resolve_for
 from tests.lamps import HRGBIC
+from tests.lamps.picture import LOW_BRIGHTNESS_DETECTION, SAME_TONE_DETECTION
 from tests.lamps.settings import GRADUAL
 from tests.lamps.video import BORDER_VIDEO
 from tests.models.variants import variants
@@ -121,6 +121,8 @@ def _separation(colours: tuple[int, int], sensitivity_alone: bool = False) -> Mu
         sensitivity_alone=sensitivity_alone,
         upload=effect_bodies.music_body,
         starts=BY_LAMP,
+        point_label="Separation point",
+        gradient_label="Gradient",
     )
 
 
@@ -141,6 +143,7 @@ def test_music_takes_the_palette_and_directions_the_lamp_states() -> None:
         sensitivity_alone=False,
         upload=effect_bodies.music_body,
         starts=BY_LAMP,
+        setting_label="Direction",
     )
     assert flow.code == MusicCode.fountain
     assert flow.preset is not None and flow.preset.palette == PALETTE
@@ -184,6 +187,7 @@ def test_part_music_starts_with_the_palette_the_lamp_states() -> None:
         sensitivity_alone=False,
         upload=effect_bodies.music_body,
         starts=BY_LAMP,
+        part_labels={"ring": "Ring"},
     )
     assert combined.preset is not None and combined.preset.palette == PALETTE
 
@@ -212,7 +216,7 @@ def test_a_picture_starts_with_the_sound_and_saturation_bounds_the_lamp_states()
         start_sound=True,
         remembers=False,
         partial_edits=True,
-        area_labels=("Full screen", "Part screen"),
+        areas=AreaNames("Capture region", "Capture area", "Full screen", "Part screen"),
     )
     assert isinstance(video.fresh, PictureVideo)
     assert video.fresh.first(0).sound_effects
@@ -249,18 +253,18 @@ def test_video_capture_starts_on_the_choice_the_lamp_states() -> None:
         whole_screen=False,
         start_level=50,
         start_sound=False,
-        area_labels=("Full screen", "Part screen"),
+        areas=AreaNames("Capture region", "Capture area", "Full screen", "Part screen"),
         remembers=False,
         partial_edits=True,
     )
     captures = Captures(choices, "Capture", "Capture", partial=False, start="two", labels=named)
     with pytest.raises(ValueError, match="start on different captures"):
-        replace(contract, captures=captures, area_labels=None)  # its command starts on a part screen
+        replace(contract, captures=captures, areas=None)  # its command starts on a part screen
 
     def describe(unit, spec, via, read):
         for item in BORDER_VIDEO.describe(unit, spec, via, read):
             yield (
-                replace(item, contract=replace(contract, captures=captures, fresh=None, area_labels=None))
+                replace(item, contract=replace(contract, captures=captures, fresh=None, areas=None))
                 if isinstance(item, Video)
                 else item
             )
@@ -432,7 +436,11 @@ def test_each_lamp_refuses_a_section_it_does_not_have(intent) -> None:
 
 def test_a_choice_starts_on_an_option_the_lamp_lists() -> None:
     with pytest.raises(ValueError, match="not offered"):
-        MusicParameterSpec.choice(MusicCode.sprawl, labels={})
+        MusicParameterSpec.choice(
+            MusicCode.sprawl,
+            labels={},
+            label="Setting",
+        )
 
 
 def test_a_flagged_reply_reads_the_whites_the_lamp_states() -> None:
