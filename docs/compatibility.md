@@ -90,7 +90,7 @@ Studio now uses the reference's names for some settings.  Saved effects and prof
 - Music: Point is now Separation point, Key count is Number of keys, Segment count and Groups are Number of segments (Pieces
   on H7025, Groups on H7046), Base colour is Background colour, and names no longer end in an added "colour".  Also H607C
   Pole is Light Body; H60B0 Top is Ripple Light or Nebula Light and Side is Sidelight; H66A0 Colour change is Colour switching
-  mode; H7025 Groups is Group Number; H70B1 Ball colour is Dot Colours and Position is Effect Centre Point; H70C2 Start point
+  mode; H7025 Groups is Group Number; H70B1 Ball colour is Dot Colours and Position is Effect Center Point; H70C2 Start point
   is Direction; H7046 Scatter is Disperse Effect and Sync is Lighting Effect Sync; H6022 and H6020 name their gradient
   switches by effect.
 - Music: H7025 flow Forward and Reverse are now Clockwise and Counterclockwise.  On H6097 and H6099, Colour mode Auto and
@@ -101,8 +101,15 @@ Studio now uses the reference's names for some settings.  Saved effects and prof
   name Whole-strip brightness for the single level, so the two stay apart.
 - Directions: choices and the H6199 strip direction that read Anticlockwise now read Counterclockwise.  Saved values
   are unchanged, H1AB2 and H70C2 template directions included.
+- On H6072, H6076 and H607C, Paint's Clockwise and Counterclockwise are now Up and Down.  H60A6 Paint styles are now
+  Twinkle (was Flash), Gather (was Contract), Diffuse (was Expand) and Cross Straightforward (was Cross).  Saved effects
+  are unchanged.
 - Drawing: Picture is now Layer (Overlap Layers on H60A6 and H7046), Animation is Carousel, Mixed is Combo on H6020 and
-  Custom on H6022, and the Frame bank is Animation.  H6020 targets are Whole, Light Body and Base.
+  Custom on H6022, and the Frame bank is Animation.  H6020 targets are Whole, Light Body and Base.  On H6020, H6022,
+  H7046 and H70B1, the drawing effects Flash, Lower left and Lower right are now Twinkle, Bottom left and Bottom right.
+- H70B1 effects: directions towards or away from a point are now Up-and-down Gathering, Left-and-right Gathering,
+  Gathering/Diffusion, Gather and Diffuse.  Its positions, shapes and setting titles use the reference's words too, such as
+  Upper left, Rhomb and Mid-point Location.  Dream color music shapes are Round, Rectangle, Rhomb and Individual.
 - H705F scene groups: Forward and Reversed are now Power to the end and The end to the power.
 - H6093: Flicker and Movement are now Blink and Orbit, Direction is Direction of Flow, and Movement speed is Flow Rate.
 - H6020 motions: Snake is now Greedy Snake, Anticlockwise is Counterclockwise, the shapes are Round, Square and Rhomb,
@@ -532,7 +539,7 @@ For H1AB2, select Sparkle by editor ID 15 rather than `template:layered:shine`.
 H1AB2 no longer accepts Music, Crossing or the Subsection style of Twinkle in Basic or Mixed palettes.
 Shine and Meteor Shower (16) start scene 2002.  Spin (17) starts temporary DIY 254.
 Paint sends direction codes rather than the catalogue IDs 57–62 used by `master`.
-Paint lists its styles in each lamp's own order: Clockwise, Counterclockwise, Cycle, Gradient, Twinkle, Breathe.
+Paint lists its styles in each lamp's own order and under that lamp's own names.
 Paint brightness now starts at 1, except on H60A6.  Automations that send Paint brightness 0 must use 1 or more.
 H1AB2 Paint starts on a white background, as the lamp's own Paint page does.
 Saved Paint designs without a background colour no longer apply; open them, choose the background colour, and save.

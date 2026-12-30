@@ -1,8 +1,8 @@
 import type { DrawingCatalogue, DrawingContent } from "../src/drawing-model";
 
 const directions = [0, 1, 2, 3, 4, 5, 6, 7, 8];
-const names = Object.fromEntries(["Flash", "Up", "Down", "Left", "Right", "Upper left", "Upper right", "Lower left", "Lower right",
-  "Clockwise", "Anticlockwise", "None"].map((name, action) => [action, name]));
+const names = Object.fromEntries(["Twinkle", "Up", "Down", "Left", "Right", "Upper left", "Upper right", "Bottom left", "Bottom right",
+  "Clockwise", "Counterclockwise", "None"].map((name, action) => [action, name]));
 const plain = {
   speed_min: 1, speed_max: 100, moving_speed: null, brightness_min: 1, brightness_max: 100, cells: null, rows: null, modes: ["overlay", "animation", "mixed"], roles: {}, mixed_roles: ["overlay", "frame"], actions: { all: directions }, action_names: names,
   mode_names: { overlay: "Picture", animation: "Animation", mixed: "Mixed" }, role_names: { overlay: "Layer", frame: "Frame", background: "Background", foreground: "Foreground" },

@@ -233,11 +233,11 @@ Plain pictures fit about 60 frames, and detailed ones fewer.
 Ribbon sets where its blocks start across the curtain, their **Color Block Length**, **Frequency** and **Colour**, and its **Y-axis Range**.
 The range spans at least 10 rows and 5 more than the block length.  With **Group Effect** set to **Individual**, a second group has its own settings and **Group 2 colors**.
 Flame rises or falls, and Double Helix sets its **Frequency** and **Trail Effect**.
-**Spin** plays as **Lollipop** or **Windmill** with 2 to 10 **Equal Portions**.  Windmill turns around a corner or the centre of the curtain.
+**Spin** plays as **Lollipop** or **Windmill** with a **Quantity of equal parts** from 2 to 10.  Windmill turns around the **Mid-point Location**: a corner or the centre of the curtain.
 With one colour, Spin keeps three portions round the centre.
 **Flow** plays as **Flexing**, **Rippling**, **Rise & Fall** or **Alternate**, each with a **Direction**.
-Flexing and Alternate move towards the middle or in and out around a point.  Rippling and Rise & Fall move up, down, left, right, into a point or out of one.
-A point direction also sets the **Point Shape** and one of nine **Effect Center Point** positions.
+Flexing and Alternate offer **Up-and-down Gathering**, **Left-and-right Gathering** and **Gathering/Diffusion** around a point.  Rippling and Rise & Fall move up, down, left or right, or **Gather** into a point or **Diffuse** out of one.
+A point direction also sets the **Shape** and one of nine **Mid-point Location** positions.
 Flexing sets **Progressive Brightness**, Rippling sets the **Color Block Length** and Rise & Fall sets **Circuit**.  Rippling, Rise & Fall and Alternate offer a **Gradient Effect**.
 **Random** plays as **Bouncing Ball**, **Bloom**, **Greedy Snake**, **Candy Crush**, **Fireworks** or **Bounce**.
 Bouncing Ball sets up to three balls and a **Trail Effect**.  Greedy Snake sets up to 15 beans.  Candy Crush takes 3 to 8 colours and sets a **Rectangle Size**.
