@@ -28,6 +28,7 @@ async def test_calibration_entities_keep_unknown_and_do_not_infer_completion(has
             completion=Completion(bool, within=30.0),
             rearranges=False,
             button=True,
+            confirm_start=False,
             upload=None,
         )
     )

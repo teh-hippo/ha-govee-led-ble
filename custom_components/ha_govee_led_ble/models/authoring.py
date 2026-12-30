@@ -52,8 +52,11 @@ class PaintSpec:
     body: Callable[[int, int, int, Rgb, int | None, tuple[tuple[Rgb, tuple[int, ...]], ...]], bytes] | None
     # True when the editor offers every light and sends a count or position past 255 as its remainder after 256.
     counts_wrap: bool
+    own_subtype: int | None = None  # what `body` travels as
 
     def __post_init__(self) -> None:
+        if (self.body is None) is not (self.own_subtype is None):
+            raise ValueError("a lamp's own paint body, and no other, states what it travels as")
         if self.default_style not in {style.key for style in self.styles}:
             raise ValueError(f"default paint style {self.default_style!r} is not offered")
 
@@ -81,6 +84,7 @@ class PaletteFamily:
     secondary_default: Rgb | Literal["palette"] | None = None  # "palette": they start as the main palette
     secondary_label: str | None = None
     speed_min: int = field(kw_only=True)
+    speed_max: int = field(kw_only=True)
     sent_speed: int | None = None  # sent whatever speed a design holds
     speed_default: int = field(kw_only=True)
     start_style: int = field(kw_only=True)  # the style a new effect takes
@@ -128,6 +132,7 @@ class PaletteEffect:
         combines: bool,
         fixed_speed: int | None = None,
         speed_min: int,
+        speed_max: int,
         sent_speed: int | None = None,
         speed_default: int,
         start: str,
@@ -145,6 +150,7 @@ class PaletteEffect:
             supports_multi=combines,
             fixed_speed=fixed_speed,
             speed_min=speed_min,
+            speed_max=speed_max,
             sent_speed=sent_speed,
             speed_default=speed_default,
             start_style=named[start].code,
@@ -209,6 +215,7 @@ SAME_FAMILIES: Final = "the same"  # combined effects offer what a single one do
 class PaletteSpec:
     families: tuple[PaletteFamily, ...]
     combined_speed_min: int = field(kw_only=True)
+    combined_speed_max: int = field(kw_only=True)
     default_colours: tuple[Rgb, ...] = field(kw_only=True)
     combined_families: tuple[PaletteFamily, ...] | Literal["the same"] = field(kw_only=True)  # for combined effects
     combined_names: tuple[str, ...] = ()  # the part each combined effect plays on, where that is what they are for
@@ -265,6 +272,9 @@ def resolve_palette(palette: PaletteSpec) -> PaletteSpec:
         for family in families
     ):
         raise ValueError("palette families need valid records and byte codes")
+    builds_bodies = palette.encode is not None or any(isinstance(family, OwnPaletteFamily) for family in families)
+    if builds_bodies and palette.own_subtype is None:
+        raise ValueError("this lamp does not say what its own palette body travels as")
     if len({family.code for family in families}) != len(families):
         raise ValueError("palette family codes must be unique")
     if palette.start_effect not in {family.code for family in families}:

@@ -4,7 +4,8 @@ from dataclasses import replace
 
 from ...protocol.transport import Upload
 from ...protocol.writers.effect_bodies import Subtype
-from ..separate_presets import SCENE_CODE_BYTES, SHARED_OPERATIONS, no_sound, separate_presets
+from ..preset_list import no_sound
+from ..separate_presets import SCENE_CODE_BYTES, SHARED_OPERATIONS, separate_presets
 from ..upload_terms import UploadTerms
 
 _STORED_LAYERS = 5

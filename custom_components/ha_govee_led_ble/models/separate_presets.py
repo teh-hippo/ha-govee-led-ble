@@ -35,10 +35,6 @@ def as_uploaded(upload: Upload) -> Upload:
     return upload
 
 
-def no_sound(_code: int) -> int:
-    return 0
-
-
 def separate_presets(
     *,
     colours: int,
@@ -88,9 +84,10 @@ def separate_presets(
         if isinstance(value, StoredScene):
             if len(kept_scenes) >= scenes:
                 raise ValueError("Lamp preset inventory is full")
-            record = scene_preset(value)
+            sound = scene_sound(value.code)
+            record = scene_preset(value, sound)
             edit = _WIRE.SeparateScene(music_code_bytes)
-            edit.scene_code, edit.music_code = value.code, scene_sound(value.code).to_bytes(music_code_bytes)
+            edit.scene_code, edit.music_code = value.code, sound.to_bytes(music_code_bytes)
             size = store(edit, StoredScene(value.code, value.upload and stored(value.upload)))
             size += 1 + SCENE_CODE_BYTES + music_code_bytes
             return (*current, record), Upload(

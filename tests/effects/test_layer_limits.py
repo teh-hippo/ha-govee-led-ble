@@ -100,7 +100,7 @@ def _fullest(setting: Setting) -> Any:
         case Interval():
             return [setting.highest, setting.highest]
         case Choice():
-            return setting.options[-1]
+            return setting.values[-1]
 
 
 def test_every_template_plays_previewed_and_saved_at_its_fullest_settings() -> None:

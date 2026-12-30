@@ -3,6 +3,7 @@
 from dataclasses import replace
 
 from ...protocol.writers.effect_bodies import QuantitySelection, RandomSelection
+from .. import action_labels
 from ..layer_patterns import coloured, edit_sparkle, edit_spin, overall_speed, reverse_meteors
 from ..layered_presets import (
     Choice,
@@ -28,7 +29,8 @@ from .music import MUSIC_PALETTE
 STARTED_WHILE_EDITING = 2002
 
 _CLOCKWISE = "Clockwise"
-_ANTICLOCKWISE = "Anticlockwise"
+_ANTICLOCKWISE = "Anticlockwise"  # saved in effects; shown as the action label
+_TURNS = ((_CLOCKWISE, action_labels.CLOCKWISE), (_ANTICLOCKWISE, action_labels.ANTICLOCKWISE))
 _STILL = LayeredMovementSpec(0, 0, False, False, 128)
 
 _SPARKLE = (
@@ -164,7 +166,7 @@ def templates(lights: int) -> tuple[LayeredPreset, ...]:
         (
             Colours("Colours", 5, 8, start=MUSIC_PALETTE),
             Level("Speed", 200, 255, start=252),
-            Choice("Direction", (_CLOCKWISE, _ANTICLOCKWISE), start=_CLOCKWISE),
+            Choice("Direction", _TURNS, start=_CLOCKWISE),
         ),
     )
     spin = TemplateEditor(

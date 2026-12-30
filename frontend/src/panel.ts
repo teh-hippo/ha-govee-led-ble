@@ -1111,7 +1111,7 @@ export class GoveeLedEffectStudio extends LitElement {
                 change({ speed: event.detail.value }, event.detail.interaction)}
             ></govee-slider-control>
             ${part.flow_rate === undefined ? nothing : html`<govee-slider-control
-              label="Flow rate" .value=${part.flow_rate} .minimum=${item.flow_rate[0]} .maximum=${item.flow_rate[1]}
+              label=${item.flow_rate_label} .value=${part.flow_rate} .minimum=${item.flow_rate[0]} .maximum=${item.flow_rate[1]}
               .disabled=${this.editorDisabled}
               @value-changed=${(event: CustomEvent<{ value: number; interaction: LivePreviewInteraction }>) =>
                 change({ flow_rate: event.detail.value }, event.detail.interaction)}
@@ -1134,7 +1134,7 @@ export class GoveeLedEffectStudio extends LitElement {
               ></govee-colour-picker>
             </div>`}
             ${part.colourful === undefined ? nothing : html`<label class="field">
-              <span>Colourful</span>
+              <span>${item.colourful_label}</span>
               <input type="checkbox" .checked=${part.colourful} ?disabled=${this.editorDisabled}
                 @change=${(event: Event) => change({ colourful: (event.target as HTMLInputElement).checked }, "committed")}>
             </label>`}
@@ -1709,7 +1709,7 @@ export class GoveeLedEffectStudio extends LitElement {
         .segments=${this.content.segments}
         .background=${isPaintedEffectContent(content) ? content.background ?? this.model.editorCatalogue?.painted?.background : [0, 0, 0]}
         .physical=${physical}
-        .bulbs=${this.model.bulbColoursAvailable}
+        .zones=${this.model.bulbColoursAvailable ? this.model.modelCatalogue!.bulbs!.zones : undefined}
         .disabled=${this.editorDisabled}
         @segment-selected=${(
           event: CustomEvent<{

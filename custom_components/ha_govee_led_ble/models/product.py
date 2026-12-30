@@ -55,7 +55,7 @@ from .light_routes import bind_commands
 from .music import Span, bind_music
 from .music_replies import ReadMusic
 from .own_protocol import OwnProtocol
-from .preset_list import paged_presets, preset_list
+from .preset_list import no_sound, paged_presets, preset_list
 from .report_routes import bind_reports
 from .scene_groups import SceneGrouping
 from .scenes import SceneMenu, SceneOffer, SceneRoutes, Scenes, bind_scenes
@@ -86,6 +86,7 @@ from .video import (
     VideoControl,
     VideoNames,
     WhiteBalance,
+    WholeBrightness,
     timed_blank_screen,
 )
 from .video import Video as VideoOptions
@@ -259,8 +260,13 @@ class Sections:
     brightness: Levels | None = None
     confirm: ColourRead | Observation = field(kw_only=True)
     confirm_brightness: Read | Observation | None = field(kw_only=True)  # None without the control
+    lowest_brightness: int | None = field(kw_only=True)  # the least a user may ask of a section; None without it
     white_reach: Reach = field(kw_only=True)
     brightness_reach: Reach = field(kw_only=True)
+
+    def __post_init__(self) -> None:
+        if (self.brightness is None) != (self.lowest_brightness is None):
+            raise ValueError("sections state their lowest brightness exactly when they have that control")
 
 
 @dataclass(frozen=True, slots=True)
@@ -340,6 +346,7 @@ class Uploader:
         authored_before_write_interval: float | None = None,
         write_start: Callable[[int], bytes],
         numbered: bool,  # the upload repeats the slot it is saved in
+        body_destination: int | None = None,  # what a counted body names where it repeats none
         confirm_start: bool,  # the lamp must accept the upload before it is asked to start
     ) -> Upload:
         if (slots, fixed, default) == (None, None, None) or (slots is not None and fixed is not None):
@@ -353,6 +360,7 @@ class Uploader:
                 fixed_code=fixed,
                 destination_range=slots,
                 upload_destination=numbered,
+                body_destination=body_destination,
                 upload_reply=upload_reply,
                 before_write_interval=before_write_interval,
                 authored_before_write_interval=authored_before_write_interval,
@@ -416,7 +424,7 @@ class Video:
     mode_settings: frozenset[VideoSetting] = field(kw_only=True)  # the settings its mode command takes
     blank_screen: BlankScreenControl | None = None
     border: BlackBorderControl | None = field(kw_only=True)
-    whole_brightness: Slider | None = None  # the whole-strip level, on a lamp that has one
+    whole_brightness: WholeBrightness | None = None  # on a lamp that has one
     controls: tuple[VideoControl, ...] = ()
     edges: EdgeLevels | None = None
     sound: bool = field(kw_only=True)
@@ -582,9 +590,9 @@ class Reports:
         return self.physical or 0
 
     def installed_lights(self, *, nominal: int, physical_limit: int, odd_count: CountRule | None) -> Lights:
-        value = self.physical
-        if value is None or not 1 <= value <= physical_limit:
-            value = nominal
+        value = nominal
+        if self.physical is not None and odd_count is not None:
+            value = odd_count(self.physical, physical_limit, nominal)
         return Lights(value, physical_limit=physical_limit, odd_count=odd_count)
 
     def strings(
@@ -645,6 +653,8 @@ class Operations(SceneRoutes):
     bar_switch = PartSwitch(parts.combined, combined=True)
 
     black_border = BlackBorderControl
+    whole_brightness = WholeBrightness
+    no_sound = staticmethod(no_sound)  # the sound a preset keeps with a scene, on a lamp with none
     blank_screen = staticmethod(timed_blank_screen)
 
     camera_position = staticmethod(
@@ -707,8 +717,16 @@ class Operations(SceneRoutes):
     styled_music = staticmethod(whole_music.music_selector)
 
     @staticmethod
-    def swap_bars(*, then: tuple[ReadName, ...], rearranges: bool, button: bool) -> Action:
-        return Action("swap_bars", parts.swap, then=then, rearranges=rearranges, button=button, upload=None)
+    def swap_bars(*, then: tuple[ReadName, ...], rearranges: bool, button: bool, confirm_start: bool) -> Action:
+        return Action(
+            "swap_bars",
+            parts.swap,
+            then=then,
+            rearranges=rearranges,
+            button=button,
+            upload=None,
+            confirm_start=confirm_start,
+        )
 
     upload_then_start = Uploader(Transfer.BYTE_INDEX, Start.DIY)
 

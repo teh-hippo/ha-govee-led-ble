@@ -71,6 +71,7 @@ from .state import CAPABILITIES as CAPABILITIES
 from .state import also_changed as also_changed
 from .state import capability as capability
 from .state import complete as complete
+from .state import confirms_start as confirms_start
 from .state import effect_kind as effect_kind
 from .state import evidence as evidence
 from .state import leaves as leaves
@@ -115,7 +116,8 @@ def frames(m: Resolved, intent: Intent, *, defer_edges: bool = False) -> list[by
 
 def _check_section_level(m: Resolved, intent: SegmentBrightness) -> None:
     """Limit what was asked for. A level repeated from the lamp was not."""
-    low = m.status.part_status.lowest_section_level
+    assert m.sections is not None and m.sections.lowest_brightness is not None  # the capability needs both
+    low = m.sections.lowest_brightness
     if not intent.reported and not low <= intent.percent <= PERCENT_MAX:
         raise ValueError(f"section brightness must be between {low} and {PERCENT_MAX}")
 

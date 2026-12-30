@@ -100,7 +100,7 @@ Studio now uses the reference's names for some settings.  Saved effects and prof
   named Duration under its detection; H8604's is Duration (sec).  An H6199 with a level for each edge keeps the
   name Whole-strip brightness for the single level, so the two stay apart.
 - Directions: choices and the H6199 strip direction that read Anticlockwise now read Counterclockwise.  Saved values
-  are unchanged; H1AB2 and H70C2 template directions still read Anticlockwise.
+  are unchanged, H1AB2 and H70C2 template directions included.
 - Drawing: Picture is now Layer (Overlap Layers on H60A6 and H7046), Animation is Carousel, Mixed is Combo on H6020 and
   Custom on H6022, and the Frame bank is Animation.  H6020 targets are Whole, Light Body and Base.
 - H705F scene groups: Forward and Reversed are now Power to the end and The end to the power.

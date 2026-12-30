@@ -1,10 +1,15 @@
 """A lamp that leaves out something it uses is refused, never given a value."""
 
-from dataclasses import replace
+from dataclasses import MISSING, fields, replace
+from inspect import Parameter, signature
 from typing import Any
 
 import pytest
 
+from custom_components.ha_govee_led_ble.models.actions import Action
+from custom_components.ha_govee_led_ble.models.appearance import Appearance
+from custom_components.ha_govee_led_ble.models.authoring import PaletteFamily, PaletteSpec, resolve_palette
+from custom_components.ha_govee_led_ble.models.breathing import start_action
 from custom_components.ha_govee_led_ble.models.design_routes import bind_designs
 from custom_components.ha_govee_led_ble.models.h6093 import projection
 from custom_components.ha_govee_led_ble.models.music import (
@@ -12,10 +17,13 @@ from custom_components.ha_govee_led_ble.models.music import (
     MusicParameterSpec,
     check_music_palette,
 )
+from custom_components.ha_govee_led_ble.models.preset_list import paged_presets, preset_list
 from custom_components.ha_govee_led_ble.models.product import Observation, Observations, Resolved, Video
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.report_routes import bind_reports
+from custom_components.ha_govee_led_ble.models.scene_groups import SceneGrouping
 from custom_components.ha_govee_led_ble.models.scenes import SceneOffer
+from custom_components.ha_govee_led_ble.models.video import BlackBorderControl, VideoControl, WholeBrightness
 from custom_components.ha_govee_led_ble.models.video_routes import bind_video
 from custom_components.ha_govee_led_ble.models.vocab import Read, Register, VideoSetting
 from custom_components.ha_govee_led_ble.runtime import intents
@@ -163,6 +171,7 @@ def test_a_setting_or_part_the_lamp_does_not_have_is_refused() -> None:
         "white_balance",
         "blank_screen",
         "black_border",
+        "edges",
     ],
 )
 def test_a_camera_lamp_names_each_video_setting_it_offers(name: str) -> None:
@@ -184,3 +193,45 @@ def test_the_projection_editor_names_everything_it_shows(labels: str | None, hea
             {key: value for key, value in said["labels"].items() if key != labels},
             {key: value for key, value in said["headings"].items() if key != headings},
         )
+
+
+@pytest.mark.parametrize(
+    ("statement", "name"),
+    [
+        (PaletteFamily, "speed_max"),
+        (PaletteSpec, "combined_speed_max"),
+        (Action, "confirm_start"),
+        (Appearance, "confirm_start"),
+        (VideoControl, "evidence"),
+        (BlackBorderControl, "evidence"),
+        (WholeBrightness, "evidence"),
+        (SceneGrouping, "uploaded_types"),
+    ],
+)
+def test_a_lamp_cannot_leave_out(statement: type, name: str) -> None:
+    field = next(field for field in fields(statement) if field.name == name)
+    assert field.default is MISSING and field.default_factory is MISSING
+
+
+def test_dependent_statements_are_refused_when_missing() -> None:
+    models = [model for _sku, model in variants()]
+    sections = next(m.sections for m in models if m.sections and m.sections.brightness)
+    with pytest.raises(ValueError, match="lowest brightness"):
+        replace(sections, lowest_brightness=None)
+    paint = next(m.paint for m in models if m.paint and m.paint.body)
+    with pytest.raises(ValueError, match="what it travels as"):
+        replace(paint, own_subtype=None)
+    palette = next(m.palette for m in models if m.palette and m.palette.own_subtype is not None)
+    with pytest.raises(ValueError, match="travels as"):
+        resolve_palette(replace(palette, own_subtype=None))
+    route = next(route for m in models for route in m.effects.values() if route.body_destination is not None)
+    with pytest.raises(ValueError, match="names a slot"):
+        replace(route, body_destination=None)
+
+
+@pytest.mark.parametrize(
+    ("verb", "name"),
+    [(start_action, "confirm_start"), (preset_list, "scene_sound"), (paged_presets, "scene_sound")],
+)
+def test_a_verb_is_given(verb: Any, name: str) -> None:
+    assert signature(verb).parameters[name].default is Parameter.empty

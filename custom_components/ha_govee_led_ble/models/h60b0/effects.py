@@ -312,6 +312,7 @@ def _item(kind: _Kind, template: str, label: str, target: str) -> dict[str, Any]
         "speed": [_SLOWEST, PERCENT_MAX],
         "speed_start": kind.speeds.get(target, 50),
         "flow_rate": [0, PERCENT_MAX],
+        "flow_rate_label": "Flow rate",
     }
     if _directions(target):
         item["directions"] = list(_directions(target))
@@ -321,6 +322,7 @@ def _item(kind: _Kind, template: str, label: str, target: str) -> dict[str, Any]
         item["background"] = list(kind.gleam_background)
     if kind is _SECTION and target == "meteor":
         item["colourful"] = True  # beside a top effect it starts colourful; on its own it does not
+        item["colourful_label"] = "Colourful"
     if target in _TOP:
         item["companions"] = list(kind.companions)
     return item

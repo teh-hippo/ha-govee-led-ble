@@ -44,4 +44,5 @@ NAMES = VideoNames(
     white_balance="White Balance",
     blank_screen="Blank Screen Settings",
     black_border="Black Bar Elimination",
+    edges=("Left", "Top", "Right", "Bottom"),
 )

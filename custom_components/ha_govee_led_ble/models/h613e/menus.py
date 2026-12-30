@@ -99,6 +99,7 @@ WHOLE_BASIC_PALETTE = PaletteSpec(
             start_style=0,
             style_label="Style",
             speed_min=0,
+            speed_max=100,
         ),
         PaletteFamily(
             1,
@@ -113,6 +114,7 @@ WHOLE_BASIC_PALETTE = PaletteSpec(
             start_style=0,
             style_label="Style",
             speed_min=0,
+            speed_max=100,
         ),
         PaletteFamily(
             2,
@@ -127,9 +129,11 @@ WHOLE_BASIC_PALETTE = PaletteSpec(
             start_style=0,
             style_label="Style",
             speed_min=0,
+            speed_max=100,
         ),
     ),
     combined_speed_min=0,
+    combined_speed_max=100,
     combined_max=4,
     default_colours=MUSIC_PALETTE,
     start_effect=0,

@@ -191,9 +191,13 @@ send_whole_temperature_flag = whole_colour_temperature_flag.static_colour
 class BulbChoices:
     """What Studio offers for bulbs painted one by one."""
 
-    brush: tuple[Rgb, Rgb, Rgb]  # a three-colour brush's start, top first
-    zones: tuple[str, str, str]  # the parts of a bulb, top first
+    brush: tuple[Rgb, ...]  # where a brush with a colour for each part starts, top first
+    zones: tuple[str, ...]  # the parts of a bulb, top first
     looks: Mapping[str, str]  # the name of each look: off, one, three, moving and drawing
+
+    def __post_init__(self) -> None:
+        if len(self.brush) != len(self.zones):
+            raise ValueError("the brush starts with a colour for each part of a bulb")
 
 
 @dataclass(frozen=True, slots=True)
@@ -203,8 +207,8 @@ class StaticColour:
     write: Write
     read: Read
     agrees: Agrees
-    swatches: KelvinRange | None = None  # the whites a picked colour is stored as, where it matches one
-    write_bulbs: Callable[..., bytes] | None = None  # sets the three bulbs of a section apart
+    swatches: KelvinRange | None = field(kw_only=True)  # the whites a picked colour is stored as; None: none
+    write_bulbs: Callable[..., bytes] | None = None  # sets the parts of each bulb apart
     bulbs: BulbChoices | None = None
 
     def __post_init__(self) -> None:
@@ -255,7 +259,7 @@ def white_swatch_sent_with_kelvin(white: KelvinRange, *, white_rgb_in_both_field
     return StaticColour(_WhiteSwatchSentWithKelvin(swatches, white_rgb_in_both_fields), swatches=swatches, **parts)
 
 
-def white_by_bar(write: Write, bars: Mapping[str, tuple[int, ...]]) -> StaticColour:
+def white_by_bar(write: Write, bars: Mapping[str, tuple[int, ...]], *, swatches: KelvinRange | None) -> StaticColour:
     """Each bar reports its own temperature, which stands until that bar is given a colour."""
     sections = tuple(bars.values())
-    return StaticColour(write, WhiteBars(sections), exactly, white_bars=sections)
+    return StaticColour(write, WhiteBars(sections), exactly, swatches=swatches, white_bars=sections)

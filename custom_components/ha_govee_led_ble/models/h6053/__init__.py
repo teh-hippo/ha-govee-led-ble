@@ -2,7 +2,7 @@
 
 from collections.abc import Iterator
 
-from ...protocol.writers.effect_bodies import composed_scene
+from ...protocol.writers.effect_bodies import FIXED_DIY_DESTINATION, composed_scene
 from ...protocol.writers.recolour import LAYERED_SCENE
 from ..catalogue import SceneOperation, SceneType
 from ..identity import Advertised, Decision, as_reported, connect_reads, listed_rules
@@ -64,7 +64,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         else spec.parts(left_bar=(1,), right_bar=(2,))
     )
     white = via.kelvin(2200, 6500, direct_rgb=RGB_WHITE, palette_aliases=False)
-    rgb = white_by_bar(send_section_rgb_and_kelvin, bars.members) if split else BARS
+    rgb = white_by_bar(send_section_rgb_and_kelvin, bars.members, swatches=None) if split else BARS
 
     six_pieces = not protocol_1_1 or split
     yield spec.colour_pieces(6 if six_pieces else 1)
@@ -106,6 +106,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             12,
             rgb=rgb,
             brightness=via.set_section_levels,
+            lowest_brightness=0,
             white=white.together(bars),
             confirm=Read.SEGMENTS,
             confirm_brightness=Read.SEGMENTS,
@@ -121,13 +122,15 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             confirm_brightness=None,
             white_reach=as_picked,
             brightness_reach=as_picked,
+            lowest_brightness=None,
         )
-    yield spec.actions(via.swap_bars(then=(Read.COLOUR_MODE, Read.SEGMENTS), rearranges=True, button=False))
+    yield spec.actions(
+        via.swap_bars(then=(Read.COLOUR_MODE, Read.SEGMENTS), rearranges=True, button=False, confirm_start=False)
+    )
     yield BAR_POWER
     yield PartStatus(
         individual=False,
         remembers_appearance=False,
-        lowest_section_level=0,
         query=None,
         confirm=Read.PARTS,
         restore_order="as listed",
@@ -190,6 +193,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             upload_reply="status",
             write_start=via.diy_selector,
             numbered=False,
+            body_destination=FIXED_DIY_DESTINATION,
             confirm_start=False,
             before_write_interval=0.12,
         )

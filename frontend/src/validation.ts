@@ -28,7 +28,7 @@ import type {
   SceneGroupsCatalogue,
   SceneSummary,
   VideoProfileContent,
-  VideoSettingDescriptor, BulbColours, BulbLook } from "./types";
+  VideoSettingDescriptor, BulbLook } from "./types";
 import { PREVIEW_PHASES, fadeDirections } from "./types";
 import { cloneRgb } from "./ui-utils";
 
@@ -190,10 +190,10 @@ function decodeFades(value: unknown, name: string) {
     return {
       id: string(item.id, "template ID"), label: string(item.label, "template label"),
       target: string(item.target, "fade target"), palette: limits(item.palette, "fade colours"),
-      speed: limits(item.speed, "fade speed"), speed_start: number(item.speed_start, "starting fade speed"), flow_rate: limits(item.flow_rate, "fade flow rate"),
+      speed: limits(item.speed, "fade speed"), speed_start: number(item.speed_start, "starting fade speed"), flow_rate: limits(item.flow_rate, "fade flow rate"), flow_rate_label: string(item.flow_rate_label, "fade flow rate label"),
       ...(item.directions === undefined ? {} : decodeFadeDirections(item)),
       ...(item.background === undefined ? {} : { background: rgb(item.background, "fade background") }),
-      ...(item.colourful === undefined ? {} : { colourful: boolean(item.colourful, "fade colourful") }),
+      ...(item.colourful === undefined ? {} : { colourful: boolean(item.colourful, "fade colourful"), colourful_label: string(item.colourful_label, "fade colourful label") }),
       ...(item.companions === undefined ? {} : {
         companions: array(item.companions, "fade companions").map(target => string(target, "fade companion")),
       }),
@@ -326,7 +326,10 @@ function decodeTemplateSetting(value: unknown): import("./types").TemplateSettin
   const setting = record(value, "template setting");
   const label = string(setting.label, "template setting label");
   const type = choice(setting.type, ["colours", "level", "interval", "choice"], "template setting type");
-  if (type === "choice") return { type, label, options: strings(setting.options, "template setting options") };
+  if (type === "choice") return { type, label, options: array(setting.options, "template setting options").map(entry => {
+    const option = record(entry, "template setting option");
+    return { value: string(option.value, "template setting value"), label: string(option.label, "template setting name") };
+  }) };
   return { type, label, minimum: number(setting.minimum, "template setting minimum"), maximum: number(setting.maximum, "template setting maximum") };
 }
 
@@ -427,7 +430,6 @@ function decodeMusicPalette(value: unknown, name: string): void {
 function decodeMusicSettings(value: unknown, name: string): void {
   const settings = record(value, name);
   for (const key of ["available", "calm_default", "colour", "starts_fixed"]) boolean(settings[key], `${name}.${key}`);
-  nullableString(settings.evidence, `${name}.evidence`);
   if (settings.style_labels !== undefined) array(settings.style_labels, `${name}.style_labels`).forEach(label => string(label, `${name}.style_labels`));
   number(settings.palette_size, `${name}.palette_size`);
   if (settings.part_palettes !== undefined) {
@@ -474,15 +476,13 @@ function decodeVideoCatalogue(value: unknown, name: string): NonNullable<DeviceC
 
 function decodeBulbs(value: unknown, name: string): NonNullable<DeviceCatalogue["bulbs"]> {
   const bulbs = record(value, name);
-  const three = (list: unknown, field: string) => {
-    const items = array(list, `${name}.${field}`);
-    if (items.length !== 3) throw new Error(`Malformed Effect Studio server payload: ${name}.${field} needs three entries.`);
-    return items;
-  };
+  const zones = array(bulbs.zones, `${name}.zones`).map(zone => string(zone, `${name}.zones`));
+  const brush = array(bulbs.brush, `${name}.brush`).map(colour => rgb(colour, `${name}.brush`));
+  if (brush.length !== zones.length) throw new Error(`Malformed Effect Studio server payload: ${name}.brush needs a colour for each zone.`);
   const looks = record(bulbs.looks, `${name}.looks`);
   return {
-    brush: three(bulbs.brush, "brush").map(colour => rgb(colour, `${name}.brush`)) as BulbColours,
-    zones: three(bulbs.zones, "zones").map(zone => string(zone, `${name}.zones`)) as [string, string, string],
+    brush,
+    zones,
     looks: Object.fromEntries((["off", "one", "three", "moving", "drawing"] as const)
       .map(look => [look, string(looks[look], `${name}.looks.${look}`)])) as Record<BulbLook, string>,
   };
@@ -491,10 +491,9 @@ function decodeBulbs(value: unknown, name: string): NonNullable<DeviceCatalogue[
 function decodeGroupedStarts(value: unknown, name: string): NonNullable<DeviceCatalogue["grouped_starts"]> {
   const starts = record(value, name);
   const colours = array(starts.colours, `${name}.colours`).map((colour, index) => rgb(colour, `${name}.colours[${index}]`));
-  if (colours.length !== 3) throw new Error(`Malformed Effect Studio server payload: ${name}.colours must contain three colours.`);
   const still = record(starts.still, `${name}.still`);
   return {
-    colours: colours as import("./types").BulbColours, background: rgb(starts.background, `${name}.background`),
+    colours, background: rgb(starts.background, `${name}.background`),
     still: { speed: number(still.speed, `${name}.still.speed`), action: number(still.action, `${name}.still.action`) },
   };
 }
@@ -603,12 +602,15 @@ function decodeVideoSettingDescriptor(value: unknown, name: string): VideoSettin
   const common = { id: string(setting.id, `${name}.id`), label: string(setting.label, `${name}.label`) };
   const kind = choice(setting.kind, ["scalar", "zones"], `${name}.kind`);
   if (kind === "zones") {
+    const zones = array(setting.zones, `${name}.zones`).map((zone, index) =>
+      choice(zone, ["left", "top", "right", "bottom"], `${name}.zones[${index}]`));
+    const labels = record(setting.zone_labels, `${name}.zone_labels`);
     return {
       ...common,
       kind,
       key: string(setting.key, `${name}.key`),
-      zones: array(setting.zones, `${name}.zones`).map((zone, index) =>
-        choice(zone, ["left", "top", "right", "bottom"], `${name}.zones[${index}]`)),
+      zones,
+      zone_labels: Object.fromEntries(zones.map(zone => [zone, string(labels[zone], `${name}.zone_labels.${zone}`)])),
       min: number(setting.min, `${name}.min`),
       max: number(setting.max, `${name}.max`),
       default: number(setting.default, `${name}.default`),

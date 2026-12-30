@@ -152,6 +152,7 @@ _PRESETS = (
 
 PAINT = PaintSpec(
     body=painted,
+    own_subtype=Subtype.native_layers,
     background=(255, 255, 255),
     default_style="flash",
     speed=Slider(0, 100, 50),

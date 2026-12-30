@@ -63,7 +63,7 @@ def _colours(saved: list[Any]) -> tuple[Any, ...]:
 
 
 def _observed_colours(state: DeviceState, segment: int) -> object:
-    """All three colours of a bulb where they differ, otherwise its one colour."""
+    """The colours of each part of a bulb where they differ, otherwise its one colour."""
     for key in ("gradient", "colour"):
         item = state.fields.get((key, segment))
         if item is not None and item.appearance is not None:

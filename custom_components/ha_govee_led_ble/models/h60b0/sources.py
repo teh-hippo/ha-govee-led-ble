@@ -181,7 +181,6 @@ PARTS = PartStatus(
         ("white_level", _BOTTOM): "white_level",
         ("ripple_speed", _TOP): "ripple_speed",
     },
-    lowest_section_level=1,
     restore_order=(3, 1, 2),
     individual=False,
     confirm=Read.PARTS,

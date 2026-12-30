@@ -2,7 +2,7 @@
 
 from collections.abc import Iterator
 
-from ...protocol.writers.effect_bodies import composed_scene
+from ...protocol.writers.effect_bodies import FIXED_DIY_DESTINATION, composed_scene
 from ...protocol.writers.recolour import LAYERED_SCENE, PALETTE_SCENE
 from ..catalogue import SceneOperation, SceneType
 from ..identity import (
@@ -152,7 +152,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             send_section_rgb_and_kelvin, white.kelvin, read=reads, agrees=white_or_its_reported_rgb
         )
     elif shared_reader or segmented:
-        colour = StaticColour(send_section_rgb, reads, white_or_its_reported_rgb)
+        colour = StaticColour(send_section_rgb, reads, white_or_its_reported_rgb, swatches=None)
     else:
         colour = white_swatch_sent_as_kelvin(
             send_whole_temperature_flag, white.kelvin, read=flagged(_FLAGGED_WHITES), agrees=white_or_its_reported_rgb
@@ -200,6 +200,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             15,
             rgb=colour,
             brightness=via.set_section_levels if dimmed else None,
+            lowest_brightness=0 if dimmed else None,
             confirm=trusted_section,
             confirm_brightness=(trusted_section if shared_reader else read.ack) if dimmed else None,
             white_reach=as_picked,
@@ -348,6 +349,7 @@ def _own_editors(unit: Unit, spec: Specification, via: Operations, *, protocol_2
             upload_reply="status",
             write_start=via.diy_selector,
             numbered=False,
+            body_destination=FIXED_DIY_DESTINATION,
             confirm_start=False,
             before_write_interval=0.12,
         ),
@@ -364,6 +366,7 @@ def _palettes_without_protocol(unit: Unit, spec: Specification, via: Operations,
             upload_reply="status",
             write_start=via.diy_selector,
             numbered=False,
+            body_destination=FIXED_DIY_DESTINATION,
             confirm_start=False,
             before_write_interval=0.12,
         ),
@@ -416,6 +419,7 @@ def _editors(
             upload_reply="status",
             write_start=via.diy_selector,
             numbered=False,
+            body_destination=FIXED_DIY_DESTINATION,
             confirm_start=False,
             before_write_interval=0.12,
         ),

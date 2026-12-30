@@ -70,7 +70,7 @@ from .requests import (
     WholeRelativeBrightness,
 )
 from .scene_groups import resumed_groups
-from .video import blank_screen, video_source
+from .video import blank_screen, video_control, video_source
 
 CAPABILITIES = {
     Power: Capability.POWER,
@@ -150,6 +150,20 @@ def upload_terms(m: Resolved, intent: Intent) -> UploadTerms | None:
         return UploadTerms(intent.reply, route.before_write_interval)
     assert route.authored_before_write_interval is not None  # a layers editor always states it
     return UploadTerms(intent.reply, route.authored_before_write_interval)
+
+
+def confirms_start(m: Resolved, intent: Intent) -> bool:
+    """Whether the lamp must accept this request's upload before it is sent the start."""
+    match intent:
+        case Scene() | NativeEffect(scene=True) | LayeredEffect(scene=True):
+            return m.scenes is not None and m.scenes.confirm_start
+        case RunAction(name):
+            action = m.action(name)
+            return action is not None and action.confirm_start
+        case SourceEdit() | SettingEdit():
+            return m.appearance is not None and m.appearance.confirm_start
+    route = _route(m, intent)
+    return route is not None and route.confirm_start
 
 
 def _scene_terms(m: Resolved, scenes: SceneRoute, native_family: int | None) -> UploadTerms:
@@ -307,12 +321,12 @@ def evidence(m: Resolved, intent: Intent) -> Evidence | None:
         return m.register_read(intent.register)
     if isinstance(intent, EdgeBrightness):
         return m.edge_evidence
-    if isinstance(intent, WholeRelativeBrightness):
-        return Read.WHOLE_RELATIVE_BRIGHTNESS
-    if isinstance(intent, BlackBorder):
-        return Read.BLACK_BORDER
+    if isinstance(intent, WholeRelativeBrightness) and m.video_spec and m.video_spec.whole_brightness:
+        return m.video_spec.whole_brightness.evidence
+    if isinstance(intent, BlackBorder) and m.video and m.video.black_border:
+        return m.video.black_border.evidence
     if isinstance(intent, VideoRegister):
-        return intent.read
+        return video_control(m, intent.read).evidence
     if isinstance(intent, BlankScreen):
         return blank_screen(m).evidence
     if isinstance(intent, WhiteBalance) and m.video is not None and m.video.white_balance is not None:

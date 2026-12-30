@@ -130,6 +130,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         rgb=colour,
         white=white,
         brightness=via.set_section_levels,
+        lowest_brightness=0,
         confirm=Read.SEGMENTS,
         confirm_brightness=Read.SEGMENTS,
         white_reach=as_picked,
@@ -179,7 +180,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         start=via.scene_selector,
         edited_start=via.scene_selector,
     )
-    yield spec.paged_presets(limit=6, upload=UploadTerms("status", before_write_interval=0.0))
+    yield spec.paged_presets(limit=6, scene_sound=via.no_sound, upload=UploadTerms("status", before_write_interval=0.0))
     yield spec.reports(read.music(described_music))
     yield spec.music(
         music,

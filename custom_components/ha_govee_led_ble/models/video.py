@@ -121,6 +121,7 @@ class VideoNames:
     white_balance: str | None
     blank_screen: str | None
     black_border: str | None
+    edges: tuple[str, str, str, str] | None  # each edge, in wire order, where they are set apart
 
 
 @dataclass(frozen=True)
@@ -166,6 +167,7 @@ class VideoControl:
     fields: tuple[VideoNumber | VideoSwitch, ...]
     encode: Callable[[Any], bytes]
     partial: bool  # a profile may leave it alone
+    evidence: Evidence = field(kw_only=True)
 
     def accepts(self, value: object) -> bool:
         values = value if isinstance(value, tuple) else (value,)
@@ -314,7 +316,16 @@ class BlankScreenControl:
 @dataclass(frozen=True)
 class BlackBorderControl:
     is_on: OnReading = field(kw_only=True)
+    evidence: Evidence = field(kw_only=True)
     start: bool = field(kw_only=True)  # whether Studio starts with it on
+
+
+@dataclass(frozen=True)
+class WholeBrightness:
+    """The one level for the whole strip, kept in a register."""
+
+    editor: Slider
+    evidence: Evidence = field(kw_only=True)
 
 
 def timed_blank_screen(

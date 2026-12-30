@@ -53,6 +53,7 @@ _LAVA = PaletteFamily(
     start_style=0,
     style_label="Style",
     speed_min=1,
+    speed_max=100,
 )
 
 _WALL = PaletteFamily(
@@ -68,6 +69,7 @@ _WALL = PaletteFamily(
     start_style=0,
     style_label="Style",
     speed_min=1,
+    speed_max=100,
 )
 
 _GLOW = PaletteFamily(
@@ -86,6 +88,7 @@ _GLOW = PaletteFamily(
     start_style=0,
     style_label="Style",
     speed_min=1,
+    speed_max=100,
 )
 
 _CHASE = PaletteFamily(
@@ -101,6 +104,7 @@ _CHASE = PaletteFamily(
     start_style=0,
     style_label="Style",
     speed_min=1,
+    speed_max=100,
 )
 
 
@@ -153,6 +157,7 @@ _WHOLE = (
         start_style=89,
         style_label="Style",
         speed_min=1,
+        speed_max=100,
     ),
     PaletteFamily(
         107,
@@ -167,6 +172,7 @@ _WHOLE = (
         start_style=89,
         style_label="Style",
         speed_min=1,
+        speed_max=100,
     ),
     PaletteFamily(
         108,
@@ -181,6 +187,7 @@ _WHOLE = (
         start_style=13,
         style_label="Style",
         speed_min=1,
+        speed_max=100,
     ),
     _LAVA,
     _WALL,
@@ -197,6 +204,7 @@ _WHOLE = (
         start_style=89,
         style_label="Style",
         speed_min=1,
+        speed_max=100,
     ),
     _GLOW,
     PaletteFamily(
@@ -217,6 +225,7 @@ _WHOLE = (
         start_style=0,
         style_label="Style",
         speed_min=1,
+        speed_max=100,
     ),
     _CHASE,
 )
@@ -234,6 +243,7 @@ _COMBINED = (
         start_style=89,
         style_label="Style",
         speed_min=1,
+        speed_max=100,
     ),
     PaletteFamily(
         107,
@@ -248,6 +258,7 @@ _COMBINED = (
         start_style=0,
         style_label="Style",
         speed_min=1,
+        speed_max=100,
     ),
     PaletteFamily(
         108,
@@ -262,6 +273,7 @@ _COMBINED = (
         start_style=13,
         style_label="Style",
         speed_min=1,
+        speed_max=100,
     ),
     _LAVA,
     _WALL,
@@ -280,6 +292,7 @@ _COMBINED = (
         start_style=0,
         style_label="Style",
         speed_min=1,
+        speed_max=100,
     ),
 )
 
@@ -353,6 +366,7 @@ def _templates() -> dict[str, dict[str, Any]]:
 PALETTE = PaletteSpec(
     families=_WHOLE,
     combined_speed_min=1,
+    combined_speed_max=100,
     combined_families=_COMBINED,
     combined_names=("Pole", "Base"),
     combined_max=_SECTIONS,

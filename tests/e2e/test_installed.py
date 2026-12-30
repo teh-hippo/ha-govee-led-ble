@@ -77,6 +77,7 @@ def _counted(
         rgb=SECTIONED,
         white=white,
         brightness=via.set_section_levels,
+        lowest_brightness=0,
         confirm=Read.SEGMENTS,
         confirm_brightness=Read.SEGMENTS,
         white_reach=as_picked,
@@ -108,6 +109,7 @@ def _fixed(unit: Unit, spec: Specification, via: Operations, read: Reports) -> I
         confirm_brightness=None,
         white_reach=as_picked,
         brightness_reach=as_picked,
+        lowest_brightness=None,
     )
     yield spec.reports(read.mode, read.sections(3, colour_only=False, colour=None))
     yield spec.reports(

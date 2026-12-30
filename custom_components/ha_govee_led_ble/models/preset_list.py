@@ -1,6 +1,7 @@
 """One ordered list of colours, scenes and section colours, kept by the lamp for its own button."""
 
-from collections.abc import Iterable
+from collections.abc import Callable, Iterable
+from functools import cache, partial
 from typing import Any
 
 from ..protocol.converters import Rgb
@@ -16,6 +17,7 @@ COLOUR_BYTES = 4
 _SCENE_BYTES = 2
 _NOTHING_STORED = 0xFF
 _PAGE_SIZE = 3
+_bound = cache(partial)  # one adder for each sound rule, so equal presets compare equal
 _COUNT, _PAGE = 0, 1
 
 
@@ -91,7 +93,13 @@ def store(edit: Any, scene: StoredScene) -> int:
     return 3 + kept.len_data if scene.upload else 1
 
 
-def _upload(records: tuple[LampPreset, ...], *, adding: bool, scene: StoredScene | None = None) -> list[bytes]:
+def no_sound(_code: int) -> int:
+    return 0
+
+
+def _upload(
+    records: tuple[LampPreset, ...], *, adding: bool, scene: StoredScene | None = None, sound: int | None = None
+) -> list[bytes]:
     edit = _WIRE.PresetEdit()
     edit.operation = _WIRE.PresetOperation.add if adding else _WIRE.PresetOperation.reorder
     edit.entries = []
@@ -110,7 +118,7 @@ def _upload(records: tuple[LampPreset, ...], *, adding: bool, scene: StoredScene
         size += 1 + len(entry.value)
     if scene is not None:
         details = edit.scene = child(_WIRE.PresetSceneAdd, edit)
-        details.music_code = 0
+        details.music_code = sound
         size += 2 + store(details, scene)
     return Upload(
         Subtype.lamp_presets,
@@ -138,9 +146,9 @@ def _segments(colours: tuple[Rgb, ...]) -> LampPreset:
     return LampPreset(describe(_SEGMENTS, value), _SEGMENTS, payload)
 
 
-def scene_preset(scene: StoredScene) -> LampPreset:
+def scene_preset(scene: StoredScene, sound: int) -> LampPreset:
     value = _WIRE.PresetScene()
-    value.scene_code, value.music_code = scene.code, 0
+    value.scene_code, value.music_code = scene.code, sound
     return LampPreset(describe(SCENE, value), SCENE, serialize(value, 4))
 
 
@@ -153,13 +161,17 @@ def colour_preset(colour: Rgb | int) -> LampPreset:
     return LampPreset(describe(COLOUR, value), COLOUR, serialize(value, COLOUR_BYTES))
 
 
-def _add(current: tuple[LampPreset, ...], value: PresetValue) -> tuple[tuple[LampPreset, ...], list[bytes]]:
+def _add(
+    scene_sound: Callable[[int], int], current: tuple[LampPreset, ...], value: PresetValue
+) -> tuple[tuple[LampPreset, ...], list[bytes]]:
     scene = value if isinstance(value, StoredScene) else None
+    sound = None
     if isinstance(value, StoredScene):
-        preset = scene_preset(value)
+        sound = scene_sound(value.code)
+        preset = scene_preset(value, sound)
     else:
         preset = _segments(value.colours) if isinstance(value, SegmentColours) else colour_preset(value)
-    return (*current, preset), _upload((preset,), adding=True, scene=scene)
+    return (*current, preset), _upload((preset,), adding=True, scene=scene, sound=sound)
 
 
 def _reorder(_current: tuple[LampPreset, ...], ordered: tuple[LampPreset, ...]) -> list[bytes]:
@@ -184,17 +196,21 @@ def _delete(current: tuple[LampPreset, ...], position: int) -> list[bytes]:
     return [serialize_frame(root)]
 
 
-def _add_whole(current: tuple[LampPreset, ...], value: PresetValue) -> tuple[tuple[LampPreset, ...], list[bytes]]:
+def _add_whole(
+    scene_sound: Callable[[int], int], current: tuple[LampPreset, ...], value: PresetValue
+) -> tuple[tuple[LampPreset, ...], list[bytes]]:
     if isinstance(value, SegmentColours):
         raise ValueError("The lamp keeps no section colours")
-    return _add(current, value)
+    return _add(scene_sound, current, value)
 
 
-def preset_list(*, limit: int, upload: UploadTerms) -> DevicePresets:
+def preset_list(*, limit: int, scene_sound: Callable[[int], int], upload: UploadTerms) -> DevicePresets:
     """Read in one combined reply; it can also hold section colours."""
-    return DevicePresets(limit, _whole_list, _decode, _add, _reorder, _delete, upload=upload, combined=True)
+    add = _bound(_add, scene_sound)
+    return DevicePresets(limit, _whole_list, _decode, add, _reorder, _delete, upload=upload, combined=True)
 
 
-def paged_presets(*, limit: int, upload: UploadTerms) -> DevicePresets:
+def paged_presets(*, limit: int, scene_sound: Callable[[int], int], upload: UploadTerms) -> DevicePresets:
     """Read as a count and then pages of colours and scenes."""
-    return DevicePresets(limit, _next_page, _decode_pages, _add_whole, _reorder, _delete, upload=upload, combined=False)
+    add = _bound(_add_whole, scene_sound)
+    return DevicePresets(limit, _next_page, _decode_pages, add, _reorder, _delete, upload=upload, combined=False)

@@ -17,7 +17,7 @@ def _scenes(model: Resolved, intent: SceneGroups) -> tuple[Scene, ...]:
     keys_by_code: dict[int, str] = {}
     for key in intent.keys:
         scene = model.scenes.by_name.get(key)
-        if scene is None or not model.scenes.accepts_group(scene):
+        if scene is None or not model.scene_grouping.accepts(model.scenes, scene):
             raise ValueError(f"{model.sku} has no group scene {key!r}")
         if keys_by_code.setdefault(scene.code, key) != key:
             raise ValueError("multiple scenes share a group scene code")
@@ -44,7 +44,7 @@ def resumed_groups(model: Resolved, codes: object) -> SceneGroups | None:
         candidates = [
             key
             for key, scene in catalogue.by_name.items()
-            if model.scene_grouping.reported_code(scene) == code and catalogue.accepts_group(scene)
+            if model.scene_grouping.reported_code(scene) == code and model.scene_grouping.accepts(catalogue, scene)
         ]
         if len(candidates) != 1:
             return None

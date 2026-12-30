@@ -38,7 +38,7 @@ from custom_components.ha_govee_led_ble.models.vocab import (
 )
 from custom_components.ha_govee_led_ble.protocol.converters import RGB_WHITE
 from custom_components.ha_govee_led_ble.protocol.writers import camera_controls, standard_commands, standard_queries
-from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import composed_scene
+from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import FIXED_DIY_DESTINATION, composed_scene
 from tests.identified import synthetic, with_scenes_of
 from tests.lamps import choices
 from tests.lamps.colour import SECTIONED
@@ -205,6 +205,7 @@ def describe(
         white=white,
         rgb=SECTIONED,
         brightness=None if protocol_1_1 else via.set_section_levels,
+        lowest_brightness=None if protocol_1_1 else 0,
         confirm=Read.SEGMENTS,
         confirm_brightness=Read.SEGMENTS,
         white_reach=as_picked,
@@ -317,6 +318,7 @@ def describe(
             upload_reply="status",
             write_start=via.diy_selector,
             numbered=False,
+            body_destination=FIXED_DIY_DESTINATION,
             confirm_start=False,
             before_write_interval=0.12,
         )
@@ -397,6 +399,7 @@ def _picture(unit: Unit, spec: Specification, via: Operations, read: Reports, *,
         15,
         rgb=SECTIONED,
         brightness=via.set_section_levels,
+        lowest_brightness=0,
         confirm=Read.SEGMENTS,
         confirm_brightness=Read.SEGMENTS,
         white_reach=as_picked,
@@ -405,7 +408,7 @@ def _picture(unit: Unit, spec: Specification, via: Operations, read: Reports, *,
     yield spec.video(
         (("movie", "Movie"), ("game", "Game")),
         _CAMERA.contract,
-        border=via.black_border(is_on=exactly_one, start=False) if border else None,
+        border=via.black_border(is_on=exactly_one, evidence=Read.BLACK_BORDER, start=False) if border else None,
         blank_screen=via.blank_screen(
             SAME_TONE_DETECTION, 10, 120, BLANK_SCREEN_TIMERS, is_on=exactly_one, evidence=ACK, start=False
         )

@@ -3,6 +3,7 @@
 from collections.abc import Iterator
 from dataclasses import replace
 
+from ...protocol.writers.effect_bodies import FIXED_DIY_DESTINATION
 from ...protocol.writers.recolour import LAYERED_SCENE, PALETTE_SCENE
 from ..catalogue import SceneOperation, SceneType
 from ..identity import Advertised, Decision, as_reported, connect_reads, listed_rules
@@ -148,6 +149,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         15,
         rgb=colour,
         brightness=None if protocol_1_1 else via.set_section_levels,
+        lowest_brightness=None if protocol_1_1 else 0,
         confirm=Read.SEGMENTS,
         confirm_brightness=Read.SEGMENTS,
         white_reach=as_picked,
@@ -237,6 +239,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             upload_reply="status",
             write_start=via.diy_selector,
             numbered=False,
+            body_destination=FIXED_DIY_DESTINATION,
             confirm_start=False,
             before_write_interval=0.12,
         )
@@ -333,7 +336,9 @@ def _describe_video(
         )
         if edges
         else None,
-        whole_brightness=Slider(1, 100, 50) if whole else None,
+        whole_brightness=via.whole_brightness(Slider(1, 100, 50), evidence=Read.WHOLE_RELATIVE_BRIGHTNESS)
+        if whole
+        else None,
         white_balance=white_balance(adjustable=balance and not protocol_1_1),
         blank_screen=via.blank_screen(
             SAME_TONE_DETECTION, 10, 300, BLANK_SCREEN_TIMERS, is_on=read.exactly_one, evidence=ACK, start=False

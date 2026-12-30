@@ -2,6 +2,7 @@
 
 from collections.abc import Iterator
 
+from ...protocol.writers.effect_bodies import FIXED_DIY_DESTINATION
 from ...protocol.writers.recolour import LAYERED_SCENE, PALETTE_SCENE
 from ..catalogue import SceneOperation, SceneType
 from ..identity import (
@@ -151,7 +152,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             send_section_rgb_and_kelvin, white.kelvin, read=reads, agrees=white_or_its_reported_rgb
         )
         if standard or extended
-        else StaticColour(send_section_rgb, reads, white_or_its_reported_rgb)
+        else StaticColour(send_section_rgb, reads, white_or_its_reported_rgb, swatches=None)
     )
     lights = 50
     brightness = via.scaled(6, 254, confirm=trusted_level) if unit.hardware_1x else via.percent(confirm=trusted_level)
@@ -190,6 +191,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         15,
         rgb=colour,
         brightness=via.set_section_levels if levels else None,
+        lowest_brightness=0 if levels else None,
         confirm=trusted_section,
         confirm_brightness=trusted_section if levels else None,
         white_reach=as_picked,
@@ -336,6 +338,7 @@ def _palettes_without_protocol(unit: Unit, spec: Specification, via: Operations,
             upload_reply="status",
             write_start=via.diy_selector,
             numbered=False,
+            body_destination=FIXED_DIY_DESTINATION,
             confirm_start=False,
             before_write_interval=0.12,
         ),
@@ -392,6 +395,7 @@ def _editors(
                 upload_reply="status",
                 write_start=via.diy_selector,
                 numbered=False,
+                body_destination=FIXED_DIY_DESTINATION,
                 confirm_start=False,
                 before_write_interval=0.12,
             ),

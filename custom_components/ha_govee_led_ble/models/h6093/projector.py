@@ -279,6 +279,7 @@ DISCONNECT_SPEAKER = Action(
     while_reported="bluetooth_speaker",
     rearranges=False,
     button=True,
+    confirm_start=False,
     upload=None,
 )
 SWITCHES = {
@@ -308,6 +309,7 @@ APPEARANCE = Appearance(
     edit=edit,
     activate=activate,
     upload=UploadTerms("status", before_write_interval=0.0),
+    confirm_start=True,
     controls=CONTROLS,
 )
 # Stars, flicker and movement on; aurora green and blue, unsplit; then the colours the channels start with.

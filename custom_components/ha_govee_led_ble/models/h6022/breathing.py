@@ -28,6 +28,7 @@ BREATHING = (
         rearranges=False,
         button=True,
         upload=_UPLOAD,
+        confirm_start=True,
     ),
     start_action(
         "start_balance_breathing",
@@ -47,6 +48,7 @@ BREATHING = (
         rearranges=False,
         button=True,
         upload=_UPLOAD,
+        confirm_start=True,
     ),
     start_action(
         "start_focus_breathing",
@@ -60,6 +62,7 @@ BREATHING = (
         rearranges=False,
         button=True,
         upload=_UPLOAD,
+        confirm_start=True,
     ),
     start_action(
         "start_quick_breathing",
@@ -73,6 +76,15 @@ BREATHING = (
         rearranges=False,
         button=True,
         upload=_UPLOAD,
+        confirm_start=True,
     ),
-    Action("stop_breathing", stop, then=(Read.COLOUR_MODE,), rearranges=False, button=True, upload=None),
+    Action(
+        "stop_breathing",
+        stop,
+        then=(Read.COLOUR_MODE,),
+        rearranges=False,
+        button=True,
+        confirm_start=False,
+        upload=None,
+    ),
 )

@@ -1,6 +1,7 @@
 """The colours behind the lamp's button."""
 
-from ..separate_presets import SCENE_CODE_BYTES, SHARED_OPERATIONS, as_uploaded, no_sound, separate_presets
+from ..preset_list import no_sound
+from ..separate_presets import SCENE_CODE_BYTES, SHARED_OPERATIONS, as_uploaded, separate_presets
 from ..upload_terms import UploadTerms
 
 PRESETS = separate_presets(

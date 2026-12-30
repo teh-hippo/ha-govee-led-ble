@@ -2,6 +2,7 @@
 
 from collections.abc import Iterator
 
+from ...protocol.writers.effect_bodies import FIXED_DIY_DESTINATION
 from ..catalogue import SceneOperation
 from ..identity import Advertised, Decision, as_reported, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
@@ -81,6 +82,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             upload_reply="status",
             write_start=via.diy_selector,
             numbered=False,
+            body_destination=FIXED_DIY_DESTINATION,
             confirm_start=False,
             before_write_interval=0.12,
         )

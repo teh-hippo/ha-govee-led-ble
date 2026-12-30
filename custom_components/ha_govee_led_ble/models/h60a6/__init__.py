@@ -121,6 +121,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             rgb=sections,
             white=white,
             brightness=via.set_section_levels,
+            lowest_brightness=0,
             white_reach=white_reach if white else as_picked,
             brightness_reach=brightness_reach if white else as_picked,
             confirm=Read.SEGMENTS,
@@ -218,7 +219,6 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield PartStatus(
         individual=False,
         remembers_appearance=False,
-        lowest_section_level=0,
         query=READ_BY_NAME,
         confirm=Read.PARTS,
         restore_order="as listed",

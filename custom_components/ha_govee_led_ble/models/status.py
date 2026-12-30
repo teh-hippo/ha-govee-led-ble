@@ -188,7 +188,6 @@ class PartStatus:
         kw_only=True
     )  # chosen section colours survive a restart; put-back includes the switches
     put_back: Mapping[tuple[str, int], str] = field(default_factory=dict)  # more fields, each with its own setting
-    lowest_section_level: int = field(kw_only=True)
     confirm: Evidence | None = field(kw_only=True)  # a part switch's; None: no parts
     # part numbers in the order a put-back switches them, off always first
     restore_order: tuple[int, ...] | Literal["as listed"] = field(kw_only=True)
@@ -198,7 +197,6 @@ NO_PART_STATUS = PartStatus(
     query=None,
     individual=False,
     remembers_appearance=False,
-    lowest_section_level=0,
     confirm=None,
     restore_order="as listed",
 )  # no switched parts

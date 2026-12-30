@@ -33,7 +33,7 @@ def bind_video(model: Resolved) -> Video | None:
     names = spec.names
     for named, offered in (
         ((names.sound_effects, names.softness), spec.sound),
-        ((names.relative_brightness,), spec.edges),
+        ((names.relative_brightness, names.edges), spec.edges),
         ((names.whole_relative_brightness,), spec.whole_brightness or spec.contract.brightness),
         ((names.white_balance,), spec.white_balance),
         ((names.blank_screen,), spec.blank_screen),
@@ -50,7 +50,7 @@ def bind_video(model: Resolved) -> Video | None:
         black_border=spec.border,
         sound_effects=spec.sound,
         registers=frozenset(registers),
-        whole_brightness=spec.whole_brightness,
+        whole_brightness=spec.whole_brightness.editor if spec.whole_brightness else None,
         controls=spec.controls,
         mode_settings=spec.mode_settings,
         preserve_edge_pair=spec.edges.preserve_pair if spec.edges else False,

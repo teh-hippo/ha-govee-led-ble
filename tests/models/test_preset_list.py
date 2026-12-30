@@ -22,6 +22,7 @@ MODEL = resolve_for(MODELS["H61F5"])
 assert MODEL.device_presets is not None
 PRESETS = MODEL.device_presets
 WHITE = KelvinRange(2700, 6500, palette_aliases=False)
+SWATCHES = KelvinRange(2700, 6500, palette_aliases=True)
 RGB = (1, 2, 3)
 STRIP = SegmentColours((RGB, (4, 5, 6), RGB))
 COLOUR = bytes.fromhex("00 04 00 01 02 03")
@@ -32,7 +33,7 @@ def _read(data: bytes) -> tuple[LampPreset, ...]:
 
 
 def _edit(edit: PresetEdit, current: tuple[LampPreset, ...] = ()) -> tuple[tuple[LampPreset, ...], list[bytes]]:
-    return edit.prepare(PRESETS, current, WHITE, 3, partial(preset_scene, MODEL))
+    return edit.prepare(PRESETS, current, WHITE, SWATCHES, 3, partial(preset_scene, MODEL))
 
 
 @pytest.mark.parametrize(

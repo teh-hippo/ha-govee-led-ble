@@ -30,7 +30,6 @@ def _indexed_query() -> bytes:
 def individual_switches(
     *,
     remembers_appearance: bool,
-    lowest_section_level: int,
     confirm: Evidence,
     restore_order: tuple[int, ...] | Literal["as listed"],
 ) -> PartStatus:
@@ -40,7 +39,6 @@ def individual_switches(
         replies={"indexed_parts": listed_switches},
         individual=True,
         remembers_appearance=remembers_appearance,
-        lowest_section_level=lowest_section_level,
         confirm=confirm,
         restore_order=restore_order,
     )

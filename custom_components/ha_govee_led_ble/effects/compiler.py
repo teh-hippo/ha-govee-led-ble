@@ -20,7 +20,7 @@ from ..models.vocab import (
     OwnPaletteFamily,
     Start,
 )
-from ..protocol.converters import PERCENT_MAX, Rgb
+from ..protocol.converters import Rgb
 from ..protocol.transport import Transfer
 from ..protocol.writers.effect_bodies import Layer
 from ..runtime import intents
@@ -160,12 +160,13 @@ def _compile(model: Resolved, content: Mapping[str, Any], diy_code: int | None, 
         if uploaded is EffectKind.PAINTED:
             return _paint(content, model, code)
         assert model.palette is not None
-        low = model.palette.combined_speed_min
+        low, high = model.palette.combined_speed_min, model.palette.combined_speed_max
         if uploaded is EffectKind.PALETTE:
             families = model.palette.families
             chosen = [option for option in families if option.code == content.get("family")]
-            low = min(option.speed_min for option in chosen or families)  # an unknown effect is refused below
-        speed = integer(content, "speed", low, PERCENT_MAX)
+            chosen = chosen or list(families)  # an unknown effect is refused below
+            low, high = min(option.speed_min for option in chosen), max(option.speed_max for option in chosen)
+        speed = integer(content, "speed", low, high)
         if uploaded is EffectKind.PALETTE and model.palette:
             for option in model.palette.families:
                 if option.code == content.get("family") and option.sent_speed is not None:
@@ -631,7 +632,7 @@ def _saved_scene(own: Mapping[str, Scene], template: Mapping[str, Any]) -> tuple
 
 
 def _scene_groups(model: Resolved, content: Mapping[str, Any], diy_code: int | None) -> intents.SceneGroups:
-    if not model.scene_groups_enabled or model.scenes is None:
+    if model.scene_grouping is None or model.scenes is None:
         raise EffectError(f"{model.sku} does not support scene groups")
     if not model.scene_groups:
         raise EffectError("scene groups require a fresh layout")
@@ -647,7 +648,7 @@ def _scene_groups(model: Resolved, content: Mapping[str, Any], diy_code: int | N
         ):
             raise EffectError("a scene group assignment names a catalogue scene")
         found = _saved_scene(model.scenes.by_name, assignment)
-        if found is None or not model.scenes.accepts_group(found[1]):
+        if found is None or not model.scene_grouping.accepts(model.scenes, found[1]):
             raise EffectError("the assigned scene cannot run on this lamp's scene groups")
         keys.append(found[0])
     return intents.SceneGroups(tuple(keys))
@@ -700,8 +701,8 @@ def _segment_colour(model: Resolved, value: object, scale: int) -> Rgb | intents
         raise EffectError(f"{model.sku} takes one colour for each segment")
     if len(value) != len(bulbs.zones):
         raise EffectError(f"a bulb needs one colour or {len(bulbs.zones)}")
-    top, middle, bottom = map(scaled, value)
-    return top if top == middle == bottom else (top, middle, bottom)
+    colours = tuple(map(scaled, value))
+    return colours[0] if len(set(colours)) == 1 else colours
 
 
 def _static_rgb(content: Mapping[str, Any], model: Resolved) -> intents.SegmentColour:

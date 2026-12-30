@@ -28,11 +28,10 @@ export function bulbGlobe(value: StaticSegmentDraft) {
     style=${lit ? `background: linear-gradient(${colours.join(", ")})` : ""}></span>`;
 }
 
-function bulbLabel(value: StaticSegmentDraft): string {
+function bulbLabel(value: StaticSegmentDraft, zones: string[]): string {
   if (!value?.flat().some(channel => channel > 0)) return "off";
   if (!isBulbColours(value)) return rgbToHex(value);
-  const [top, middle, bottom] = value.map(rgbToHex);
-  return `top ${top}, middle ${middle}, bottom ${bottom}`;
+  return value.map((colour, index) => `${zones[index].toLowerCase()} ${rgbToHex(colour)}`).join(", ");
 }
 
 export abstract class PaintedStrip extends LitElement {
@@ -92,8 +91,8 @@ export class GoveePaintedSegmentEditor extends PaintedStrip {
   @property({ type: Boolean })
   public physical = false;
 
-  @property({ type: Boolean })
-  public bulbs = false;
+  @property({ attribute: false })
+  public zones?: string[];  // the parts of each bulb, where bulbs are painted part by part
 
   @state()
   private columns = 0;
@@ -117,13 +116,14 @@ export class GoveePaintedSegmentEditor extends PaintedStrip {
   }
 
   protected override render() {
-    if (this.bulbs) return html`
+    const zones = this.zones;
+    if (zones) return html`
       <section class="card" aria-labelledby="painted-bulbs-heading">
         <h3 class="section-title" id="painted-bulbs-heading">Bulbs</h3>
         <div class="string" @pointerdown=${this.pointerStarted} @pointermove=${this.pointerMoved}
           @pointerup=${this.pointerCompleted} @pointercancel=${this.pointerCompleted} @click=${this.segmentClicked}>
           ${this.segments.map((value, index) => html`<button class="bulb" type="button" data-segment=${index}
-            aria-label="Bulb ${index + 1}, ${bulbLabel(value)}" ?disabled=${this.disabled}>${bulbGlobe(value)}${index + 1}</button>`)}
+            aria-label="Bulb ${index + 1}, ${bulbLabel(value, zones)}" ?disabled=${this.disabled}>${bulbGlobe(value)}${index + 1}</button>`)}
         </div>
       </section>`;
     return html`

@@ -56,6 +56,7 @@ from custom_components.ha_govee_led_ble.models.vocab import (
 from custom_components.ha_govee_led_ble.protocol.writers import effect_bodies
 from custom_components.ha_govee_led_ble.protocol.writers.counted_palette_music import music_body
 from custom_components.ha_govee_led_ble.protocol.writers.counted_palette_music import selector as start_command
+from custom_components.ha_govee_led_ble.protocol.writers.effect_bodies import FIXED_DIY_DESTINATION
 from custom_components.ha_govee_led_ble.runtime.intents import (
     BlackBorder,
     BlankScreen,
@@ -118,6 +119,7 @@ def _music_product(
             confirm_brightness=None,
             white_reach=as_picked,
             brightness_reach=as_picked,
+            lowest_brightness=None,
         )
         yield spec.layer_limits(
             effects=LayerCounts(layers=5, colours=6, brightness_patterns=3),
@@ -261,6 +263,7 @@ _CONTRAST = VideoControl(
     (VideoNumber("hdr_contrast", "HDR contrast", 1, 1, 4),),
     lambda position: frame(0x33, 0xA9, 0x11, 2, 1, position),
     partial=True,
+    evidence="hdr_contrast",
 )
 
 
@@ -319,7 +322,9 @@ def test_black_border_profile_is_optional_typed_and_admitted_by_wifi_firmware() 
         yield spec.video(
             (("movie", "Movie"), ("game", "Game")),
             CAPTURE_REGION_VIDEO,
-            border=via.black_border(is_on=exactly_one, start=False) if unit.wifi_firmware.at_least("1.00.11") else None,
+            border=via.black_border(is_on=exactly_one, evidence=Read.BLACK_BORDER, start=False)
+            if unit.wifi_firmware.at_least("1.00.11")
+            else None,
             sound=False,
             names=NAMES,
             confirm=read.mode,
@@ -954,6 +959,7 @@ def test_combined_palettes_are_offered_only_where_the_lamp_lists_them() -> None:
             upload_reply="status",
             write_start=Operations.diy_selector,
             numbered=False,
+            body_destination=FIXED_DIY_DESTINATION,
             confirm_start=False,
             before_write_interval=0.0,
         ),

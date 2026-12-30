@@ -21,7 +21,6 @@ PARTS = PartStatus(
     replies={Read.HARDWARE.value: _switches},
     individual=True,
     remembers_appearance=False,
-    lowest_section_level=0,
     confirm=ACK,
     restore_order="as listed",
 )

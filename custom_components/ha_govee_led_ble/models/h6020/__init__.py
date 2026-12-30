@@ -95,7 +95,6 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.part("base", 1, power=via.part_switch)
     yield individual_switches(
         remembers_appearance=False,
-        lowest_section_level=0,
         confirm=ACK,
         restore_order="as listed",
     )
@@ -125,6 +124,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         6,
         rgb=colour,
         brightness=via.set_section_levels,
+        lowest_brightness=0,
         confirm=Read.SEGMENTS,
         confirm_brightness=Read.SEGMENTS,
         white_reach=as_picked,
@@ -205,7 +205,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         confirm=read.mode,
     )
 
-    yield spec.paged_presets(limit=9, upload=UploadTerms("status", before_write_interval=0.0))
+    yield spec.paged_presets(limit=9, scene_sound=via.no_sound, upload=UploadTerms("status", before_write_interval=0.0))
     yield spec.reports(
         read.mode,
         read.sections(

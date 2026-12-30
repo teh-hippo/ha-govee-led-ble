@@ -134,7 +134,7 @@ def _combined(unit, spec, via, read, *, mask=True, kelvin=False):
     yield spec.upload_answered_after_last_packet(seconds=6.0, packets=100)
     bars = spec.parts(panel=tuple(range(1, 6)), ring=tuple(range(6, 11)))
     white = via.kelvin(2700, 6500, direct_rgb=RGB_WHITE, palette_aliases=False)
-    colour = white_by_bar(send_section_rgb_and_kelvin, bars.members) if kelvin else SECTIONED
+    colour = white_by_bar(send_section_rgb_and_kelvin, bars.members, swatches=None) if kelvin else SECTIONED
     yield spec.light(
         power=via.power,
         brightness=via.percent(confirm=read.brightness),
@@ -151,6 +151,7 @@ def _combined(unit, spec, via, read, *, mask=True, kelvin=False):
         rgb=colour,
         white=white,
         brightness=via.set_section_levels,
+        lowest_brightness=0,
         confirm=Read.SEGMENTS,
         confirm_brightness=Read.SEGMENTS,
         white_reach=as_picked,
@@ -167,7 +168,9 @@ def _combined(unit, spec, via, read, *, mask=True, kelvin=False):
             white=white,
         )
     yield replace(NO_PART_STATUS, query=READ_BY_NAME, confirm=Read.PARTS)
-    yield spec.actions(via.swap_bars(then=(Read.COLOUR_MODE, Read.SEGMENTS), rearranges=True, button=False))
+    yield spec.actions(
+        via.swap_bars(then=(Read.COLOUR_MODE, Read.SEGMENTS), rearranges=True, button=False, confirm_start=False)
+    )
     yield spec.reports(read.mode, read.switch_mask, read.sections(3, colour_only=False, colour=None))
     yield spec.reports(
         read.on_connect(Read.POWER, Read.BRIGHTNESS, Read.COLOUR_MODE, Read.PARTS, Read.SEGMENTS),
@@ -270,6 +273,7 @@ def _counted(unit, spec, via, read, *, fixed=False, capacity=20):
         rgb=SECTIONED,
         white=white,
         brightness=via.set_section_levels,
+        lowest_brightness=0,
         confirm=Read.SEGMENTS,
         confirm_brightness=Read.SEGMENTS,
         white_reach=as_picked,
@@ -692,14 +696,18 @@ async def test_separate_presets_are_stored_moved_and_removed(hass, lamp) -> None
     device = heard(Device(hass, ADDRESS, paced(model.product, FAST.pacing)))
     device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
     presets = device.commands.lamp_presets
-    names = [name for name, scene in model.scenes.by_name.items() if model.scenes.accepts(scene)][:6]
+    offered = [name for name, scene in model.scenes.by_name.items() if model.scenes.accepts(scene)]
+    names = [offered[0], *offered[-5:]]
     expected: list[dict[str, Any]] = []
     with patch.object(lamp, "handle", stored.respond):
         assert await presets() == []
         if stored.keeps_scenes:
             for name in names:
-                expected.append({"type": "scene", "scene_code": model.scenes.by_name[name].code, "music_code": 0})
-                assert await presets(PresetEdit(scene=name)) == expected
+                code = model.scenes.by_name[name].code
+                listed = await presets(PresetEdit(scene=name))
+                sound = int.from_bytes(stored.scenes[-1][2:], "little")
+                expected.append({"type": "scene", "scene_code": code, "music_code": sound})
+                assert listed == expected
             expected[:2] = expected[1::-1]
             assert await presets(PresetEdit(order=(2, 1, *range(3, 7)))) == expected
         if stored.keeps_colours:

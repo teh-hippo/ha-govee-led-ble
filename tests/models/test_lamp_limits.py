@@ -300,7 +300,11 @@ def test_video_switches_start_as_the_lamp_states(start: bool) -> None:
         for item in BORDER_VIDEO.describe(unit, spec, via, read):
             if isinstance(item, Video) and item.blank_screen:
                 blank = replace(item.blank_screen, start=start)
-                yield replace(item, blank_screen=blank, border=via.black_border(is_on=exactly_one, start=start))
+                yield replace(
+                    item,
+                    blank_screen=blank,
+                    border=via.black_border(is_on=exactly_one, evidence=Read.BLACK_BORDER, start=start),
+                )
             else:
                 yield item
 
@@ -456,10 +460,8 @@ def test_a_lamp_without_a_white_control_has_no_whites() -> None:
 
 
 def test_individual_switches_carry_what_the_lamp_states() -> None:
-    status = individual_switches(
-        remembers_appearance=True, lowest_section_level=3, confirm=ACK, restore_order="as listed"
-    )
-    assert (status.remembers_appearance, status.lowest_section_level) == (True, 3)
+    status = individual_switches(remembers_appearance=True, confirm=ACK, restore_order="as listed")
+    assert status.remembers_appearance
 
 
 def _stored(name: str) -> StoredScene:
@@ -479,9 +481,9 @@ def test_a_white_preset_outside_the_lamps_range_is_refused() -> None:
     )
     white = KelvinRange(2700, 6500, palette_aliases=False)
     with pytest.raises(RefusedValueError, match="2700 to 6500 K"):
-        PresetEdit(colour=2000).prepare(presets, (), white, 1, _stored)
+        PresetEdit(colour=2000).prepare(presets, (), white, None, 1, _stored)
     with pytest.raises(RefusedValueError, match="no white control"):
-        PresetEdit(colour=3000).prepare(presets, (), None, 1, _stored)
+        PresetEdit(colour=3000).prepare(presets, (), None, None, 1, _stored)
 
 
 def test_reported_sensitivity_stops_where_the_lamp_states() -> None:

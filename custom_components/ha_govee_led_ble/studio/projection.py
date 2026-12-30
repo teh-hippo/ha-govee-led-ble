@@ -22,7 +22,6 @@ from ..models.vocab import (
     PaletteSpec,
     VideoSetting,
 )
-from ..protocol.converters import PERCENT_MAX
 from ..protocol.writers import video_settings as video_wire
 
 BlankScreenDetection = video_wire.Video.BlankScreenDetection
@@ -111,7 +110,7 @@ def scene_groups(model: Resolved) -> dict[str, Any] | None:
     scenes = [
         {"scene_id": scene.template[0], "effect_id": scene.template[1], "name": scene.label}
         for scene in model.scenes.by_name.values()
-        if scene.template is not None and model.scenes.accepts_group(scene)
+        if scene.template is not None and model.scene_grouping.accepts(model.scenes, scene)
     ]
     if not scenes:
         return None
@@ -183,7 +182,7 @@ def _palette(model: Resolved) -> dict[str, Any] | None:
         ),
         "start_effect": model.palette.start_effect,
         "speed_min": model.palette.combined_speed_min,
-        "speed_max": PERCENT_MAX,
+        "speed_max": model.palette.combined_speed_max,
     }
 
 
@@ -199,7 +198,7 @@ def _effects(palette: PaletteSpec, families: tuple[PaletteFamily, ...]) -> list[
             "rate_default": family.speed_default,
             **({"palette_default": [*map(list, family.colours_default)]} if family.colours_default else {}),
             **(family.studio() if isinstance(family, OwnPaletteFamily) else {}),
-            "rate_max": PERCENT_MAX if family.fixed_speed is None else family.fixed_speed,
+            "rate_max": family.speed_max if family.fixed_speed is None else family.fixed_speed,
             **({"secondary": list(family.secondary_bounds)} if family.secondary_bounds else {}),
             **(
                 {
@@ -326,7 +325,6 @@ def _music_settings(mode: MusicMode) -> dict[str, Any]:
         **({"style_labels": list(mode.style_labels)} if mode.style_labels else {}),
         "calm_default": mode.default_calm,
         "parameters": {key: _music_parameter(mode, key, spec) for key, spec in mode.parameters.items()},
-        "evidence": "model music preset",
     }
 
 
@@ -544,13 +542,14 @@ def _video_setting(video: Video, setting: VideoSetting) -> dict[str, Any]:
     if setting is not VideoSetting.RELATIVE_BRIGHTNESS:
         raise ValueError(f"unknown video setting {setting}")
     edges = video.edge_editor
-    assert edges is not None and names.relative_brightness
+    assert edges is not None and names.relative_brightness and names.edges
     return {
         "id": setting.value,
         "label": names.relative_brightness,
         "kind": "zones",
         "key": "relative_brightness",
         "zones": list(VIDEO_ZONES),
+        "zone_labels": dict(zip(VIDEO_ZONES, names.edges, strict=True)),
         "min": edges.low,
         "max": edges.high,
         "default": edges.start,

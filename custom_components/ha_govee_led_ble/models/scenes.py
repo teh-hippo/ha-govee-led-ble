@@ -83,16 +83,6 @@ class SceneOffer(SceneRoute):
     def by_selector(self, scene: Scene) -> bool:
         return self.selects_every_scene or scene.scene_type is SceneType.PLAIN or scene.code in self.selector_codes
 
-    def accepts_group(self, scene: Scene) -> bool:
-        return (
-            scene.code > 0
-            and self.accepts(scene)
-            and (
-                self.by_selector(scene)
-                or (bool(scene.param) and scene.scene_type in {SceneType.PALETTE, SceneType.LAYERED})
-            )
-        )
-
     def accepts(self, scene: Scene) -> bool:
         if not self.uploads and self.selector_codes:
             return scene.code in self.selector_codes

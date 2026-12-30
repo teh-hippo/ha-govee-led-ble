@@ -27,16 +27,6 @@ import type {
 } from "./types";
 import { clampInteger } from "./ui-utils";
 
-const BRIGHTNESS_EDGE_OPTIONS = [
-  { key: "left", label: "Left" },
-  { key: "top", label: "Top" },
-  { key: "right", label: "Right" },
-  { key: "bottom", label: "Bottom" },
-] as const satisfies ReadonlyArray<{
-  key: VideoRelativeBrightnessEdge;
-  label: string;
-}>;
-
 function uniformRelativeBrightnessValue(
   relativeBrightness: RelativeBrightness,
 ): number | undefined {
@@ -303,7 +293,7 @@ export class GoveeVideoProfileEditor extends LitElement {
     const mixedBrightness = uniformRelativeBrightnessValue(brightness) === undefined;
     const uniformBrightness = uniformBrightnessControlValue(brightness, setting.min, setting.max);
     const labelForEdge = (edge: VideoRelativeBrightnessEdge) =>
-      BRIGHTNESS_EDGE_OPTIONS.find(option => option.key === edge)?.label ?? edge;
+      setting.zone_labels[edge]!;
     return html`
       <section class="card brightness-card">
         <div class="card-heading">
