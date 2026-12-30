@@ -117,7 +117,12 @@ class LayerLimits:
     brightness_orders: tuple[str, ...]  # their names, by code
     movement_directions: tuple[str, ...]
     brightness_types: tuple[str, ...]  # their names, by code
-    distributions: tuple[tuple[str, bool], ...]  # each method's name and whether it takes a direction, by code
+    distributions: tuple[tuple[str, tuple[str, ...]], ...]  # each method's name and its directions' names, by code
+
+    def __post_init__(self) -> None:
+        for name, directions in self.distributions:
+            if len(directions) not in (0, 2):  # forward then backward, as the wire flag has it
+                raise ValueError(f"distribution {name!r} takes no direction, or names forward and backward")
 
 
 @dataclass(frozen=True, slots=True)

@@ -219,13 +219,13 @@ def _counted(unit, spec, via, read, *, fixed=False, capacity=20):
                 "Darkest to Brightest",
                 "Darkest, Brightest, Darkest",
             ),
-            movement_directions=("Forward", "Backward", "Forward and Back", "Back and Forward"),
+            movement_directions=("Forward", "Forward and Back", "Backward", "Back and Forward"),
             brightness_types=("0", "1", "2", "3"),
             distributions=(
-                ("Unified", False),
-                ("By IC", True),
-                ("By Segment", True),
-                ("By Segment with Gradient", True),
+                ("Unified", ()),
+                ("By IC", ("Forward", "Backward")),
+                ("By Segment", ("Forward", "Backward")),
+                ("By Segment with Gradient", ("Forward", "Backward")),
             ),
             move_distance=MOVE_DISTANCE,
         )

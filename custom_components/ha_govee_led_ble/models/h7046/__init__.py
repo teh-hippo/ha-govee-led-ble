@@ -112,14 +112,19 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         # 20 until the lamp reports its own count.
         editor_lights=read.installed_lights(nominal=20, physical_limit=0xFFF, odd_count=capped_or_normal).count,
         brightness_orders=(
-            "Brightest to Darkest",
-            "Brightest, Darkest, Brightest",
-            "Darkest to Brightest",
-            "Darkest, Brightest, Darkest",
+            "Brightest-Darkest",
+            "Brightest-Darkest-Brightest",
+            "Darkest-Brightest",
+            "Darkest-Brightest-Darkest",
         ),
-        movement_directions=("Forward", "Backward", "Forward and Back", "Back and Forward"),
+        movement_directions=("Forward", "Forward and Backward", "Backward", "Backward and Forward"),
         brightness_types=("0", "1", "2", "3"),
-        distributions=(("Unified", False), ("By IC", True), ("By Segment", True), ("By Segment with Gradient", True)),
+        distributions=(
+            ("Unified Color", ()),
+            ("Based on Number of IC", ("Forward", "Backward")),
+            ("Based on Segment", ("Forward", "Backward")),
+            ("Based on Segment, Color gradient", ("Forward", "Backward")),
+        ),
     )
     yield spec.light(
         power=via.power,

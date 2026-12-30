@@ -101,7 +101,7 @@ export function decodeProjection(value: unknown): ProjectionContent {
 }
 
 export function projectionLabel(content: ProjectionContent, controls: ProjectionControls): string {
-  return content.mode === "advanced" ? "Advanced" : `${controls.labels[content.motion]} · ${controls.labels[content.layer]}`;
+  return content.mode === "advanced" ? controls.labels.advanced : `${controls.labels[content.motion]} · ${controls.labels[content.layer]}`;
 }
 
 export function renderProjection(content: ProjectionContent, defaults: ProjectionContent[], controls: ProjectionControls | undefined,
@@ -149,9 +149,9 @@ export function renderProjection(content: ProjectionContent, defaults: Projectio
     return html`<section class="parameter-group">
       ${enabled(labels[key], part.enabled, enabled => update({ enabled }), !aurora[key === "fine" ? "coarse" : "fine"].enabled)}
       ${part.enabled ? html`
-        ${slider("Brightness", part.brightness, brightness => update({ brightness }), level)}
-        ${options("Pattern", patterns, part.pattern, pattern => update({ pattern }))}
-        ${slider("Speed", part.speed, speed => update({ speed }))}
+        ${slider(labels.brightness, part.brightness, brightness => update({ brightness }), level)}
+        ${options(labels.pattern, patterns, part.pattern, pattern => update({ pattern }))}
+        ${slider(labels.change_speed, part.speed, speed => update({ speed }))}
         ${colours(part.colours, colours => update({ colours }))}
       ` : nothing}
     </section>`;
@@ -162,7 +162,7 @@ export function renderProjection(content: ProjectionContent, defaults: Projectio
       <section class="parameter-group">
         ${enabled(headings[starEffects[0]], stars.enabled, enabled => setStars({ enabled }), !aurora.enabled)}
         ${stars.enabled ? html`
-          ${slider("Brightness", stars.brightness, brightness => setStars({ brightness }), level)}
+          ${slider(labels.brightness, stars.brightness, brightness => setStars({ brightness }), level)}
           ${starEffects.map(effect => html`
             ${enabled(labels[effect], stars[effect], value => setStars({ [effect]: value }))}
             ${stars[effect] ? slider(`${labels[effect]} speed`, stars[`${effect}_speed`], speed => setStars({ [`${effect}_speed`]: speed }), starSpeeds) : nothing}

@@ -326,15 +326,15 @@ async def test_panel_device_fields_match_the_catalogue(hass, setup_entry, hass_w
             "Darkest to Brightest",
             "Darkest, Brightest, Darkest",
         ],
-        "movement_directions": ["Forward", "Backward", "Forward and Back", "Back and Forward"],
+        "movement_directions": ["Forward", "Forward and Back", "Backward", "Back and Forward"],
         "brightness_types": ["0", "1", "2", "3"],
         "distributions": [
-            {"label": label, "directed": directed}
-            for label, directed in (
-                ("Unified", False),
-                ("By IC", True),
-                ("By Segment", True),
-                ("By Segment with Gradient", True),
+            {"label": label, "directions": list(directions)}
+            for label, directions in (
+                ("Unified", ()),
+                ("By IC", ("Forward", "Backward")),
+                ("By Segment", ("Forward", "Backward")),
+                ("By Segment with Gradient", ("Forward", "Backward")),
             )
         ],
         "editor_lights": 15,

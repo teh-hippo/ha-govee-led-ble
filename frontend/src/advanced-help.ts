@@ -59,8 +59,8 @@ export const ADVANCED_HELP_CONTENT = {
     label: "Whole-layer movement information",
     text: "Moves the complete layer.",
   },
-  icsPerStep: {
-    label: "ICs per Step information",
+  moveDistance: {
+    label: "Movement step information",
     text: "Sets how many independently controlled LED groups are advanced for each movement step.",
   },
   pauseBeforeReentry: {

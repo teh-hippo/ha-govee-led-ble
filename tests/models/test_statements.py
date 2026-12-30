@@ -131,6 +131,25 @@ def test_a_lamp_that_edits_scene_layers_states_how_an_edited_scene_starts() -> N
         bind_designs(replace(model, declarations=declarations))
 
 
+def test_a_distribution_with_one_direction_name_is_refused() -> None:
+    limits = resolve_for(MODELS["H617A"]).layer_limits
+    assert limits is not None
+    with pytest.raises(ValueError, match="names forward and backward"):
+        replace(limits, distributions=(("By IC", ("Forward",)),))
+
+
+def test_every_lamp_names_each_movement_by_the_number_the_reference_sends() -> None:
+    limits = [model.layer_limits for _sku, model in variants() if model.layer_limits is not None]
+    assert limits
+    for limit in limits:
+        assert dict(enumerate(limit.movement_directions)) == {
+            0: "Forward",
+            1: "Forward and Backward",
+            2: "Backward",
+            3: "Backward and Forward",
+        }
+
+
 def test_a_read_without_a_command_is_refused() -> None:
     fields = {Read.SEGMENTS: "segments", Read.COLOUR_MODE: "colour_mode", Read.GRADUAL: "gradual"}
     for read, name in fields.items():
@@ -185,7 +204,9 @@ def test_a_camera_lamp_names_each_video_setting_it_offers(name: str) -> None:
         bind_video(replace(model, declarations=declarations))
 
 
-@pytest.mark.parametrize(("labels", "headings"), [("fine", None), (None, "movement")])
+@pytest.mark.parametrize(
+    ("labels", "headings"), [("fine", None), (None, "movement"), ("advanced", None), ("change_speed", None)]
+)
 def test_the_projection_editor_names_everything_it_shows(labels: str | None, headings: str | None) -> None:
     said = projection.SHOWN_NAMES
     with pytest.raises(ValueError, match=f"no name for {labels or headings}"):

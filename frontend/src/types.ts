@@ -157,7 +157,7 @@ export interface LayerLimits {
   brightness_orders: string[];
   movement_directions: string[];
   brightness_types: string[];
-  distributions: { label: string; directed: boolean }[];
+  distributions: { label: string; directions: string[] }[];  // none, or forward then backward
   /** The layer a new layer starts as. */
   blank_layer: EffectLayer;
   move_distance: FillParameter;
