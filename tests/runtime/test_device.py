@@ -1407,8 +1407,8 @@ async def test_two_bar_kelvin_uses_fresh_mode_before_segment_confirmation(hass, 
     model = paced(pair(size=4, page=2), FAST.pacing)
     device = Device(hass, ADDRESS, model)
     device.advertisement(advertisement("1/1"), "Govee_HPAIR_EEFF")
-    async with device.link.session():
-        notify = lamp.clients[-1].notify
+    await device.link.connect()
+    notify = lamp.clients[-1].notify
     requested = device.state.request({("colour", 1): 4000})
     device.state.finish(requested)
     notify(frame(QUERY_PREFIX, Domain.colour_mode, 0x15, bytes.fromhex("0000000000")))
@@ -1454,7 +1454,6 @@ async def test_bar_mask_guard_and_paired_kelvin_freshness_coexist(hass) -> None:
 
 async def test_a_held_poll_reads_power_until_power_changes_outside(hass, lamp) -> None:
     device = heard(Device(hass, ADDRESS, SLOW))
-    device.link.hold = True
     await device.refresh()
     lamp.written.clear()
 
@@ -1482,7 +1481,6 @@ def _power_heartbeat(unit, spec, via, read):
 
 async def test_a_power_heartbeat_reads_the_mode_alone_after_power_changes_outside(hass, lamp) -> None:
     device = heard(Device(hass, ADDRESS, replace(FAST, describe=_power_heartbeat)))
-    device.link.hold = True
     await device.refresh()
     lamp.written.clear()
 
@@ -1501,7 +1499,6 @@ async def test_a_power_heartbeat_reads_the_mode_alone_after_power_changes_outsid
 async def test_held_poll_refreshes_external_changes_for_combined_parts(hass, lamp) -> None:
     model = paced(COMBINED_PARTS, replace(COMBINED_PARTS.pacing, state_poll=0, segment_poll=0))
     device = heard(Device(hass, ADDRESS, model))
-    device.link.hold = True
     await device.refresh()
     lamp.power, lamp.brightness = True, 37
     lamp.written.clear()
@@ -1517,7 +1514,6 @@ async def test_held_poll_refreshes_external_changes_for_combined_parts(hass, lam
 async def test_a_held_poll_reads_the_segment_pages_when_their_clock_comes_round(hass, lamp) -> None:
     clock = 0.2
     device = heard(Device(hass, ADDRESS, paced(SLOW, replace(SLOW.pacing, segment_poll=clock))))
-    device.link.hold = True
     await device.refresh()
     lamp.written.clear()
 
@@ -1636,7 +1632,6 @@ async def test_an_upload_ack_may_come_well_after_the_reply_wait(device, lamp) ->
 @pytest.mark.parametrize("answered", [False, True])
 async def test_a_cancelled_upload_ends_the_link_only_while_its_answer_is_owed(device, lamp, answered) -> None:
     await device.refresh()
-    device.link.hold = True
     lamp.uploads = "unanswered"
     written = asyncio.Event()
     lamp.on_write = lambda data: written.set() if data[:2] == bytes((BYTE_INDEX_UPLOAD_PREFIX, 0xFF)) else None
@@ -1653,7 +1648,6 @@ async def test_a_cancelled_upload_ends_the_link_only_while_its_answer_is_owed(de
 
 async def test_an_upload_refused_before_its_first_packet_keeps_the_link(device, lamp, monkeypatch) -> None:
     await device.refresh()
-    device.link.hold = True
     write = device.link.write
 
     async def refuse(data: bytes, **kwargs) -> None:
@@ -2132,7 +2126,6 @@ async def test_later_reply_confirms_a_request_whose_evidence_was_lost(device, la
 @pytest.mark.parametrize("arrives", [True, False])
 async def test_a_held_link_survives_a_late_or_missing_acknowledgement(hass, lamp, arrives) -> None:
     device = heard(Device(hass, ADDRESS, SLOW))
-    device.link.hold = True
     await device.refresh()
     late = SLOW.pacing.reply * 2
     lamp.ack_delay[Domain.power] = late if arrives else None
@@ -2149,7 +2142,6 @@ async def test_a_held_link_survives_a_late_or_missing_acknowledgement(hass, lamp
 
 async def test_a_late_ack_between_frames_of_one_kind_does_not_abort_the_command(hass, lamp) -> None:
     device = heard(Device(hass, ADDRESS, SLOW))
-    device.link.hold = True
     await device.refresh()
     before = len(lamp.written)
     lamp.ack_delay[Domain.colour_mode] = SLOW.pacing.reply * 1.5
@@ -2165,7 +2157,6 @@ async def test_a_late_ack_between_frames_of_one_kind_does_not_abort_the_command(
 async def test_a_late_read_reply_cannot_answer_the_next_poll(hass, lamp, monkeypatch) -> None:
     """The link stalls for a while; meanwhile the lamp is switched by hand.  Its answers then arrive in order."""
     device = heard(Device(hass, ADDRESS, SLOW))
-    device.link.hold = True
     await device.refresh()
     client = lamp.clients[-1]
     deliver = client.notify
@@ -2197,7 +2188,6 @@ async def test_a_late_read_reply_cannot_answer_the_next_poll(hass, lamp, monkeyp
 @pytest.mark.parametrize("during", ["reply", "settlement"])
 async def test_power_runs_before_a_held_poll_retries(hass, lamp, monkeypatch, late, during) -> None:
     device = heard(Device(hass, ADDRESS, FAST))
-    device.link.hold = True
     lamp.power = False
     try:
         await device.refresh()
@@ -2247,7 +2237,6 @@ async def test_power_runs_before_a_held_poll_retries(hass, lamp, monkeypatch, la
 
 async def test_an_unconfirmed_write_on_a_held_link_reads_everything_at_the_next_poll(hass, lamp) -> None:
     device = heard(Device(hass, ADDRESS, SLOW))
-    device.link.hold = True
     await device.refresh()
     lamp.ignore_writes = True
     assert not await device.submit(Brightness(40))
@@ -2262,7 +2251,6 @@ async def test_an_unconfirmed_write_on_a_held_link_reads_everything_at_the_next_
 
 async def test_an_outside_power_change_is_still_refreshed_after_the_poll_yields(hass, lamp) -> None:
     device = heard(Device(hass, ADDRESS, SLOW))
-    device.link.hold = True
     try:
         await device.refresh()
         lamp.written.clear()
@@ -2285,14 +2273,13 @@ async def test_an_outside_power_change_is_still_refreshed_after_the_poll_yields(
 
 
 async def test_an_answer_owed_on_a_released_link_does_not_delay_the_next(hass, lamp) -> None:
-    pacing = replace(SLOW.pacing, reply=0.5, idle_release=0.05)
+    pacing = replace(SLOW.pacing, reply=0.5)
     device = heard(Device(hass, ADDRESS, paced(SLOW, pacing)))
     await device.refresh()
     lamp.ack_delay[Domain.power] = None
     await device.submit(Power(True))
     lamp.ack_delay.clear()
-    await asyncio.sleep(pacing.idle_release * 4)
-    assert not device.link.connected
+    await device.link.release()
 
     loop = asyncio.get_running_loop()
     started = loop.time()
@@ -2303,17 +2290,20 @@ async def test_an_answer_owed_on_a_released_link_does_not_delay_the_next(hass, l
     await device.link.release()
 
 
-async def test_an_idle_link_is_released_and_the_next_command_reconnects(hass, lamp) -> None:
-    device = heard(Device(hass, ADDRESS, paced(FAST, replace(FAST.pacing, idle_release=0.05))))
+async def test_a_command_refused_on_a_new_link_still_reads_the_state(hass, device, lamp) -> None:
     await device.refresh()
-
-    await asyncio.sleep(0.2)
-    assert [client.connected for client in lamp.clients] == [False]  # released
-
-    await device.submit(Brightness(40))
-    assert device.link.connected
-    assert device.state.field("brightness").confirmed
     await device.link.release()
+    lamp.written.clear()
+
+    with (
+        patch.object(device.commands, "_execute", side_effect=RejectedError("refused")),
+        pytest.raises(RejectedError),
+    ):
+        await device.submit(Power(True))
+    await hass.async_block_till_done()
+
+    assert device.link.connected
+    assert queries(lamp, Domain.colour_mode) == 1
 
 
 async def test_a_reconnect_reads_identity_before_the_command_and_state_after(hass, device, lamp) -> None:
@@ -2321,7 +2311,6 @@ async def test_a_reconnect_reads_identity_before_the_command_and_state_after(has
     assert queries(lamp, Domain.firmware) == 1
     first = device.connection_evidence()
     assert first and "power" in first["field_revisions"]
-    device.link.hold = True
     await device.refresh()
     assert queries(lamp, Domain.firmware) == 1
     await device.link.release()
@@ -2383,7 +2372,6 @@ async def test_reconnect_needs_a_valid_installed_count_before_a_mask_write(hass,
 @FIXED_COUNTED_LAMP
 async def test_fixed_sections_observe_both_count_directions_against_factory_geometry(hass, lamp) -> None:
     device = heard(Device(hass, ADDRESS, FIXED_COUNTED))
-    device.link.hold = True
     try:
         assert device.identity.missing == ["firmware version", "hardware version", "installed light count"]
         await device.refresh()
@@ -2447,7 +2435,6 @@ async def test_fixed_sections_reject_invalid_count_before_identity_is_ready(hass
 )
 async def test_dynamic_sections_keep_factory_count_below_section_product(hass, lamp) -> None:
     device = heard(Device(hass, ADDRESS, lamp.speaks.model.product))
-    device.link.hold = True
     try:
         await device.refresh()
         lamp.versions[Domain.physical_ic_count] = (20).to_bytes(2)
@@ -2464,7 +2451,6 @@ async def test_dynamic_sections_keep_factory_count_below_section_product(hass, l
 @COUNTED_LAMP
 async def test_cancelled_installed_count_read_retires_the_held_subscription(hass, lamp, monkeypatch) -> None:
     device = heard(Device(hass, ADDRESS, COUNTED))
-    device.link.hold = True
     try:
         await device.refresh()
         await device.link.release()
@@ -2496,7 +2482,6 @@ async def test_cancelled_installed_count_read_retires_the_held_subscription(hass
 @COUNTED_LAMP
 async def test_queued_masks_use_the_confirmed_calibration_on_a_held_link(hass, lamp) -> None:
     device = heard(Device(hass, ADDRESS, COUNTED))
-    device.link.hold = True
     try:
         await device.refresh()
         client = lamp.clients[-1]

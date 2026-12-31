@@ -87,7 +87,7 @@ def _shown_video(video: Video, fields: Mapping[FieldKey, object]) -> object | No
 
 
 class _PollYieldError(Exception):
-    """A queued request takes the next turn on the held link."""
+    """A queued request takes the next turn on the open link."""
 
 
 @dataclass
@@ -384,7 +384,7 @@ class Commands:
                 if self._latest.get(key) != token or (when is not None and not when()):
                     return False
                 self.owner = owner
-                async with self.link.session():
+                async with self._session():
                     m, choice = await self._fresh_video_model(submission)
                     current = await self._read_fresh_video(intent, submission)
                     frames, shown = intents.edit_video(m, intent, current)
@@ -563,10 +563,11 @@ class Commands:
 
     async def refresh(self, *, give_way: bool = True) -> None:
         """The routine poll. A new connection reads everything, identity first, as the reference does: a firmware
-        update reboots the lamp, which ends the link. A held one reads what is due, and everything once power changed
+        update reboots the lamp, which ends the link. An open one reads what is due, and everything once power changed
         outside the integration. Queued requests go ahead of the state reads unless the caller needs all of them."""
         _ = self.identity.current
-        async with self._lock, self.link.session() as new:
+        async with self._lock:
+            new = await self.link.connect()
             if new:
                 await self._read_identity()
                 if not await self._recover_unless_queued(bulk_read=True, poll=give_way):
@@ -672,9 +673,8 @@ class Commands:
             if not await self.read([Query(read)], poll=poll):
                 unanswered.append(read)
         for read in unanswered:
-            # A held link does not reconnect to ask again, so ask once more now.
-            if self.link.hold:
-                await self.read([Query(read)], poll=poll)
+            # The link stays up, so no reconnect will ask again: ask once more now.
+            await self.read([Query(read)], poll=poll)
 
     async def _after_connect(self, m: Resolved) -> None:
         if not (frames := m.product.connection.after_connect) or self._after_connect_link == self.link.generation:
@@ -823,9 +823,11 @@ class Commands:
     async def _session(self) -> AsyncIterator[bool]:
         """A new link recovers state after the command, outside the caller, so the service call returns once the
         command lands; the caller reads identity first."""
-        async with self.link.session() as new:
+        new = await self.link.connect()
+        try:
             yield new
-            if new:
+        finally:
+            if new:  # even after a failure: the link stays up, so no reconnect will read the state
                 self._schedule_recovery()
 
     def _schedule_recovery(self) -> None:
@@ -843,9 +845,8 @@ class Commands:
                 async with self._lock:
                     if not self.link.connected:
                         return  # Reconnecting will refresh state.
-                    async with self.link.session():
-                        if await self._recover_unless_queued(bulk_read=True, poll=True):
-                            return
+                    if await self._recover_unless_queued(bulk_read=True, poll=True):
+                        return
                 # A request cancelled as the reads woke is still queued: let it leave, or this loop never suspends.
                 await asyncio.sleep(0)
         except (BleakError, TimeoutError) as err:

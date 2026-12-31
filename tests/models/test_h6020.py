@@ -50,7 +50,6 @@ def _frame(text: str) -> bytes:
 async def test_light_and_base_switch_independently(hass, lamp, code: int) -> None:
     device = heard(Device(hass, ADDRESS, MODEL))
     device.advertisement({0x8803: bytes((0xEC, 0, 1, code))}, lamp.speaks.name)
-    device.link.hold = True
     lamp.power = False
     try:
         await device.refresh()
@@ -81,7 +80,6 @@ async def test_combined_connection_then_standalone_poll_and_section_confirmation
     pacing = replace(MODEL.pacing, state_poll=0, segment_poll=0)
     device = heard(Device(hass, ADDRESS, replace(MODEL, connection=replace(MODEL.connection, pacing=pacing))))
     device.advertisement({0x8803: bytes((0xEC, 0, 1, code))}, lamp.speaks.name)
-    device.link.hold = True
     await device.refresh()
     assert [frame for frame in lamp.written if frame[0] in (0xAA, 0xAC)] == [
         _frame(_GROUP),

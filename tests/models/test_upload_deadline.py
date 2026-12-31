@@ -57,7 +57,6 @@ async def test_h6102_is_given_its_firmware_s_wait_once_known(hass, lamp, monkeyp
 
     monkeypatch.setattr(Exchange, "send", noted)
     device = heard(Device(hass, ADDRESS, MODELS["H6102"]))
-    device.link.hold = True
     await device.refresh()
     assert waits[0] == 6.0  # its firmware is not known yet
     waits.clear()

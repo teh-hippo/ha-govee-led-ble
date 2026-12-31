@@ -20,7 +20,7 @@ from homeassistant.helpers import restore_state
 from pytest_homeassistant.common import mock_restore_cache_with_extra_data
 from pytest_homeassistant.components.diagnostics import get_diagnostics_for_config_entry
 
-from custom_components.ha_govee_led_ble.const import CONF_CONNECTION_MODE, CONNECTION_MODE_HOLD, DOMAIN
+from custom_components.ha_govee_led_ble.const import DOMAIN
 from custom_components.ha_govee_led_ble.effects.templates import video_template
 from custom_components.ha_govee_led_ble.models.product import Product
 from custom_components.ha_govee_led_ble.models.registry import MODELS
@@ -713,9 +713,7 @@ async def test_every_dreamview_setting_is_written_as_the_reference_writes_it(
 
 @_lamps(UPLOADS)
 async def test_dreamview_the_lamp_reports_unasked_is_taken(hass, hass_client, setup_entry, lamp: Lamp) -> None:
-    entry = await setup_entry(
-        MODEL.sku, title="Govee HVIDEO", data={"model": MODEL.sku}, options={CONF_CONNECTION_MODE: CONNECTION_MODE_HOLD}
-    )
+    entry = await setup_entry(MODEL.sku, title="Govee HVIDEO", data={"model": MODEL.sku})
     lamp.clients[-1].notify(frame(REPORT_PREFIX, DREAMVIEW_REPORT, DREAMVIEW_SWITCH, 1))
     lamp.clients[-1].notify(frame(REPORT_PREFIX, MEMBERS_REPORT, 1, 1))
     await hass.async_block_till_done()
@@ -737,9 +735,7 @@ async def test_a_power_change_the_lamp_reports_is_shown_and_everything_is_read_a
     hass, setup_entry, lamp: Lamp
 ) -> None:
     lamp.power = True
-    entry = await setup_entry(
-        MODEL.sku, title="Govee HVIDEO", data={"model": MODEL.sku}, options={CONF_CONNECTION_MODE: CONNECTION_MODE_HOLD}
-    )
+    entry = await setup_entry(MODEL.sku, title="Govee HVIDEO", data={"model": MODEL.sku})
     assert hass.states.get(ENTITY).state == STATE_ON
 
     lamp.power = False  # the remote

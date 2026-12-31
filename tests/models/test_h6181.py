@@ -322,14 +322,14 @@ async def test_an_unlisted_advertised_pair_prevents_setup_without_connecting(has
             )
             assert result["errors"] == {"base": "unsupported_protocol_id"}
         case "reconfigure":
-            entry = govee_entry("H6181", options={"connection_mode": "hold"})
+            entry = govee_entry("H6181")
             entry.add_to_hass(hass)
             flow = await hass.config_entries.flow.async_init(
                 DOMAIN, context={"source": source, "entry_id": entry.entry_id}
             )
             result = await hass.config_entries.flow.async_configure(flow["flow_id"], {"model": "H6181"})
             assert result["errors"] == {"base": "unsupported_protocol_id"}
-            assert (entry.data, entry.options) == ({"model": "H6181"}, {"connection_mode": "hold"})
+            assert (entry.data, entry.options) == ({"model": "H6181"}, {"register_effect_studio": True})
         case _:
             entry = await setup_entry("H6181")
             assert entry.state is ConfigEntryState.SETUP_RETRY
@@ -370,7 +370,7 @@ async def test_bluetooth_discovery_loads_the_listed_or_name_chosen_controller(ha
     "lamp", [replace(lamp_for("H6181"), advertised={0x8803: bytes.fromhex("ec000a01")})], indirect=True
 )
 async def test_a_held_link_stops_commands_when_an_unlisted_pair_is_advertised(hass, lamp, setup_entry) -> None:
-    entry = await setup_entry("H6181", options={"connection_mode": "hold"})
+    entry = await setup_entry("H6181")
     assert entry.state is ConfigEntryState.LOADED
     (light,) = (state.entity_id for state in hass.states.async_all("light"))
     inject_bluetooth_service_info(

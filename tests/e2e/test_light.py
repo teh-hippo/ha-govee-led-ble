@@ -22,7 +22,7 @@ from pytest_homeassistant.common import async_fire_time_changed, mock_restore_ca
 from pytest_homeassistant.components.bluetooth import inject_bluetooth_service_info
 from pytest_homeassistant.components.diagnostics import get_diagnostics_for_config_entry
 
-from custom_components.ha_govee_led_ble.const import CONF_CONNECTION_MODE, CONNECTION_MODE_HOLD, DOMAIN
+from custom_components.ha_govee_led_ble.const import DOMAIN
 from custom_components.ha_govee_led_ble.models.product import (
     Declaration,
     Lights,
@@ -371,9 +371,8 @@ async def test_the_light_offers_each_colour_mode_the_lamp_takes(hass, setup_entr
     assert state.attributes["color_mode"] in (mode, None)
 
 
-@pytest.mark.parametrize("hold", [True, False], ids=["hold", "release"])
-async def test_a_failed_check_after_setup_leaves_the_light_usable(hass, setup_entry, lamp, hold: bool) -> None:
-    await setup_loaded(setup_entry, MODEL, **({CONF_CONNECTION_MODE: CONNECTION_MODE_HOLD} if hold else {}))
+async def test_a_failed_check_after_setup_leaves_the_light_usable(hass, setup_entry, lamp) -> None:
+    await setup_loaded(setup_entry, MODEL)
     coordinator = hass.config_entries.async_entries(DOMAIN)[0].runtime_data
     await call(hass, ENTITY)
     lamp.fail["notify"] = BleakError("no route")
@@ -388,11 +387,10 @@ async def test_a_failed_check_after_setup_leaves_the_light_usable(hass, setup_en
     assert not isinstance(raised.value, ServiceValidationError)
 
     lamp.fail.clear()
-    if hold:  # the routine poll keeps trying
-        before = len(lamp.clients)
-        async_fire_time_changed(hass, utcnow() + timedelta(seconds=MODEL.pacing.hold_poll + 1))
-        await hass.async_block_till_done()
-        assert len(lamp.clients) > before and lamp.clients[-1].connected
+    before = len(lamp.clients)
+    async_fire_time_changed(hass, utcnow() + timedelta(seconds=MODEL.pacing.poll + 1))
+    await hass.async_block_till_done()
+    assert len(lamp.clients) > before and lamp.clients[-1].connected  # the routine poll keeps trying
     mark = len(lamp.written)
     assert (await call(hass, ENTITY, "turn_off")).state == STATE_OFF
     assert "3301000000" in writes(lamp, mark)
@@ -414,9 +412,11 @@ async def test_a_light_out_of_range_returns_with_its_next_advertisement(hass, se
     assert hass.states.get(ENTITY).state != STATE_UNAVAILABLE
 
 
-async def test_a_held_light_no_longer_advertising_leaves_when_its_link_drops(hass, setup_entry, lamp, caplog) -> None:
+async def test_a_connected_light_no_longer_advertising_leaves_when_its_link_drops(
+    hass, setup_entry, lamp, caplog
+) -> None:
     with patch.object(bluetooth, "async_track_unavailable") as track:
-        await setup_loaded(setup_entry, MODEL, **{CONF_CONNECTION_MODE: CONNECTION_MODE_HOLD})
+        await setup_loaded(setup_entry, MODEL)
     coordinator = hass.config_entries.async_entries(DOMAIN)[0].runtime_data
     caplog.set_level(logging.INFO, logger="custom_components.ha_govee_led_ble.coordinator")
 

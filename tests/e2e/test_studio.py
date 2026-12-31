@@ -928,7 +928,6 @@ async def test_late_upload_acceptance_cannot_authorise_another_painting(setup_en
     connection = replace(MODEL.connection, pacing=replace(MODEL.pacing, reply=0.05))
     monkeypatch.setitem(MODELS, MODEL.sku, answered_within(replace(MODEL, connection=connection), 0.2))
     coordinator = (await setup_entry(MODEL.sku)).runtime_data
-    coordinator.device.link.hold = True
     first = compile_content(coordinator.resolved, PAINT).intent
     second = compile_content(coordinator.resolved, {**PAINT, "speed": 90}).intent
     lamp.uploads = "unanswered"

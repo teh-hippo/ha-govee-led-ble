@@ -570,7 +570,7 @@ class Reports:
         segments: tuple[ReadName, ...],
         then: tuple[PolledRead, ...] = (),  # further polls, asked after those
     ) -> Observation:
-        """What keeps a held connection up to date, by the clock it is asked on."""
+        """What keeps the state up to date, by the clock it is asked on."""
         clocks = ((Clock.EVERY_POLL, every_poll), (Clock.STATE, state), (Clock.SEGMENTS, segments))
         return Observation("polled", (*(PolledRead(each, clock) for clock, reads in clocks for each in reads), *then))
 

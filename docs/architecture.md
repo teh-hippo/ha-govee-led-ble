@@ -186,7 +186,7 @@ The lamp determines the wire format.  Changing the cipher in Home Assistant alon
 
 | Component | Owns |
 |---|---|
-| `Link` | Device lookup, connecting, hold and release, notifications and encryption |
+| `Link` | Device lookup, connecting and disconnecting, notifications and encryption |
 | `Identity` | The lamp's identity from advertisements and replies, and whether setup has what it needs |
 | `DeviceState` | Observed and requested values, their confirmation, and the last static appearance |
 | `Commands` | Turning a request into checked frames, waiting for evidence, and who last asked for a change |
@@ -294,8 +294,7 @@ model.  A lamp's scenes come from its own `scenes.json`.  A new editor or contro
 
 ## 6. Polling and other decisions
 
-- **Release** is the default.  It connects every 30 s, reads identity, state and settings, then frees the connection.
-- **Hold** keeps the connection open.  The lamp states how often to read each value, today power every 2 s,
+- **The connection stays open,** and a lost one is opened again.  The lamp states how often to read each value, today power every 2 s,
   brightness and mode every 15 s, and section pages every 60 s.  The power read keeps the link active.  The extra reads let Home Assistant follow a wired remote.
 - State reads yield to queued requests between exchanges; identity reads never do.  A write in progress is not interrupted.
 - **Availability:** setup needs a successful check.  Afterwards a check that cannot reach the lamp is skipped and the
@@ -304,4 +303,4 @@ model.  A lamp's scenes come from its own `scenes.json`.  A new editor or contro
 - **Bluetooth norms** ([Home Assistant](https://contributors.home-assistant.io/core/integrations/bluetooth/),
   [ESPHome proxy](https://esphome.io/components/bluetooth_proxy/)): never start our own scanner; look the device up with
   `async_ble_device_from_address(..., connectable=True)`; do not reuse a `BleakClient`; connect through
-  `bleak-retry-connector` with a timeout of at least 10 s.  A held connection uses one of a proxy's few slots.
+  `bleak-retry-connector` with a timeout of at least 10 s.  Each lamp uses one of a proxy's few slots.

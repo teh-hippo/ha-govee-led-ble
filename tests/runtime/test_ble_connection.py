@@ -17,8 +17,7 @@ from tests.lamps import HRGBIC
 LAMP_SKU = HRGBIC.sku
 
 
-@pytest.mark.parametrize("hold", [False, True])
-async def test_shutdown_retires_a_late_connection_without_subscribing(hass, lamp, hold) -> None:
+async def test_shutdown_retires_a_late_connection_without_subscribing(hass, lamp) -> None:
     device = heard(Device(hass, ADDRESS, HRGBIC))
     establish = link.async_establish_ble_connection
 
@@ -27,7 +26,6 @@ async def test_shutdown_retires_a_late_connection_without_subscribing(hass, lamp
         await device.shutdown()
         return client
 
-    device.link.hold = hold
     with patch.object(link, "async_establish_ble_connection", side_effect=connect), pytest.raises(BleakError):
         await device.refresh()
     client = lamp.clients[-1]

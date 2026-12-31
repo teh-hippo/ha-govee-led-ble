@@ -55,7 +55,6 @@ async def test_late_upload_ack_cannot_start_another_grouped_template(hass, lamp,
             ),
         )
     )
-    device.link.hold = True
     model = resolve_for(PRODUCT)
     first, second = (compile_content(model, layered_template(model, preset)).intent for preset in (17, 19))
     lamp.uploads = "unanswered"

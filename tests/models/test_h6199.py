@@ -7,7 +7,7 @@ from unittest.mock import patch
 import pytest
 from homeassistant.const import STATE_ON
 
-from custom_components.ha_govee_led_ble.const import CONF_CONNECTION_MODE, CONNECTION_MODE_HOLD, DOMAIN
+from custom_components.ha_govee_led_ble.const import DOMAIN
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.models.editing import EffectError
 from custom_components.ha_govee_led_ble.models.h6199.colour import colour_or_its_reported_white
@@ -242,13 +242,11 @@ _SILENT = {"brightness": (0x04,), "mode": (0x05,), "both": (0x04, 0x05), "all bu
 
 @pytest.mark.parametrize("lamp", ["H6199"], indirect=True)
 @pytest.mark.parametrize("silent", _SILENT)
-@pytest.mark.parametrize("hold", [True, False], ids=["hold", "release"])
-async def test_setup_needs_only_power(hass, setup_entry, lamp, quick_reads, hold: bool, silent: str) -> None:
+async def test_setup_needs_only_power(hass, setup_entry, lamp, quick_reads, silent: str) -> None:
     lamp.drop = dict.fromkeys(_SILENT[silent], sys.maxsize)
     every_poll = replace(MODELS["H6199"].pacing, state_poll=0, segment_poll=0)
-    options = {CONF_CONNECTION_MODE: CONNECTION_MODE_HOLD} if hold else {}
     with patch.dict(MODELS, {"H6199": replace(MODEL, connection=replace(MODEL.connection, pacing=every_poll))}):
-        await setup_loaded(setup_entry, MODELS["H6199"], **options)
+        await setup_loaded(setup_entry, MODELS["H6199"])
     coordinator = hass.config_entries.async_entries(DOMAIN)[0].runtime_data
     entity = "light.govee_h6199"
     balance = bytes.fromhex("aa a9 00")
@@ -263,12 +261,11 @@ async def test_setup_needs_only_power(hass, setup_entry, lamp, quick_reads, hold
     for _ in range(3):  # a read retried until answered would pass the miss limit and end the link
         await coordinator.async_refresh()
     assert coordinator.last_update_success
-    if hold:
-        assert len(lamp.clients) == clients and coordinator.device.link.connected
-        assert not any(packet.startswith(balance) for packet in lamp.written[command_start:mark])
-        assert any(packet.startswith(balance) for packet in lamp.written[mark:]) == (0x04 in _SILENT[silent])
-        asked = [data[1] for data in lamp.written[mark:] if data[0] == QUERY_PREFIX]
-        assert all(asked.count(domain) == 3 for domain in _SILENT[silent] if domain in (0x04, 0x05))
+    assert len(lamp.clients) == clients and coordinator.device.link.connected
+    assert not any(packet.startswith(balance) for packet in lamp.written[command_start:mark])
+    assert any(packet.startswith(balance) for packet in lamp.written[mark:]) == (0x04 in _SILENT[silent])
+    asked = [data[1] for data in lamp.written[mark:] if data[0] == QUERY_PREFIX]
+    assert all(asked.count(domain) == 3 for domain in _SILENT[silent] if domain in (0x04, 0x05))
 
 
 @pytest.mark.parametrize("lamp", ["H6199"], indirect=True)

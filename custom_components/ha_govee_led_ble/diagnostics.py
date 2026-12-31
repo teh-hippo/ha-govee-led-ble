@@ -72,7 +72,6 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: GoveeCo
                 "missing": device.identity.missing,
                 "features": features,
                 "connected": device.link.connected,
-                "hold": device.link.hold,
                 "available": coordinator.available,
                 "effect_categories": effect_categories,
                 "baseline_known": baseline_known,
