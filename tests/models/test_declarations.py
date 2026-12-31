@@ -54,7 +54,6 @@ RUNTIME_NUMBERS = {
     "_STALE_CODES",
     # How a message is laid out.
     "_STATUS_BYTES",
-    "_UPLOAD_ACK_STATUS_END",
     "_VERSION_TRIM",
 }
 

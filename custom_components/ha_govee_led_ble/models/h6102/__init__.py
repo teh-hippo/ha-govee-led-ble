@@ -109,7 +109,7 @@ connection = Connection(
     pacing=Pacing(
         identity_interval=0.0,
         reply=6.0,
-        read=3.0,
+        read=6.0,
         idle_release=3.0,
         hold_poll=2.0,
         state_poll=15.0,
@@ -153,6 +153,12 @@ def _state_reads(read: Reports, *, pages: bool) -> tuple[Observation, ...]:
     )
 
 
+def _waits(spec: Specification, *, segmented: bool) -> tuple[Declaration, ...]:
+    if segmented:
+        return (spec.upload_answered_after_last_packet(seconds=6.0, packets=100),)
+    return spec.upload_answered_from_first_packet(seconds=3.0, packets=4), spec.reads_answered(seconds=3.0)
+
+
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     fw, hw, pair = unit.firmware, unit.hardware, None if unit.name_chosen else unit.protocol
     scene_wait = 0.12 if unit.hardware_1x or hw.in_half_open_range("2.01.00", "2.02.00") else 0.0
@@ -178,9 +184,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
     yield spec.layout(lights=lights)
     yield from (
-        spec.upload_answered_after_last_packet(seconds=6.0, packets=100)
-        if segmented
-        else spec.upload_answered_from_first_packet(seconds=3.0, packets=4),
+        *_waits(spec, segmented=segmented),
         spec.brush(RED),
         spec.colour_pieces(15 if segmented else 1),
     )

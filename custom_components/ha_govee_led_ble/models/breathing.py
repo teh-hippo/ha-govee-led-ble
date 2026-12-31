@@ -19,7 +19,6 @@ ProgrammeCode = _WIRE.ProgrammeCode
 
 _MS_PER_SECOND = 1000
 _SECONDS_PER_MINUTE = 60
-_UNKNOWN_FIRST, _UNKNOWN_SECOND = 10, 1
 _UNKNOWN_HEAD = 2
 _RGB = 3
 _STEP_COLOURS = ("inhale_color", "hold_color", "exhale_color", "second_hold_color")  # in the order steps are played
@@ -61,6 +60,8 @@ class Session:
     minutes: int
     brightness: int
     keeps_light_on: bool
+    unknown_first: int
+    unknown_second: int
 
 
 def rounds(programme: Programme, minutes: int) -> int:
@@ -74,7 +75,7 @@ def upload(programme: Programme, session: Session) -> Upload:
     root = _WIRE.Upload()
     body = root.programme = child(_WIRE.Programme, root)
     body.brightness, body.rounds = session.brightness, rounds(programme, session.minutes)
-    body.unknown_first, body.unknown_second = _UNKNOWN_FIRST, _UNKNOWN_SECOND
+    body.unknown_first, body.unknown_second = session.unknown_first, session.unknown_second
     body.keeps_light_on = int(session.keeps_light_on)
     body.code, body.num_steps = programme.code, len(programme.steps)
     body.steps, size = [], _PROGRAMME_HEAD
@@ -107,9 +108,14 @@ def _recoloured(programme: Programme, chosen: dict[str, Any]) -> Programme:
     return replace(programme, steps=steps)
 
 
-def _start(programme: Programme, **chosen: Any) -> list[bytes]:
+def _start(programme: Programme, session: Session, **chosen: Any) -> list[bytes]:
     programme = _recoloured(programme, chosen)
-    session = Session(chosen["breathing_duration"], chosen["breathing_brightness"], not chosen["breathing_light_off"])
+    session = replace(
+        session,
+        minutes=chosen["breathing_duration"],
+        brightness=chosen["breathing_brightness"],
+        keeps_light_on=not chosen["breathing_light_off"],
+    )
     return [*upload(programme, session).frames, standard_commands.breathing(start=True)]
 
 
@@ -137,7 +143,7 @@ def start_action(
     )
     return Action(
         name,
-        partial(_start, programme),
+        partial(_start, programme, session),
         then=then,
         options=options,
         takes=_STEP_COLOURS,

@@ -38,4 +38,11 @@ class FromFirstPacket:
         return first + ceil(packets / self.packets) * self.seconds
 
 
+@dataclass(frozen=True, slots=True, kw_only=True)
+class ReadsAnswered:
+    """How long an identity's reads may take, where that differs from the lamp's pacing."""
+
+    seconds: float
+
+
 type UploadDeadline = AfterLastPacket | FromFirstPacket

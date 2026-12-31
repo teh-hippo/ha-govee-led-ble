@@ -417,7 +417,8 @@ def test_each_lamp_refuses_a_breathing_brightness_past_its_own_limits() -> None:
     for sku, model in _VARIANTS:
         if model.action("start_relaxing_breathing") is None:
             continue
-        sent = [*upload(_BREATHING, Session(1, 50, True)).frames, standard_commands.breathing(start=True)]
+        session = Session(1, 50, keeps_light_on=True, unknown_first=10, unknown_second=1)
+        sent = [*upload(_BREATHING, session).frames, standard_commands.breathing(start=True)]
         brightness = 7  # after the frame head, the upload head and the programme's length
         for value in (19, 101):
             _refused(model, sent, 0, brightness, value)

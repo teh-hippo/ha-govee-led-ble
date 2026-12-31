@@ -1,9 +1,15 @@
-"""How long each lamp gives an upload's answer."""
+"""How long each lamp gives an answer."""
 
 import pytest
 
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.upload_terms import AfterLastPacket, FromFirstPacket
+from custom_components.ha_govee_led_ble.models.vocab import Read
+from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX
+from custom_components.ha_govee_led_ble.runtime.device import Device
+from custom_components.ha_govee_led_ble.runtime.exchange import Exchange
+from custom_components.ha_govee_led_ble.runtime.intents import Query
+from tests.fake_lamp import ADDRESS, Domain, heard
 from tests.identified import resolve_for
 
 NEWER = AfterLastPacket(seconds=6.0, packets=100)
@@ -27,6 +33,34 @@ def test_every_rule_set_of_every_lamp_states_its_deadline(sku: str) -> None:
     )
 
 
-@pytest.mark.parametrize(("firmware", "deadline"), [("1.03.00", OLDER), ("1.03.01", NEWER)])
-def test_h6102_deadline_follows_its_firmware(firmware: str, deadline: object) -> None:
-    assert resolve_for(MODELS["H6102"], firmware=firmware, hardware="1.00.00").upload_deadline == deadline
+@pytest.mark.parametrize("sku", MODELS)
+def test_every_rule_set_of_every_lamp_gives_a_read_its_page_s_wait(sku: str) -> None:
+    assert {variant.pacing.read for variant in MODELS[sku].variants} == ({3.0, 6.0} if sku == "H6102" else {6.0})
+
+
+@pytest.mark.parametrize(("firmware", "deadline", "read"), [("1.03.00", OLDER, 3.0), ("1.03.01", NEWER, 6.0)])
+def test_h6102_waits_follow_its_firmware(firmware: str, deadline: object, read: float) -> None:
+    model = resolve_for(MODELS["H6102"], firmware=firmware, hardware="1.00.00")
+    assert (model.upload_deadline, model.pacing.read) == (deadline, read)
+
+
+@pytest.mark.parametrize("lamp", ["H6102"], indirect=True)
+@pytest.mark.parametrize(("firmware", "seconds"), [(b"1.03.00", 3.0), (b"1.03.01", 6.0)])
+async def test_h6102_is_given_its_firmware_s_wait_once_known(hass, lamp, monkeypatch, firmware, seconds) -> None:
+    lamp.versions[Domain.firmware] = firmware
+    waits, send = [], Exchange.send
+
+    async def noted(self, frames, wait, **terms):
+        if frames[0][0] == QUERY_PREFIX:
+            waits.append(wait)
+        return await send(self, frames, wait, **terms)
+
+    monkeypatch.setattr(Exchange, "send", noted)
+    device = heard(Device(hass, ADDRESS, MODELS["H6102"]))
+    device.link.hold = True
+    await device.refresh()
+    assert waits[0] == 6.0  # its firmware is not known yet
+    waits.clear()
+    await device.commands.read([Query(Read.FIRMWARE), Query(Read.POWER)])
+    assert waits == [seconds, seconds]
+    await device.link.release()
