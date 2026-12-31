@@ -261,3 +261,12 @@ async def test_movie_preserves_edges_and_confirms_scalar_separately(lamp, setup_
     lamp.written.clear()
     assert not await device.submit(compile_content(model, {**content, "mode": "game"}).intent)
     assert not any(packet[:3] == bytes.fromhex("33a902") for packet in lamp.written)
+
+
+@pytest.mark.parametrize("flags", [0, 1])
+def test_a_switch_notice_leaves_power_to_the_poll(flags: int) -> None:
+    notice = frame(0xEE, 0x30, 1, flags)
+    ignored = decode(resolve_for(MODELS["H605C"]), notice)
+    assert isinstance(ignored, Reply) and not ignored.fields
+    reply = decode(resolve_for(MODELS["H6099"]), notice)
+    assert isinstance(reply, Reply) and reply.fields["power"] is bool(flags)
