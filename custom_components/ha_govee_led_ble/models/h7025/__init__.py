@@ -32,7 +32,7 @@ DIY_SLOTS = (1, 240)
 hardware = as_reported
 protocols = ("1/1",)
 name_chosen = False
-identity_reads = connect_reads(versions=(), query="configured_strings")
+identity_reads = connect_reads(versions=())
 connection = Connection(
     addresses=Addresses(
         service="00010203-0405-0607-0809-0a0b0c0d1910",
@@ -84,25 +84,10 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     colour = white_swatch_sent_as_kelvin(
         send_section_rgb_and_kelvin, white.kelvin, read=colour_from_section_pages, agrees=white_or_its_reported_rgb
     )
-    # Any reported count lays out the bulbs, up to the 56 that one colour command can address.
-    installation = via.strings(
-        (1, 2),
-        bulbs=15,
-        nominal=15,
-        reported=range(1, 128),
-        physical_limit=56,
-        odd_count=None,
-        title="number_of_light_strings",
-        visible_default=True,
-        enabled_default=True,
-        reported_in=Read.CONFIGURED_STRINGS,
-        writer=via.configured_strings,
-        confirm=Read.CONFIGURED_STRINGS,
-    )
-    bulbs = installation.lights
+    bulbs = 15
 
     yield spec.layout(lights=bulbs)
-    yield spec.colour_pieces((bulbs.count or 0) if read.configured else 0)
+    yield spec.colour_pieces(bulbs)
     yield spec.layer_limits(
         effects=None,
         scenes=LayerCounts(layers=5, colours=7, brightness_patterns=3),
@@ -110,7 +95,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         blank=BLANK_LAYER,
         fill_patterns=FILL_PATTERNS,
         move_distance=MOVE_DISTANCE,
-        editor_lights=bulbs.count,
+        editor_lights=bulbs,
         brightness_orders=(
             "Brightest-Darkest",
             "Brightest-Darkest-Brightest",
@@ -126,7 +111,6 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             ("Based on Segment, Color gradient", ("Forward", "Backward")),
         ),
     )
-    yield spec.settings(installation)
     yield spec.light(
         power=via.power,
         brightness=via.percent(confirm=read.brightness),
@@ -139,7 +123,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         combined_power_is_on=read.not_zero,
     )
     yield spec.sections(
-        bulbs.groups(1, limit=56, round_up=True, fewest=0),
+        bulbs,
         rgb=colour,
         white=white,
         brightness=via.set_section_levels,
