@@ -369,7 +369,7 @@ async def test_bluetooth_discovery_loads_the_listed_or_name_chosen_controller(ha
 @pytest.mark.parametrize(
     "lamp", [replace(lamp_for("H6181"), advertised={0x8803: bytes.fromhex("ec000a01")})], indirect=True
 )
-async def test_a_held_link_stops_commands_when_an_unlisted_pair_is_advertised(hass, lamp, setup_entry) -> None:
+async def test_an_open_link_stops_commands_when_an_unlisted_pair_is_advertised(hass, lamp, setup_entry) -> None:
     entry = await setup_entry("H6181")
     assert entry.state is ConfigEntryState.LOADED
     (light,) = (state.entity_id for state in hass.states.async_all("light"))

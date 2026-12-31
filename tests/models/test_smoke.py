@@ -97,7 +97,7 @@ async def test_an_unlisted_mode_leaves_only_the_mode_unknown(hass, setup_entry, 
     assert state is not None and state.state == STATE_ON
     assert state.attributes["color_mode"] in (ColorMode.UNKNOWN, ColorMode.BRIGHTNESS, ColorMode.ONOFF)
     assert state.attributes.get("effect") is None and state.attributes.get("segment_colors") is None
-    await _reconnect(hass, entry)
+    lamp.clients[-1].notify(frame(0xAA, 0x05, UNLISTED_MODE))
     issue = ir.async_get(hass).async_get_issue(DOMAIN, f"unexpected_messages_{entry.entry_id}")
     assert issue is not None and issue.translation_placeholders is not None
     assert issue.translation_placeholders["messages"] == "mode 0x7b"

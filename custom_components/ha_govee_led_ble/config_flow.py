@@ -70,13 +70,6 @@ class GoveeConfigFlow(ConfigFlow, domain=DOMAIN):
     def async_get_options_flow(_config_entry: ConfigEntry) -> GoveeOptionsFlow:
         return GoveeOptionsFlow()
 
-    @classmethod
-    @callback
-    def async_supports_options_flow(cls, config_entry: ConfigEntry) -> bool:
-        """Every option is about effects."""
-        sku = resolve_model(config_entry.data.get(CONF_MODEL))
-        return sku is not None and bool(every_category(MODELS[sku]))
-
     async def _advertisement_error(self, address: str, model: str) -> str | None:
         identity = Identity(MODELS[model])
         info = await async_identify(self.hass, address, identity)

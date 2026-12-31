@@ -21,13 +21,6 @@ class Unexpected:
     reportable: bool = False  # the lamp did something this model should cover
 
 
-@dataclass
-class Seen:
-    first_connection: int
-    last_connection: int
-    count: int = 1
-
-
 def kind(frame: bytes) -> str:
     """What a frame is about: a mode reply is about that mode, so another mode never stands in for it."""
     if frame.startswith(MODE_REPLY):
@@ -115,27 +108,23 @@ class UnexpectedMessages:
     """Counts what a light sent unexpectedly since setup.  Reading the same message later clears it."""
 
     def __init__(self) -> None:
-        self.seen: dict[Unexpected, Seen] = {}
+        self.seen: dict[Unexpected, int] = {}
 
-    def note(
-        self, model: Resolved, frame: bytes, combined: bytes, connection: int, *, decoded: bool
-    ) -> Unexpected | None:
+    def note(self, model: Resolved, frame: bytes, combined: bytes, *, decoded: bool) -> Unexpected | None:
         """Sort what just arrived; `combined` is the whole combined reply a frame completed."""
         if combined:
             found = explain_combined(model, combined)
         else:  # a mode can be read by name while the rest of it is not
             found = explain(model, frame) if not decoded or frame.startswith(MODE_REPLY) else None
         if found is not None:
-            self.add(found, connection)
+            self.add(found)
         elif decoded:
             self.clear(combined_kinds(combined) if combined else {kind(frame)})
         return found
 
-    def add(self, found: Unexpected, connection: int) -> None:
-        if (seen := self.seen.get(found)) is not None:
-            seen.last_connection, seen.count = connection, seen.count + 1
-        elif len(self.seen) < _LIMIT:
-            self.seen[found] = Seen(connection, connection)
+    def add(self, found: Unexpected) -> None:
+        if found in self.seen or len(self.seen) < _LIMIT:
+            self.seen[found] = self.seen.get(found, 0) + 1
 
     def clear(self, read: set[str]) -> None:
         for found in [found for found in self.seen if found.message in read]:
@@ -143,9 +132,5 @@ class UnexpectedMessages:
 
     @property
     def reportable(self) -> frozenset[Unexpected]:
-        """What the model should cover, seen on more than one connection so that one bad moment does not count."""
-        return frozenset(
-            found
-            for found, seen in self.seen.items()
-            if found.reportable and seen.first_connection != seen.last_connection
-        )
+        """What the model should cover, seen more than once so that one bad moment does not count."""
+        return frozenset(found for found, count in self.seen.items() if found.reportable and count > 1)

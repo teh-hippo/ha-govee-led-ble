@@ -383,7 +383,7 @@
     "step": {
       "init": {
         "title": "Device options",
-        "description": "Choose whether to register the shared Effect Studio panel and, when available, which categories appear in the Studio and on the light entity.",
+        "description": "Choose whether to register the shared Effect Studio panel and which categories appear in the Studio and on the light entity.",
         "data": {
           "register_effect_studio": "Register Effect Studio panel",
           "scenes": "Scenes",

@@ -240,7 +240,7 @@ async def test_failed_reconnect_translates_service_and_poll_errors_cleanly(
         await hass.services.async_call("light", "turn_on", {"entity_id": ENTITY}, blocking=True)
     assert not isinstance(err.value, ServiceValidationError)
 
-    async_fire_time_changed(hass, utcnow() + timedelta(seconds=MODEL.pacing.poll + 1))
+    async_fire_time_changed(hass, utcnow() + timedelta(seconds=31))
     await hass.async_block_till_done()
     state = hass.states.get(ENTITY)
     assert state is not None and state.state != STATE_UNAVAILABLE  # the lamp is still in range

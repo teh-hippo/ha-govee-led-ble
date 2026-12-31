@@ -202,7 +202,7 @@ async def _paint_during_expansion(hass, lamp, number_id: str) -> None:
 
 
 @pytest.mark.parametrize("lamp", [COUNTED_LAMP], indirect=True)
-async def test_light_count_number_updates_segments_live_without_dropping_hold(hass, setup_entry, lamp) -> None:
+async def test_light_count_number_updates_segments_live_on_the_same_connection(hass, setup_entry, lamp) -> None:
     lamp.power = True
     entry = await setup_entry(
         govee_entry(

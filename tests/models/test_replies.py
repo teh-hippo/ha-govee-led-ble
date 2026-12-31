@@ -1480,15 +1480,15 @@ def test_corrected_music_commands(sku: str, mode: str, sent: str) -> None:
 def test_an_unknown_mode_is_reported_however_the_lamp_sends_it(sku: str) -> None:
     model, bulk, messages = _current(sku), BulkAssembly(), UnexpectedMessages()
 
-    def receive(mode: int, connection: int) -> None:
+    def receive(mode: int) -> None:
         single = [frame(0xAA, 0x05, mode, 1)]
         for sent in single if sku == "H6117" else bulk_frames(bytes((5, 3, mode, 1, 0))):
             decoded = decode(model, sent, bulk) is not None
-            messages.note(model, sent, bulk.take(), connection, decoded=decoded)
+            messages.note(model, sent, bulk.take(), decoded=decoded)
 
-    for connection in (1, 2):
-        receive(0x7B, connection)
-        receive(0x04, connection)  # another mode read in between does not hide it
+    for _ in range(2):
+        receive(0x7B)
+        receive(0x04)  # another mode read in between does not hide it
     assert {found.message for found in messages.reportable} == {"mode 0x7b"}
 
 
@@ -1498,7 +1498,7 @@ def test_day_sync_is_a_named_mode_and_not_unexpected(sku: str) -> None:
     sent = [frame(0xAA, 0x05, 0xF0)] if sku != "H1771" else bulk_frames(bytes((5, 2, 0xF0, 0)))
     events = [decode(model, each, bulk) for each in sent]
     for each, event in zip(sent, events, strict=True):
-        messages.note(model, each, bulk.take(), 1, decoded=event is not None)
+        messages.note(model, each, bulk.take(), decoded=event is not None)
     assert [event.fields["mode"] for event in events if isinstance(event, Reply)] == [DAY_SYNC]
     assert not messages.reportable
 

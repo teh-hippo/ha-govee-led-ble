@@ -388,7 +388,7 @@ async def test_a_failed_check_after_setup_leaves_the_light_usable(hass, setup_en
 
     lamp.fail.clear()
     before = len(lamp.clients)
-    async_fire_time_changed(hass, utcnow() + timedelta(seconds=MODEL.pacing.poll + 1))
+    async_fire_time_changed(hass, utcnow() + timedelta(seconds=31))
     await hass.async_block_till_done()
     assert len(lamp.clients) > before and lamp.clients[-1].connected  # the routine poll keeps trying
     mark = len(lamp.written)

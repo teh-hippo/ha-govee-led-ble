@@ -77,7 +77,7 @@ never saved as a static colour.  [`runtime/unexpected.py`](../custom_components/
 
 | What arrived | Diagnostics | Repair notice |
 |---|---|---|
-| A mode the model does not describe, or a message it describes but cannot read | Yes | Once seen on two connections |
+| A mode the model does not describe, or a message it describes but cannot read | Yes | Once seen twice |
 | A message the model does not describe, such as a timer set elsewhere | Yes | No |
 | A damaged frame | Yes | No |
 
@@ -294,7 +294,7 @@ model.  A lamp's scenes come from its own `scenes.json`.  A new editor or contro
 
 ## 6. Polling and other decisions
 
-- **The connection stays open,** and a lost one is opened again.  The lamp states how often to read each value, today power every 2 s,
+- **The connection stays open,** and a lost one is opened again, less often while that keeps failing.  The lamp states how often to read each value, today power every 2 s,
   brightness and mode every 15 s, and section pages every 60 s.  The power read keeps the link active.  The extra reads let Home Assistant follow a wired remote.
 - State reads yield to queued requests between exchanges; identity reads never do.  A write in progress is not interrupted.
 - **Availability:** setup needs a successful check.  Afterwards a check that cannot reach the lamp is skipped and the

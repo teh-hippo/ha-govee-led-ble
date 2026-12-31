@@ -800,7 +800,7 @@ def _variable_sections():
     return replace(FAST, describe=describe)
 
 
-async def test_queued_segment_rechecks_geometry_on_a_held_link(hass, lamp) -> None:
+async def test_queued_segment_rechecks_geometry_on_an_open_link(hass, lamp) -> None:
     device = heard(Device(hass, ADDRESS, paced(_variable_sections(), SLOW.pacing)))
     try:
         await device.refresh()
@@ -1452,7 +1452,7 @@ async def test_bar_mask_guard_and_paired_kelvin_freshness_coexist(hass) -> None:
     await device.link.release()
 
 
-async def test_a_held_poll_reads_power_until_power_changes_outside(hass, lamp) -> None:
+async def test_a_poll_reads_power_until_power_changes_outside(hass, lamp) -> None:
     device = heard(Device(hass, ADDRESS, SLOW))
     await device.refresh()
     lamp.written.clear()
@@ -1496,7 +1496,7 @@ async def test_a_power_heartbeat_reads_the_mode_alone_after_power_changes_outsid
 
 
 @COMBINED_LAMP
-async def test_held_poll_refreshes_external_changes_for_combined_parts(hass, lamp) -> None:
+async def test_a_poll_refreshes_external_changes_for_combined_parts(hass, lamp) -> None:
     model = paced(COMBINED_PARTS, replace(COMBINED_PARTS.pacing, state_poll=0, segment_poll=0))
     device = heard(Device(hass, ADDRESS, model))
     await device.refresh()
@@ -1511,7 +1511,7 @@ async def test_held_poll_refreshes_external_changes_for_combined_parts(hass, lam
     await device.link.release()
 
 
-async def test_a_held_poll_reads_the_segment_pages_when_their_clock_comes_round(hass, lamp) -> None:
+async def test_a_poll_reads_the_segment_pages_when_their_clock_comes_round(hass, lamp) -> None:
     clock = 0.2
     device = heard(Device(hass, ADDRESS, paced(SLOW, replace(SLOW.pacing, segment_poll=clock))))
     await device.refresh()
@@ -2124,7 +2124,7 @@ async def test_later_reply_confirms_a_request_whose_evidence_was_lost(device, la
 
 
 @pytest.mark.parametrize("arrives", [True, False])
-async def test_a_held_link_survives_a_late_or_missing_acknowledgement(hass, lamp, arrives) -> None:
+async def test_the_link_survives_a_late_or_missing_acknowledgement(hass, lamp, arrives) -> None:
     device = heard(Device(hass, ADDRESS, SLOW))
     await device.refresh()
     late = SLOW.pacing.reply * 2
@@ -2186,7 +2186,7 @@ async def test_a_late_read_reply_cannot_answer_the_next_poll(hass, lamp, monkeyp
 
 @pytest.mark.parametrize("late", [False, True], ids=["missing", "late"])
 @pytest.mark.parametrize("during", ["reply", "settlement"])
-async def test_power_runs_before_a_held_poll_retries(hass, lamp, monkeypatch, late, during) -> None:
+async def test_power_runs_before_a_poll_retries(hass, lamp, monkeypatch, late, during) -> None:
     device = heard(Device(hass, ADDRESS, FAST))
     lamp.power = False
     try:
@@ -2235,7 +2235,7 @@ async def test_power_runs_before_a_held_poll_retries(hass, lamp, monkeypatch, la
         await device.link.release()
 
 
-async def test_an_unconfirmed_write_on_a_held_link_reads_everything_at_the_next_poll(hass, lamp) -> None:
+async def test_an_unconfirmed_write_reads_everything_at_the_next_poll(hass, lamp) -> None:
     device = heard(Device(hass, ADDRESS, SLOW))
     await device.refresh()
     lamp.ignore_writes = True
@@ -2288,6 +2288,17 @@ async def test_an_answer_owed_on_a_released_link_does_not_delay_the_next(hass, l
     assert len(lamp.clients) == 2
     assert loop.time() - started < pacing.reply / 2  # no wait for an answer the closed link can never bring
     await device.link.release()
+
+
+async def test_a_poll_asks_again_for_identity_missing_on_an_open_link(device, lamp) -> None:
+    await device.refresh()
+    device.identity.firmware = None
+    lamp.written.clear()
+
+    await device.refresh()
+
+    assert not device.identity.missing and len(lamp.clients) == 1
+    assert queries(lamp, Domain.colour_mode) == 1
 
 
 async def test_a_command_refused_on_a_new_link_still_reads_the_state(hass, device, lamp) -> None:
@@ -2449,7 +2460,7 @@ async def test_dynamic_sections_keep_factory_count_below_section_product(hass, l
 
 
 @COUNTED_LAMP
-async def test_cancelled_installed_count_read_retires_the_held_subscription(hass, lamp, monkeypatch) -> None:
+async def test_cancelled_installed_count_read_retires_the_subscription(hass, lamp, monkeypatch) -> None:
     device = heard(Device(hass, ADDRESS, COUNTED))
     try:
         await device.refresh()
@@ -2480,7 +2491,7 @@ async def test_cancelled_installed_count_read_retires_the_held_subscription(hass
 
 
 @COUNTED_LAMP
-async def test_queued_masks_use_the_confirmed_calibration_on_a_held_link(hass, lamp) -> None:
+async def test_queued_masks_use_the_confirmed_calibration_on_an_open_link(hass, lamp) -> None:
     device = heard(Device(hass, ADDRESS, COUNTED))
     try:
         await device.refresh()

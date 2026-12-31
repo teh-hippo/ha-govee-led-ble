@@ -16,7 +16,6 @@ async_get_config_entry_diagnostics  # diagnostics.py
 GoveeConfigFlow  # config_flow.py, found through manifest config_flow: true
 _.VERSION  # config_flow.py
 _.async_get_options_flow  # config_flow.py
-_.async_supports_options_flow  # config_flow.py
 _.async_step_bluetooth  # config_flow.py
 _.async_step_user  # config_flow.py
 _.async_step_reconfigure  # config_flow.py
