@@ -71,6 +71,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         agrees=white_or_its_reported_rgb,
     )
     lights = 15
+    # docs/anomalies.md#h618a-sends-four-sections-per-page
     four_per_page = unit.protocol == "3/1" and unit.hardware.one_of("3.08.01") and unit.firmware.one_of("1.00.11")
 
     yield spec.layout(lights=lights)

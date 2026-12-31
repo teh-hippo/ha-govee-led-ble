@@ -57,6 +57,7 @@ A model is done only when all of these hold for every listed protocol ID, firmwa
 Name every item that does not hold.  A recorded gap is still a gap.
 When a link is hard to find, keep tracing or prove the route unreachable in the reference.
 Only [reference code](../../../docs/evidence.md#reference-code-that-counts) proves an item, not tests, captures or hardware.
+The only exceptions are the owner's approved [anomalies](../../../docs/anomalies.md).
 
 ## Compare and act
 
