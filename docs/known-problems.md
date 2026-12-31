@@ -32,7 +32,7 @@ For changes to existing installations, see [upgrade compatibility](compatibility
 ## Device and connection limits
 
 - **DreamView:** Home Assistant can manage existing groups but cannot create, clear or delete them.
-  Hold mode can prevent DreamView from connecting to a member.  Release the member's Bluetooth connection first.
+  While Home Assistant is connected to a member, DreamView may be unable to connect to it.  Disable the member's entry in Home Assistant first.
 - **Other controllers:** While a phone or another controller holds a lamp's Bluetooth connection, Home Assistant may be unable to connect.  Close the other connection first.
 - **H6159 and H6182:** Features that require a firmware version stay unavailable until the lamp reports it.
 - **Large uploads:** An upload fails if the lamp does not acknowledge it in the [time its model allows](compatibility.md).  Try again; the next request reconnects.

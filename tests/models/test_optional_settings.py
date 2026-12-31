@@ -6,7 +6,6 @@ import pytest
 from homeassistant.config_entries import ConfigEntryState
 from homeassistant.helpers import entity_registry as er
 
-from custom_components.ha_govee_led_ble.const import CONF_CONNECTION_MODE, CONNECTION_MODE_HOLD
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.status import Read
 from custom_components.ha_govee_led_ble.models.vocab import Control, Register
@@ -44,21 +43,17 @@ async def test_a_silent_setting_does_not_stop_the_light_loading(lamp, setup_entr
 
     assert entry.state is ConfigEntryState.LOADED, entry.reason
     asked = Counter(data for data in lamp.written if data in silent)
-    assert all(count == 1 for count in asked.values())  # none is asked again
+    assert all(count == 2 for count in asked.values())  # each is asked once more
 
 
 @pytest.mark.parametrize("lamp", ["H6099"], indirect=True)
-@pytest.mark.parametrize(("hold", "times"), [(True, 2), (False, 1)], ids=["hold", "release"])
-async def test_only_a_held_link_asks_again_for_a_silent_setting(
-    lamp, setup_entry, quick_reads, hold: bool, times: int
-) -> None:
+async def test_a_silent_setting_is_asked_for_again(lamp, setup_entry, quick_reads) -> None:
     (query,) = frames(lamp.speaks.model, Query(Read.STRIP_DIRECTION))
     lamp.drop = {query[1]: 1}
-    options = {CONF_CONNECTION_MODE: CONNECTION_MODE_HOLD} if hold else {}
 
-    await setup_entry("H6099", options=options)
+    await setup_entry("H6099")
 
-    assert lamp.written.count(query) == times
+    assert lamp.written.count(query) == 2
 
 
 @pytest.mark.parametrize(

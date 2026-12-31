@@ -17,14 +17,11 @@ from homeassistant.util.hass_dict import HassKey
 
 from .const import (
     CONF_ALWAYS_INCLUDE_CUSTOM_EFFECTS,
-    CONF_CONNECTION_MODE,
     CONF_EFFECT_CATEGORIES,
     CONF_MODEL,
     CONF_PREFIX_EFFECT_NAMES,
     CONF_REGISTER_EFFECT_STUDIO,
     CONFIG_ENTRY_VERSION,
-    CONNECTION_MODE_HOLD,
-    CONNECTION_MODE_RELEASE,
     DOMAIN,
 )
 from .effect_names import every_category
@@ -72,6 +69,13 @@ class GoveeConfigFlow(ConfigFlow, domain=DOMAIN):
     @callback
     def async_get_options_flow(_config_entry: ConfigEntry) -> GoveeOptionsFlow:
         return GoveeOptionsFlow()
+
+    @classmethod
+    @callback
+    def async_supports_options_flow(cls, config_entry: ConfigEntry) -> bool:
+        """Every option is about effects."""
+        sku = resolve_model(config_entry.data.get(CONF_MODEL))
+        return sku is not None and bool(every_category(MODELS[sku]))
 
     async def _advertisement_error(self, address: str, model: str) -> str | None:
         identity = Identity(MODELS[model])
@@ -199,30 +203,22 @@ class GoveeOptionsFlow(OptionsFlowWithReload):
         supported = every_category(model)
         current = self.config_entry.options
         if user_input is not None:
-            options = dict(current)
-            options[CONF_CONNECTION_MODE] = user_input[CONF_CONNECTION_MODE]
-            if supported:
-                options[CONF_REGISTER_EFFECT_STUDIO] = user_input[CONF_REGISTER_EFFECT_STUDIO]
-                options[CONF_EFFECT_CATEGORIES] = [category for category in supported if user_input[category]]
-                options[CONF_PREFIX_EFFECT_NAMES] = user_input[CONF_PREFIX_EFFECT_NAMES]
-                options[CONF_ALWAYS_INCLUDE_CUSTOM_EFFECTS] = user_input[CONF_ALWAYS_INCLUDE_CUSTOM_EFFECTS]
+            options = {
+                **current,
+                CONF_REGISTER_EFFECT_STUDIO: user_input[CONF_REGISTER_EFFECT_STUDIO],
+                CONF_EFFECT_CATEGORIES: [category for category in supported if user_input[category]],
+                CONF_PREFIX_EFFECT_NAMES: user_input[CONF_PREFIX_EFFECT_NAMES],
+                CONF_ALWAYS_INCLUDE_CUSTOM_EFFECTS: user_input[CONF_ALWAYS_INCLUDE_CUSTOM_EFFECTS],
+            }
             return self.async_create_entry(data=options)
         selected = current.get(CONF_EFFECT_CATEGORIES, list(supported))
-        modes = {CONNECTION_MODE_RELEASE: "Release", CONNECTION_MODE_HOLD: "Hold"}
-        schema: dict[Any, Any] = {
-            vol.Required(CONF_CONNECTION_MODE, default=current.get(CONF_CONNECTION_MODE, CONNECTION_MODE_RELEASE)): (
-                vol.In(modes)
-            )
-        }
-        if supported:
-            schema[
-                vol.Required(CONF_REGISTER_EFFECT_STUDIO, default=current.get(CONF_REGISTER_EFFECT_STUDIO, True))
-            ] = bool
-            schema |= {vol.Required(category, default=category in selected): bool for category in supported}
-            schema[vol.Required(CONF_PREFIX_EFFECT_NAMES, default=current.get(CONF_PREFIX_EFFECT_NAMES, False))] = bool
-            schema[
-                vol.Required(
-                    CONF_ALWAYS_INCLUDE_CUSTOM_EFFECTS, default=current.get(CONF_ALWAYS_INCLUDE_CUSTOM_EFFECTS, False)
-                )
-            ] = bool
+
+        def switch(name: str, default: bool) -> dict[Any, Any]:
+            return {vol.Required(name, default=default): bool}
+
+        schema = switch(CONF_REGISTER_EFFECT_STUDIO, current.get(CONF_REGISTER_EFFECT_STUDIO, True))
+        for category in supported:
+            schema |= switch(category, category in selected)
+        schema |= switch(CONF_PREFIX_EFFECT_NAMES, current.get(CONF_PREFIX_EFFECT_NAMES, False))
+        schema |= switch(CONF_ALWAYS_INCLUDE_CUSTOM_EFFECTS, current.get(CONF_ALWAYS_INCLUDE_CUSTOM_EFFECTS, False))
         return self.async_show_form(step_id="init", data_schema=vol.Schema(schema))

@@ -13,9 +13,7 @@ from homeassistant.util.hass_dict import HassKey
 
 from .const import (
     CONF_ALWAYS_INCLUDE_CUSTOM_EFFECTS,
-    CONF_CONNECTION_MODE,
     CONF_PREFIX_EFFECT_NAMES,
-    CONNECTION_MODE_HOLD,
     DOMAIN,
 )
 from .defaults import get_defaults
@@ -33,15 +31,7 @@ from .runtime.intents import Intent
 from .studio import get_studio
 
 _LOGGER = logging.getLogger(__name__)
-_RELEASE_POLL = timedelta(seconds=30)  # release mode connects for each poll, so polls are sparse
 ENCRYPTION_LATCHES: HassKey[dict[str, EncryptionLatch]] = HassKey(f"{DOMAIN}_encryption")
-
-
-def _poll(model: Product, hold: bool) -> timedelta | None:
-    """A lamp reports few outside changes itself, so the poll is how HA sees them; a held poll keeps the link busy."""
-    if not model.identity_reads and not model.connection.bulk_connect and not any(m.reports for m in model.variants):
-        return None
-    return timedelta(seconds=model.pacing.hold_poll) if hold else _RELEASE_POLL
 
 
 class GoveeCoordinator(DataUpdateCoordinator[None]):
@@ -52,7 +42,8 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
             config_entry=entry,
             name=model.sku,
             always_update=True,
-            update_interval=_poll(model, entry.options.get(CONF_CONNECTION_MODE) == CONNECTION_MODE_HOLD),
+            # A lamp reports few outside changes itself, so the poll is how HA sees them; it also keeps the link busy.
+            update_interval=timedelta(seconds=model.pacing.poll),
         )
         assert entry.unique_id is not None
         self.address = entry.unique_id
@@ -67,7 +58,6 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
         self._base: Resolved | None = None
         self._resolved: Resolved | None = None
         self._protocol_id: ProtocolId | None = None
-        self.device.link.hold = entry.options.get(CONF_CONNECTION_MODE) == CONNECTION_MODE_HOLD
         options = entry.options
         self._options = options
         self._prefix = options.get(CONF_PREFIX_EFFECT_NAMES) is True
@@ -280,9 +270,8 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
 
     @callback
     def _lost(self) -> None:
-        """A held link stays held: reconnect through the routine refresh, which also catches up on state."""
-        if self.device.link.hold:
-            self.hass.async_create_task(self.async_request_refresh(), "govee reconnect")
+        """Reconnect through the routine refresh, which also catches up on state."""
+        self.hass.async_create_task(self.async_request_refresh(), "govee reconnect")
 
     @callback
     def _seen(self, info: bluetooth.BluetoothServiceInfoBleak, _change: bluetooth.BluetoothChange) -> None:

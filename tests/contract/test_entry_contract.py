@@ -39,7 +39,7 @@ def _lamp_in_range(lamp) -> None:
 
 async def test_current_entry_and_registry_rows_load_unchanged(hass, setup_entry) -> None:
     """An entry from an earlier release and the light row it created keep their ids; nothing else is created."""
-    entry = govee_entry(MODEL.sku, options={"register_effect_studio": True, "connection_mode": "hold"})
+    entry = govee_entry(MODEL.sku, options={"register_effect_studio": True})
     entry.add_to_hass(hass)
     registry = er.async_get(hass)
     registry.async_get_or_create(
@@ -51,8 +51,7 @@ async def test_current_entry_and_registry_rows_load_unchanged(hass, setup_entry)
     assert entry.state is ConfigEntryState.LOADED
     assert (entry.version, entry.minor_version, entry.title) == (8, 1, "Govee HRGBIC")
     assert entry.data == {"model": "HRGBIC"}
-    assert entry.options == {"register_effect_studio": True, "connection_mode": "hold"}
-    assert entry.runtime_data.device.link.hold
+    assert entry.options == {"register_effect_studio": True}
     rows = er.async_entries_for_config_entry(registry, entry.entry_id)
     assert [
         (r.entity_id, r.domain, r.unique_id, r.translation_key, r.entity_category, r.disabled_by, r.hidden_by)
@@ -156,11 +155,10 @@ async def test_availability_recovers_when_a_scanner_sees_the_lamp_again(hass, se
     assert hass.states.get(ENTITY).state != "unavailable"
 
 
-@pytest.mark.parametrize(("mode", "seconds"), [("release", 30), ("hold", MODEL.pacing.hold_poll)])
-async def test_the_poll_follows_the_connection_mode(hass, setup_entry, lamp, mode, seconds) -> None:
-    entry = await setup_entry(MODEL.sku, options={"register_effect_studio": True, "connection_mode": mode})
+async def test_the_poll_follows_the_model(setup_entry, lamp) -> None:
+    entry = await setup_entry(MODEL.sku)
 
-    assert entry.runtime_data.update_interval.total_seconds() == seconds
+    assert entry.runtime_data.update_interval.total_seconds() == MODEL.pacing.poll
 
 
 async def test_setup_reports_a_lamp_that_has_not_been_seen(setup_entry, lamp) -> None:
@@ -191,8 +189,8 @@ async def test_a_lamp_out_of_range_is_not_connected_to(hass, setup_entry, lamp, 
     assert sum("seen again" in message for message in caplog.messages) == 1
 
 
-async def test_a_held_link_reconnects_when_the_lamp_ends_it(hass, setup_entry, lamp) -> None:
-    entry = await setup_entry(MODEL.sku, options={"register_effect_studio": True, "connection_mode": "hold"})
+async def test_a_link_reconnects_when_the_lamp_ends_it(hass, setup_entry, lamp) -> None:
+    entry = await setup_entry(MODEL.sku)
     client = lamp.clients[-1]
 
     client.lost(client)
@@ -403,17 +401,12 @@ async def test_lamp_without_effects_skips_studio(hass, lamp) -> None:
     assert result["type"] is FlowResultType.CREATE_ENTRY
     entry = result["result"]
     assert entry.options == {}
-    form = await hass.config_entries.options.async_init(entry.entry_id)
-    defaults = {str(key): key.default() for key in form["data_schema"].schema}
-    assert defaults == {"connection_mode": "release"}
-    await hass.config_entries.options.async_configure(form["flow_id"], {"connection_mode": "hold"})
-    await hass.async_block_till_done()
-    assert entry.options == {"connection_mode": "hold"}
+    assert not entry.supports_options
     await hass.config_entries.async_unload(entry.entry_id)
 
 
 async def test_correcting_model_drops_only_effect_preferences(hass, setup_entry) -> None:
-    options = {"connection_mode": "release", "effect_categories": ["scenes"], "prefix_effect_names": True}
+    options = {"register_effect_studio": False, "effect_categories": ["scenes"], "prefix_effect_names": True}
     entry = await setup_entry("HPART", options=options)
     flow = await hass.config_entries.flow.async_init(
         DOMAIN, context={"source": "reconfigure", "entry_id": entry.entry_id}
@@ -425,7 +418,7 @@ async def test_correcting_model_drops_only_effect_preferences(hass, setup_entry)
     await hass.async_block_till_done()
     assert result["reason"] == "reconfigure_successful"
     assert entry.data == {"model": MODEL.sku}
-    assert entry.options == {"connection_mode": "release"}
+    assert entry.options == {"register_effect_studio": False}
 
 
 async def test_reconfiguring_to_the_same_model_keeps_the_effect_options(hass, setup_entry) -> None:
@@ -442,19 +435,17 @@ async def test_reconfiguring_to_the_same_model_keeps_the_effect_options(hass, se
     assert entry.options == options
 
 
-async def test_options_offer_release_by_default_and_keep_their_keys(hass, setup_entry) -> None:
+async def test_options_keep_their_keys(hass, setup_entry) -> None:
     entry = await setup_entry(MODEL.sku, options={"keep_me": 1})
 
     form = await hass.config_entries.options.async_init(entry.entry_id)
     assert form["step_id"] == "init"
     defaults = {str(key): key.default() for key in form["data_schema"].schema}
-    assert defaults["connection_mode"] == "release"
     result = await hass.config_entries.options.async_configure(form["flow_id"], defaults | {"reactive": False})
     await hass.async_block_till_done()
 
     assert entry.options == {
         "keep_me": 1,
-        "connection_mode": "release",
         "register_effect_studio": True,
         "effect_categories": ["scenes", "effects", "multi_layered", "advanced"],
         "prefix_effect_names": False,

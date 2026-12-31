@@ -83,12 +83,13 @@ Hide it just for yourself in your Home Assistant profile.
 
 Open **Settings → Devices & services → Govee LED BLE → Configure** to change a light's options.
 
-- **Release** (default) disconnects after use and polls every 30 seconds.  **Hold** normally polls every two seconds
-  and can prevent another controller connecting.  Not every poll reads every setting.
-  A reconnect reads the light's state; some external changes are only visible after that read.
 - Choose the available effect categories for Studio and the light's picker.
   **Prefix effects** adds the category to names.  Update automations that use those names.
   **Always include my custom effects** keeps compatible saved items visible regardless of category.
+
+Home Assistant stays connected to each light, using one connection slot on its adapter or proxy, and checks it every two seconds.
+While it is connected, the vendor's app may be unable to connect.  To use the app, disable the light's entry in Home Assistant first.
+Some settings changed outside Home Assistant only show after it reconnects.
 
 Use **Reconfigure** to correct the model.  Changing model removes model-specific effect options.
 To remove a light, open its entry's menu under **Devices & services**, choose **Delete** and confirm.

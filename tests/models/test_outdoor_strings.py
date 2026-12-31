@@ -8,7 +8,7 @@ import pytest
 from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 
-from custom_components.ha_govee_led_ble.const import CONF_CONNECTION_MODE, CONNECTION_MODE_HOLD, DOMAIN, address_id
+from custom_components.ha_govee_led_ble.const import DOMAIN, address_id
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.content import Item
 from custom_components.ha_govee_led_ble.effects.templates import layered_template
@@ -104,7 +104,7 @@ def test_ribbon_starts_in_the_editor_colours_and_speed(sku: str) -> None:
 
 @pytest.mark.parametrize("lamp", ["H705A"], indirect=True)
 async def test_rejected_manual_count_does_not_replace_geometry(setup_entry, lamp, monkeypatch) -> None:
-    entry = await setup_entry("H705A", options={CONF_CONNECTION_MODE: CONNECTION_MODE_HOLD})
+    entry = await setup_entry("H705A")
     original = lamp.handle
 
     def echo_count(client, data):
@@ -124,7 +124,7 @@ async def test_rejected_manual_count_does_not_replace_geometry(setup_entry, lamp
 @pytest.mark.parametrize("count", [0, 3, 4])
 async def test_only_complete_sections_request_pages(setup_entry, lamp, count) -> None:
     lamp.versions[Domain.physical_ic_count] = count.to_bytes(2)
-    entry = await setup_entry(lamp.speaks.model.sku, options={CONF_CONNECTION_MODE: CONNECTION_MODE_HOLD})
+    entry = await setup_entry(lamp.speaks.model.sku)
     assert entry.runtime_data.resolved.lights == count
     assert [packet[2] for packet in lamp.written if packet[:2] == b"\xaa\xa5"] == ([1] if count == 4 else [])
     if count < 4:
@@ -136,7 +136,7 @@ async def test_only_complete_sections_request_pages(setup_entry, lamp, count) ->
 
 @pytest.mark.parametrize("lamp", [replace(lamp_for(sku), lights=120) for sku in ("H705A", "H705F")], indirect=True)
 async def test_reported_length_can_exceed_configurable_strings(setup_entry, lamp) -> None:
-    entry = await setup_entry(lamp.speaks.model.sku, options={CONF_CONNECTION_MODE: CONNECTION_MODE_HOLD})
+    entry = await setup_entry(lamp.speaks.model.sku)
     model = entry.runtime_data.resolved
     assert (model.lights, model.segments) == (120, 30)
     assert frame(0xAA, 0xA5, 8) in lamp.written
@@ -146,7 +146,7 @@ async def test_reported_length_can_exceed_configurable_strings(setup_entry, lamp
 
 @pytest.mark.parametrize("lamp", [replace(lamp_for("H705A"), lights=35)], indirect=True)
 async def test_manual_installation_uses_physical_lights_not_colour_sections(hass, setup_entry, lamp) -> None:
-    entry = await setup_entry("H705A", options={CONF_CONNECTION_MODE: CONNECTION_MODE_HOLD})
+    entry = await setup_entry("H705A")
     select = er.async_get(hass).async_get_entity_id("select", DOMAIN, f"{address_id(ADDRESS)}_configured_strings")
     assert select is not None and hass.states.get(select).state == "2"
     assert entry.runtime_data.resolved.segments == 8
@@ -169,7 +169,7 @@ async def test_manual_installation_uses_physical_lights_not_colour_sections(hass
     "lamp", [replace(lamp_for("H705A"), advertised={0x8803: bytes.fromhex("ec000101")})], indirect=True
 )
 async def test_refresh_installation_reads_new_count_before_section_pages(hass, setup_entry, lamp) -> None:
-    entry = await setup_entry("H705A", options={CONF_CONNECTION_MODE: CONNECTION_MODE_HOLD})
+    entry = await setup_entry("H705A")
     button = er.async_get(hass).async_get_entity_id("button", DOMAIN, f"{address_id(ADDRESS)}_refresh_installation")
     assert button is not None
     with pytest.raises(ValueError, match="no configured strings setting"):
@@ -208,7 +208,7 @@ async def test_bulb_count_select_offers_shipped_sets_and_lays_out_the_reported_c
     hass, setup_entry, lamp, reported, lights
 ) -> None:
     lamp.configured_strings = reported
-    entry = await setup_entry("H7029", options={CONF_CONNECTION_MODE: CONNECTION_MODE_HOLD})
+    entry = await setup_entry("H7029")
     select = er.async_get(hass).async_get_entity_id("select", DOMAIN, f"{address_id(ADDRESS)}_bulb_count")
     assert select is not None and hass.states.get(select).state == "unknown"
     assert hass.states.get(select).attributes["options"] == ["8", "16", "23", "24"]
@@ -230,7 +230,7 @@ def test_strings_lay_out_fifteen_bulbs_for_any_reported_count(sku: str, reported
 async def test_second_string_is_read_before_its_sections(hass, setup_entry, lamp) -> None:
     lamp.configured_strings = 2
     lamp.segments *= 2
-    entry = await setup_entry("H7025", options={CONF_CONNECTION_MODE: CONNECTION_MODE_HOLD})
+    entry = await setup_entry("H7025")
     assert entry.runtime_data.resolved.segments == 30
     asked = [packet[:2] for packet in lamp.written]
     assert asked.index(bytes.fromhex("aa0f")) < asked.index(bytes.fromhex("ac03"))
@@ -761,7 +761,7 @@ async def test_string_count_select_rereads_the_new_geometry(hass, setup_entry, l
     lamp.configured_strings = 2
     lamp.segments *= 2
     lamp.power = True
-    entry = govee_entry(LAMP_SKU, options={CONF_CONNECTION_MODE: CONNECTION_MODE_HOLD})
+    entry = govee_entry(LAMP_SKU)
     entry.add_to_hass(hass)
     registry = er.async_get(hass)
     address = address_id(ADDRESS)
@@ -801,7 +801,7 @@ async def test_string_count_select_rereads_the_new_geometry(hass, setup_entry, l
 
 async def test_queued_mask_and_section_use_confirmed_configured_count(setup_entry, lamp) -> None:
     lamp.power = True
-    entry = await setup_entry(govee_entry(LAMP_SKU, options={CONF_CONNECTION_MODE: CONNECTION_MODE_HOLD}))
+    entry = await setup_entry(govee_entry(LAMP_SKU))
     device: Device = entry.runtime_data.device
     assert await device.submit(SetRegister(Register.CONFIGURED_STRINGS, 1))
     client = lamp.clients[-1]
@@ -898,7 +898,7 @@ async def test_a_string_count_guessed_from_an_odd_count_is_still_written(setup_e
     if reported is not None:
         lamp.versions[Domain.physical_ic_count] = reported.to_bytes(2)
         lamp.segments = lamp.segments[:1] * (expected // 4)
-    entry = await setup_entry(sku, options={CONF_CONNECTION_MODE: CONNECTION_MODE_HOLD})
+    entry = await setup_entry(sku)
     lamp.written.clear()
 
     assert await entry.runtime_data.device.submit(SetRegister(Register.CONFIGURED_STRINGS, chosen))

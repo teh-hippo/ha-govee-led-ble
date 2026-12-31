@@ -15,7 +15,6 @@ from homeassistant.util.dt import utcnow
 from pytest_homeassistant.common import async_fire_time_changed
 from pytest_homeassistant.components.bluetooth import inject_bluetooth_service_info
 
-from custom_components.ha_govee_led_ble.const import CONF_CONNECTION_MODE, CONNECTION_MODE_HOLD
 from custom_components.ha_govee_led_ble.models.vocab import Capability
 from custom_components.ha_govee_led_ble.protocol.encryption_v1 import HANDSHAKE_KEY as V1_HANDSHAKE_KEY
 from custom_components.ha_govee_led_ble.protocol.encryption_v1 import V1_SCHEME, v1_transform
@@ -118,11 +117,11 @@ def _speaks(*, advertised: dict[int, bytes] | None = None, marker: bytes | None 
 async def test_each_connect_follows_the_marker_it_reads(hass, lamp, setup_entry) -> None:
     entry = await setup_entry(MODEL.sku)
     assert entry.state is ConfigEntryState.LOADED
-    lamp.clients[-1].lost(lamp.clients[-1])
-    await hass.async_block_till_done()
 
     lamp.marker = V2_MARKER
     lamp.defer_notifications = True
+    lamp.clients[-1].lost(lamp.clients[-1])
+    await hass.async_block_till_done()
     state = await call(hass, ENTITY, brightness_pct=40)
     assert state.state == STATE_ON
     assert state.attributes["brightness"] == round(40 * 255 / 100)
@@ -134,7 +133,7 @@ async def test_valid_encrypted_reports_apply_while_unauthenticated_and_replayed_
     hass, lamp, setup_entry
 ) -> None:
     lamp.power, lamp.brightness = True, 80
-    await setup_loaded(setup_entry, MODEL, **{CONF_CONNECTION_MODE: CONNECTION_MODE_HOLD})
+    await setup_loaded(setup_entry, MODEL)
 
     client = lamp.clients[-1]
     assert client.cipher is not None
@@ -232,17 +231,16 @@ async def test_failed_reconnect_translates_service_and_poll_errors_cleanly(
     hass, lamp, setup_entry, marker, missing
 ) -> None:
     await setup_loaded(setup_entry, MODEL)
-    lamp.clients[-1].lost(lamp.clients[-1])
-    await hass.async_block_till_done()
-
     lamp.marker = marker
     lamp.missing_light_characteristic = missing
     before = len(lamp.clients)
+    lamp.clients[-1].lost(lamp.clients[-1])
+    await hass.async_block_till_done()
     with pytest.raises(HomeAssistantError) as err:
         await hass.services.async_call("light", "turn_on", {"entity_id": ENTITY}, blocking=True)
     assert not isinstance(err.value, ServiceValidationError)
 
-    async_fire_time_changed(hass, utcnow() + timedelta(seconds=31))
+    async_fire_time_changed(hass, utcnow() + timedelta(seconds=MODEL.pacing.poll + 1))
     await hass.async_block_till_done()
     state = hass.states.get(ENTITY)
     assert state is not None and state.state != STATE_UNAVAILABLE  # the lamp is still in range
@@ -250,12 +248,10 @@ async def test_failed_reconnect_translates_service_and_poll_errors_cleanly(
 
 
 @pytest.mark.parametrize("lamp", [_speaks(advertised=PLAINTEXT_ADV, marker=None)], indirect=True)
-@pytest.mark.parametrize("hold", [True, False], ids=["hold", "release"])
 async def test_encrypted_advertisement_waits_for_plaintext_disconnect_before_reconnecting(
-    hass, lamp, hold: bool, setup_entry
+    hass, lamp, setup_entry
 ) -> None:
-    options = {CONF_CONNECTION_MODE: CONNECTION_MODE_HOLD} if hold else {}
-    await setup_loaded(setup_entry, MODEL, **options)
+    await setup_loaded(setup_entry, MODEL)
     plaintext_client = lamp.clients[-1]
     gate = lamp.disconnect_gate = asyncio.Event()
 
@@ -265,24 +261,21 @@ async def test_encrypted_advertisement_waits_for_plaintext_disconnect_before_rec
         BluetoothServiceInfo(lamp.speaks.name, ADDRESS, -55, ENCRYPTED_ADV, {}, [], "local"),
     )
     await plaintext_client.disconnect_started.wait()
-    if not hold:
-        async_fire_time_changed(hass, utcnow() + timedelta(seconds=MODEL.pacing.idle_release + 1))
-        cancelled = hass.async_create_task(
-            hass.services.async_call("light", "turn_on", {"entity_id": ENTITY, "brightness_pct": 10}, blocking=True)
-        )
-        await asyncio.sleep(0)
-        cancelled.cancel()
-        with pytest.raises(asyncio.CancelledError):
-            await cancelled
-        turn_on = hass.async_create_task(
-            hass.services.async_call("light", "turn_on", {"entity_id": ENTITY, "brightness_pct": 20}, blocking=True)
-        )
-        await asyncio.sleep(0)
+    cancelled = hass.async_create_task(
+        hass.services.async_call("light", "turn_on", {"entity_id": ENTITY, "brightness_pct": 10}, blocking=True)
+    )
+    await asyncio.sleep(0)
+    cancelled.cancel()
+    with pytest.raises(asyncio.CancelledError):
+        await cancelled
+    turn_on = hass.async_create_task(
+        hass.services.async_call("light", "turn_on", {"entity_id": ENTITY, "brightness_pct": 20}, blocking=True)
+    )
+    await asyncio.sleep(0)
     assert len(lamp.clients) == 1
     gate.set()
     lamp.disconnect_gate = None
-    if not hold:
-        await turn_on
+    await turn_on
     await hass.async_block_till_done()
 
     assert not plaintext_client.connected
@@ -310,7 +303,7 @@ async def test_v2_dialect_follows_writer_capacity(
     lamp.max_write_without_response_size = outbound
     lamp.max_notification_size = inbound
     lamp.power, lamp.brightness = True, 80
-    await setup_loaded(setup_entry, MODEL, **{CONF_CONNECTION_MODE: CONNECTION_MODE_HOLD})
+    await setup_loaded(setup_entry, MODEL)
     client = lamp.clients[-1]
     assert client.cipher is not None
     assert [len(packet) for packet in client.raw_written[: len(request_sizes)]] == request_sizes
@@ -352,7 +345,7 @@ async def test_v1_lamps_connect_and_round_trip_encrypted_frames(hass, lamp, spea
 
 @pytest.mark.parametrize("lamp", [_speaks(marker=V2_MARKER)], indirect=True)
 async def test_a_refused_encrypted_packet_is_resent_unchanged(hass, lamp, setup_entry) -> None:
-    await setup_loaded(setup_entry, MODEL, **{CONF_CONNECTION_MODE: CONNECTION_MODE_HOLD})
+    await setup_loaded(setup_entry, MODEL)
     send = FakeClient.write_gatt_char
     refused: list[bytes] = []
 

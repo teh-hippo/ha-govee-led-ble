@@ -350,8 +350,8 @@ async def test_partial_bulk_data_does_not_cross_a_planned_reconnection(hass, lam
     lamp.clients[-1].notify(replies[0])
     assert device.state.value("brightness") == 100
     await device.link.release()
-    async with device.link.session():
-        lamp.clients[-1].notify(replies[1])
+    await device.link.connect()
+    lamp.clients[-1].notify(replies[1])
     assert device.state.value("brightness") == 100
     await device.link.release()
 

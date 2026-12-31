@@ -93,8 +93,7 @@ class Pacing:
     identity_interval: float  # before each identity read; the lamp says how long
     reply: float
     read: float
-    idle_release: float
-    hold_poll: float
+    poll: float
     state_poll: float
     segment_poll: float
     handshake: float
@@ -143,7 +142,7 @@ class ConnectRead:
 
 
 class Clock(StrEnum):
-    """When a held connection's poll reads a value: the clocks are the model's pacing."""
+    """When the poll reads a value: the clocks are the model's pacing."""
 
     EVERY_POLL = "every_poll"
     STATE = "state"  # pacing.state_poll
@@ -152,7 +151,7 @@ class Clock(StrEnum):
 
 @dataclass(frozen=True)
 class PolledRead:
-    """A value kept up to date on a held connection by asking for it again."""
+    """A value kept up to date by asking for it again."""
 
     read: ReadName
     clock: Clock

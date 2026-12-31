@@ -75,6 +75,10 @@ A lamp has 6 s to answer each question, or 3 s on H6102 once it is known to run 
 After an upload is left unanswered, the next request reconnects instead of failing.
 A lamp following a day-sync schedule no longer raises an unexpected-message notice.
 
+The **BLE connection mode** option is gone.  Home Assistant now stays connected to every light, as **Hold** did.
+Each light uses one connection slot on its adapter or proxy, and the vendor's app may be unable to connect.
+To use the app, disable the light's entry first.
+
 Search scripts and automations for these removed `ha_govee_led_ble` actions:
 
 - **H6099:** Replace `set_installation_direction` and `read_installation_controls` with the

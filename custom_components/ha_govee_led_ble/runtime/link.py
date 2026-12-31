@@ -1,16 +1,15 @@
-"""One BLE link: a fresh client per connection, notifications, writes, and hold or release."""
+"""One BLE link: a fresh client per connection, notifications and writes."""
 
 import asyncio
-from collections.abc import AsyncIterator, Callable
-from contextlib import asynccontextmanager, suppress
+from collections.abc import Callable
+from contextlib import suppress
 from functools import partial
 from itertools import count
 
 from bleak import BleakClient
 from bleak.backends.characteristic import BleakGATTCharacteristic
 from bleak.exc import BleakCharacteristicNotFoundError, BleakDBusError, BleakError
-from homeassistant.core import CALLBACK_TYPE, HomeAssistant, callback
-from homeassistant.helpers.event import async_call_later
+from homeassistant.core import HomeAssistant
 
 from ..models.status import Addresses
 from ..protocol.transport import BYTE_INDEX_UPLOAD_PREFIX, ENCRYPTION_UUID
@@ -36,8 +35,7 @@ def _confirmed(writer: BleakGATTCharacteristic) -> bool:
 
 
 class Link:
-    """In release mode (the default) an idle link disconnects; in hold mode we leave it up (the coordinator's poll keeps
-    it busy, because lamps end a quiet link)."""
+    """The link stays up between commands; the coordinator's poll keeps it busy, because lamps end a quiet link."""
 
     def __init__(
         self,
@@ -45,7 +43,6 @@ class Link:
         address: str,
         on_frame: Callable[[bytes], None],
         on_lost: Callable[[], None],  # the link ended without us asking
-        idle_release: float,
         on_subscribe: Callable[[], None],
         *,
         addresses: Addresses,
@@ -56,8 +53,6 @@ class Link:
         self.address = address
         self.generation = 0
         self.trace = Trace()
-        self.hold = False
-        self.idle_release = idle_release
         self._addresses = addresses
         self._handshake_timeout = handshake_timeout
         self._on_subscribe = on_subscribe
@@ -68,7 +63,6 @@ class Link:
         self._shutdown = False
         self._writer: BleakGATTCharacteristic | None = None
         self._closing: asyncio.Task[None] | None = None
-        self._cancel_release: CALLBACK_TYPE | None = None
 
     @property
     def connected(self) -> bool:
@@ -91,25 +85,6 @@ class Link:
     def _ensure_current(self, client: BleakClient) -> None:
         if self._client is not client:
             raise SessionError(SessionReason.SESSION_RESET)
-
-    @asynccontextmanager
-    async def session(self) -> AsyncIterator[bool]:
-        """Commands serialises sessions. Yield whether this is a new subscription."""
-        if self._cancel_release:
-            self._cancel_release()
-            self._cancel_release = None
-        try:
-            yield await self._connect()
-        finally:
-            if not self.hold and self._client is not None:
-                self._cancel_release = async_call_later(self.hass, self.idle_release, self._begin_release)
-
-    @callback
-    def _begin_release(self, _now: object = None) -> None:
-        self._cancel_release = None
-        if (client := self._client) is not None:
-            self.trace.record(self.generation, "link_release")
-            self._retire(client)
 
     async def _await_closing(self) -> None:
         while (closing := self._closing) is not None and not closing.done():
@@ -152,7 +127,8 @@ class Link:
         if self._shutdown:
             raise BleakError("Link shut down")
 
-    async def _connect(self) -> bool:
+    async def connect(self) -> bool:
+        """Commands serialises calls. Whether this is a new subscription."""
         if self._client is not None:
             return False
         await self._await_closing()
@@ -280,15 +256,15 @@ class Link:
             self._ensure_current(client)
 
     async def shutdown(self) -> None:
-        """Reject queued sessions and retire even a connection that completes after unload."""
+        """Reject queued connections and retire even a connection that completes after unload."""
         self._shutdown = True
         await self.release()
 
     def abandon(self) -> None:
-        """Stop using the link at once; it disconnects in the background, and the next session opens a new one."""
-        if self._cancel_release:
-            self._cancel_release()
-        self._begin_release()
+        """Stop using the link at once; it disconnects in the background, and the next `connect` opens a new one."""
+        if (client := self._client) is not None:
+            self.trace.record(self.generation, "link_release")
+            self._retire(client)
 
     async def release(self) -> None:
         """Disconnect because we are done with the link."""

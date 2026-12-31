@@ -12,8 +12,6 @@ from homeassistant.exceptions import HomeAssistantError
 from homeassistant.helpers import entity_registry as er
 
 from custom_components.ha_govee_led_ble.const import (
-    CONF_CONNECTION_MODE,
-    CONNECTION_MODE_HOLD,
     DOMAIN,
     address_id,
 )
@@ -211,7 +209,6 @@ async def test_light_count_number_updates_segments_live_without_dropping_hold(ha
             COUNTED.sku,
             title=f"Govee {COUNTED.sku}",
             data={"model": COUNTED.sku},
-            options={CONF_CONNECTION_MODE: CONNECTION_MODE_HOLD},
         )
     )
 
