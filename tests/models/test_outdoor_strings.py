@@ -220,26 +220,10 @@ async def test_bulb_count_select_offers_shipped_sets_and_lays_out_the_reported_c
     assert entry.runtime_data.resolved.segments == 24
 
 
-@pytest.mark.parametrize(("sku", "reported", "lights"), [("H7020", 3, 45), ("H7020", 9, 56), ("H7025", 2, 30)])
+@pytest.mark.parametrize(("sku", "reported", "lights"), [("H7020", 3, 45), ("H7020", 9, 56)])
 def test_strings_lay_out_fifteen_bulbs_for_any_reported_count(sku: str, reported: int, lights: int) -> None:
     model = resolve_for(MODELS[sku], configured_strings=reported)
     assert (model.lights, model.segments, model.colour_pieces) == (lights, lights, lights)
-
-
-@pytest.mark.parametrize("lamp", ["H7025"], indirect=True)
-async def test_second_string_is_read_before_its_sections(hass, setup_entry, lamp) -> None:
-    lamp.configured_strings = 2
-    lamp.segments *= 2
-    entry = await setup_entry("H7025")
-    assert entry.runtime_data.resolved.segments == 30
-    asked = [packet[:2] for packet in lamp.written]
-    assert asked.index(bytes.fromhex("aa0f")) < asked.index(bytes.fromhex("ac03"))
-    await entry.runtime_data.device.submit(SegmentColour((((30,), (1, 2, 3)),)))
-    assert lamp.segments[29][1] == (1, 2, 3)
-    select = er.async_get(hass).async_get_entity_id("select", DOMAIN, f"{address_id(ADDRESS)}_configured_strings")
-    assert (await call(hass, select, "select_option", domain="select", option="1")).state == "1"
-    assert frame(0x33, 0x0F, 1) in lamp.written
-    assert entry.runtime_data.resolved.segments == 15
 
 
 @pytest.mark.parametrize("lamp", ["H7025"], indirect=True)
@@ -712,6 +696,9 @@ async def test_bulb_string_reads_its_state_at_once_and_uploads_music(setup_entry
     device = entry.runtime_data.device
     assert entry.runtime_data.resolved.segments == 15
     assert any(packet[:5] == bytes.fromhex("ac030241a5") for packet in lamp.written)
+    assert not any(packet[:2] == bytes.fromhex("aa0f") for packet in lamp.written)
+    with pytest.raises(ValueError, match="no configured strings setting"):
+        frames(entry.runtime_data.resolved, SetRegister(Register.CONFIGURED_STRINGS, 1))
     palette = ((255, 0, 0), (255, 127, 0), (255, 255, 0), (0, 255, 0), (0, 0, 255), (0, 255, 255))
     assert await device.submit(MusicIntent("hopping", 55, palette=palette))
     assert sum(packet[0] == BYTE_INDEX_UPLOAD_PREFIX for packet in lamp.written) == 2
