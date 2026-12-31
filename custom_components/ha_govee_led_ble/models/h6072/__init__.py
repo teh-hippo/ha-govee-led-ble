@@ -126,7 +126,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         8,
         rgb=colour,
         brightness=via.set_section_levels if levels else None,
-        lowest_brightness=0 if levels else None,
+        lowest_brightness=1 if levels else None,
         confirm=Read.SEGMENTS,
         confirm_brightness=Read.SEGMENTS if levels else None,
         white_reach=as_picked,

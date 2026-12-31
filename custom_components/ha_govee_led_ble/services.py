@@ -77,7 +77,7 @@ _SERVICES: dict[str, dict[Any, Any]] = {
     },
     "set_segment_brightness": {
         vol.Required("segments"): _SEGMENTS,
-        vol.Optional("brightness", default=PERCENT_MAX): vol.All(vol.Coerce(int), vol.Range(min=0, max=PERCENT_MAX)),
+        vol.Optional("brightness", default=PERCENT_MAX): vol.All(vol.Coerce(int), vol.Range(min=1, max=PERCENT_MAX)),
     },
     "set_dreamview_switch": {vol.Required("enabled"): _strict_bool},
     "set_dreamview_saturation": {vol.Required("saturation"): _whole(0, PERCENT_MAX)},

@@ -114,7 +114,7 @@ def _studio(unit: Unit, spec: Specification, via: Operations, read: Reports) -> 
         rgb=SECTIONED,
         white=white,
         brightness=via.set_section_levels,
-        lowest_brightness=0,
+        lowest_brightness=1,
         confirm=Read.SEGMENTS,
         confirm_brightness=Read.SEGMENTS,
         white_reach=as_picked,

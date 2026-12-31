@@ -288,6 +288,7 @@ async def test_services_keep_names_and_fields(hass, setup_entry) -> None:
         ("set_dreamview_switch", {"enabled": "false"}),
         ("apply_custom_effect", {"effect": "Fade", "diy_destination": 2, "overwrite_confirmed": "yes"}),
         ("set_segment_brightness", {"segments": [True], "brightness": 10}),
+        ("set_segment_brightness", {"segments": [1], "brightness": 0}),
         ("set_segment_color_temp", {"segments": [1], "color_temp_kelvin": True}),
     ):
         with pytest.raises(vol.Invalid):

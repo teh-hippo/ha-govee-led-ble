@@ -193,6 +193,7 @@ Scene speed now follows each model's own catalogue settings and applies only to 
 H6181 protocols 10/1 and 10/2 preserve zero in brightness queries.  Notifications still report at least 1%.
 H6181 and H6182 use A1 on name-chosen controllers and A3 on `GBK_` names with a listed ID.
 H618A reads three sections per page, except on protocol 3/1 with firmware 1.00.11 and hardware 3.08.01, which sends four.
+Section brightness runs from 1 to 100% on every lamp that offers it.  To turn a section off, set its colour to black.
 If sections appear shifted or missing after reconnecting, include both versions and the protocol ID in your report.
 H6159, H6179, H617A, H617C, H617E, H617F, H6181, H6182, H618A, H6195 and H619A recognise exact
 white swatches from 2000 to 9000 K.  Nearby RGB colours and pure RGB white remain ordinary colours.
