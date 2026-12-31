@@ -699,6 +699,13 @@ class GoveePartLight(_Whites, GoveeEntity, LightEntity):
         values = [self._value((kind, n)) for n in part.segments]
         return values[0] if values.count(values[0]) == len(values) else None
 
+    def _colour(self) -> object:
+        """A white shows as its colour on a part that offers no temperature."""
+        colour = self._uniform("colour")
+        if isinstance(colour, int) and ColorMode.COLOR_TEMP not in (self.supported_color_modes or ()):
+            return self._kelvin(colour)[1]
+        return colour
+
     @property
     def brightness(self) -> int | None:
         if Capability.SEGMENT_BRIGHTNESS not in self._part.capabilities:
@@ -711,7 +718,7 @@ class GoveePartLight(_Whites, GoveeEntity, LightEntity):
         supported = self.supported_color_modes or set()
         if not supported & set(_COLOUR_MODES.values()):
             return next(iter(supported))
-        colour = self._uniform("colour")
+        colour = self._colour()
         if isinstance(colour, int) and ColorMode.COLOR_TEMP in supported:
             return ColorMode.COLOR_TEMP
         if isinstance(colour, tuple) and ColorMode.RGB in supported:
@@ -720,12 +727,12 @@ class GoveePartLight(_Whites, GoveeEntity, LightEntity):
 
     @property
     def rgb_color(self) -> Rgb | None:
-        colour = self._uniform("colour")
+        colour = self._colour()
         return colour if self.color_mode == ColorMode.RGB and isinstance(colour, tuple) else None
 
     @property
     def color_temp_kelvin(self) -> int | None:
-        colour = self._uniform("colour")
+        colour = self._colour()
         return (
             self._kelvin.to_display(colour)
             if self.color_mode == ColorMode.COLOR_TEMP and isinstance(colour, int)

@@ -9,11 +9,11 @@ from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.models.editing import EffectError
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.status import Read
-from custom_components.ha_govee_led_ble.models.vocab import Capability
 from custom_components.ha_govee_led_ble.protocol.transport import uploads
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.intents import (
     Colour,
+    ColourTemp,
     Query,
     SegmentBrightness,
     SegmentColour,
@@ -42,7 +42,6 @@ def _packet(text: str) -> str:
 def test_both_protocols_offer_the_same_lamp(protocol: str) -> None:
     model = resolve_for(PRODUCT, protocol=protocol)
     assert model.segments == model.lights == 11
-    assert Capability.COLOUR_TEMP not in model.capabilities
     assert model.registers == {Read.POWER_ON_BEHAVIOUR}
     assert set(model.effects) == set(MODEL.effects)
     assert model.music is None
@@ -54,6 +53,7 @@ def test_both_protocols_offer_the_same_lamp(protocol: str) -> None:
         (Colour((17, 34, 51)), "33 05 15 01 11 22 33 00 00 00 00 00 ff 07"),
         (SegmentColour((((1, 11), (17, 34, 51)),)), "33 05 15 01 11 22 33 00 00 00 00 00 01 04"),
         (Colour((255, 174, 84)), "33 05 15 01 ff ff ff 0a 8c ff ae 54 ff 07"),
+        (ColourTemp(2700), "33 05 15 01 ff ff ff 0a 8c ff ae 54 ff 07"),
         (Colour((255, 157, 63)), "33 05 15 01 ff 9d 3f 00 00 00 00 00 ff 07"),
         (SegmentBrightness((11,), 40), "33 05 15 02 28 00 04"),
         (SetRegister(Read.POWER_ON_BEHAVIOUR, 0), "33 41 02 00"),

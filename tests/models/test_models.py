@@ -831,12 +831,18 @@ def test_h60a6_native_paint_uses_its_own_family() -> None:
         compile_content(model, {**preset, "family": 774})
 
 
-def test_h60a6_offers_whole_lamp_white_except_on_1_2() -> None:
-    offered = {
-        pair: Capability.COLOUR_TEMP in resolve_for(registry.MODELS["H60A6"], protocol=pair).capabilities
-        for pair in ("1/1", "1/2", "1/3", "1/4")
+def test_every_lamp_but_the_colourless_projector_offers_white() -> None:
+    """Before adding a lamp here, check every page the reference gives it: white can have a page of its own."""
+    without = {
+        sku
+        for sku, product in registry.MODELS.items()
+        for protocol in product.protocols
+        for firmware in ("1.00.00", "9.99.99")
+        for hardware in ("1.00.00", "3.02.01")
+        if Capability.COLOUR_TEMP
+        not in resolve_for(product, protocol=protocol, firmware=firmware, hardware=hardware).capabilities
     }
-    assert offered == {"1/1": True, "1/2": False, "1/3": True, "1/4": True}
+    assert without == {"H6093"}
 
 
 def test_whole_lamp_takes_no_colour_only_with_one_colour_piece() -> None:

@@ -115,6 +115,32 @@ async def test_each_ceiling_light_dims_only_its_own_sections(hass, setup_entry, 
     assert lamp.brightness == 100
 
 
+@pytest.mark.parametrize(
+    ("lamp", "mode", "field", "value"),
+    [
+        (_ceiling("1/2"), "rgb", "rgb_color", (255, 185, 105)),
+        (_ceiling("1/3"), "color_temp", "color_temp_kelvin", 3000),
+    ],
+    ids=["1/2", "1/3"],
+    indirect=["lamp"],
+)
+async def test_ceiling_lights_show_the_white_of_the_whole_lamp(hass, setup_entry, lamp, mode, field, value) -> None:
+    lamp.power = True
+    await setup_loaded(setup_entry, lamp.speaks.model.product)
+    registry = er.async_get(hass)
+    main, *parts = (
+        registry.async_get_entity_id("light", DOMAIN, unique) for unique in (_ADDR, f"{_ADDR}_panel", f"{_ADDR}_ring")
+    )
+    assert main and all(parts)
+    for part in parts:
+        await call(hass, part)
+    await call(hass, main, color_temp_kelvin=3000)
+    assert hass.states.get(main).attributes["color_temp_kelvin"] == 3000
+    for part in parts:
+        shown = hass.states.get(part).attributes
+        assert (shown["color_mode"], shown[field]) == (mode, value)
+
+
 @pytest.mark.parametrize("lamp", [_ceiling("1/1")], indirect=True)
 async def test_a_ceiling_lamp_without_sections_only_switches_its_lights(hass, setup_entry, lamp) -> None:
     lamp.power = True

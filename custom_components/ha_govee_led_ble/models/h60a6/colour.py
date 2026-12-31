@@ -31,7 +31,7 @@ def brightness_reach(picked: tuple[int, ...], shown: Callable[[int], object]) ->
 
 
 def section_colour(whites: KelvinRange, *, shows_whites: bool) -> StaticColour:
-    """A picked white is sent as that white, and shows as a plain colour where the lamp offers no temperature."""
+    """A picked white is sent as that white, and shows as a plain colour where sections offer no temperature."""
     colour = white_swatch_sent_as_kelvin(
         send_section_rgb_and_kelvin, whites, read=colour_from_section_pages, agrees=white_or_its_reported_rgb
     )
