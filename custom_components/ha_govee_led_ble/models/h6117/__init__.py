@@ -206,7 +206,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             15,
             rgb=colour,
             brightness=via.set_section_levels if dimmed else None,
-            lowest_brightness=0 if dimmed else None,
+            lowest_brightness=1 if dimmed else None,
             confirm=trusted_section,
             confirm_brightness=(trusted_section if shared_reader else read.ack) if dimmed else None,
             white_reach=as_picked,

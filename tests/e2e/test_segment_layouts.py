@@ -116,7 +116,7 @@ async def test_kelvin_write_is_confirmed_by_segment_readback(hass, setup_entry, 
 
 
 @pytest.mark.parametrize("lamp", [SCALED_LAMP], indirect=True)
-@pytest.mark.parametrize("brightness", [0, 1, 50, 100])
+@pytest.mark.parametrize("brightness", [1, 50, 100])
 @pytest.mark.parametrize("selection", ["first", "all"])
 async def test_segment_brightness_uses_raw_percent_with_scaled_whole_brightness(
     hass, setup_entry, lamp, brightness: int, selection: str

@@ -129,7 +129,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         14,
         rgb=colour,
         brightness=via.set_section_levels.together((1, 2, 3), (4, 5, 6, 7), (8, 9, 10), (11, 12, 13, 14)),
-        lowest_brightness=0,
+        lowest_brightness=1,
         confirm=Read.SEGMENTS,
         confirm_brightness=Read.SEGMENTS,
         white_reach=as_picked,

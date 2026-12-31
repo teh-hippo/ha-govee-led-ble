@@ -262,7 +262,7 @@
         },
         "brightness": {
           "name": "Brightness",
-          "description": "Brightness level (0-100)."
+          "description": "Brightness level (1-100). To turn a segment off, set its colour to black."
         }
       }
     },

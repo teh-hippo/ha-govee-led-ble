@@ -85,7 +85,7 @@ set_segment_brightness:
   target: {entity: {integration: ha_govee_led_ble}}
   fields:
     segments: {required: true, selector: {select: {multiple: true, custom_value: true, options: *segment_options}}}
-    brightness: {default: 100, selector: {number: {min: 0, max: 100, step: 1, unit_of_measurement: "%"}}}
+    brightness: {default: 100, selector: {number: {min: 1, max: 100, step: 1, unit_of_measurement: "%"}}}
 set_dreamview_switch:
   target: {entity: {integration: ha_govee_led_ble, domain: light}}
   fields:

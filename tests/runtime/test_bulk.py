@@ -50,7 +50,7 @@ def _gradual(
         sections,
         rgb=colour,
         brightness=via.set_section_levels,
-        lowest_brightness=0,
+        lowest_brightness=1,
         confirm=Read.SEGMENTS,
         confirm_brightness=Read.SEGMENTS,
         white_reach=as_picked,
