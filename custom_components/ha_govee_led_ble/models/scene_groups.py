@@ -23,6 +23,7 @@ class SceneGrouping:
     confirm: Evidence = field(kw_only=True)  # an assignment's
     layout_confirm: Evidence = field(kw_only=True)
     layout_reread: tuple[ReadName, ...] = field(kw_only=True)
+    before_write_interval: float = field(kw_only=True)  # seconds, before each write of an assignment and its start
 
     def accepts(self, offered: SceneOffer, scene: Scene) -> bool:
         """Whether a group can play it: chosen by its code, or uploaded."""

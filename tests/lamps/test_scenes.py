@@ -47,6 +47,7 @@ def test_layered_groups_require_an_allowed_operation_and_a_selector_or_body(vers
         confirm=ACK,
         layout_confirm=ACK,
         layout_reread=(),
+        before_write_interval=0.0,
     )
     assert groups.accepts(scenes, Scene("Local", 1, SceneType.LAYERED, b""))
     assert not groups.accepts(scenes, Scene("Missing upload", 2, SceneType.LAYERED, b""))
