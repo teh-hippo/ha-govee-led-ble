@@ -1439,22 +1439,6 @@ types:
         enum: lamp_reports::detail_kind
       - id: body
         size-eos: true
-        type:
-          switch-on: kind
-          cases:
-            'lamp_reports::detail_kind::light_status': light_status_reply
-    instances:
-      switches:
-        value: body
-        if: kind == lamp_reports::detail_kind::light_status
-  light_status_reply:
-    seq:
-      - id: unknown_flags
-        type: b7
-      - id: is_on
-        type: b1
-      - id: unknown_tail
-        size-eos: true
   members_reply:
     doc: Each DreamView member's connection, one byte per slot in group order; zero means not connected.
     seq:
