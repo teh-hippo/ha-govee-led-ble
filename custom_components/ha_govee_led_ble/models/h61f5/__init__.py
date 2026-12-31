@@ -214,7 +214,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         confirm=ACK,
     )
     yield spec.device_presets(
-        limit=6, scene_sound=via.no_sound, upload=UploadTerms("status", before_write_interval=0.0)
+        limit=6, section_colours=3, scene_sound=via.no_sound, upload=UploadTerms("status", before_write_interval=0.0)
     )
     yield spec.design(
         unit.menu.palettes(PALETTE, combined=True),

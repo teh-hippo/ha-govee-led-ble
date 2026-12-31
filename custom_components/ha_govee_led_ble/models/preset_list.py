@@ -162,8 +162,10 @@ def colour_preset(colour: Rgb | int) -> LampPreset:
 
 
 def _add(
-    scene_sound: Callable[[int], int], current: tuple[LampPreset, ...], value: PresetValue
+    scene_sound: Callable[[int], int], section_colours: int, current: tuple[LampPreset, ...], value: PresetValue
 ) -> tuple[tuple[LampPreset, ...], list[bytes]]:
+    if isinstance(value, SegmentColours) and sum(item.kind == _SEGMENTS for item in current) >= section_colours:
+        raise ValueError(f"The lamp keeps at most {section_colours} section colour presets")
     scene = value if isinstance(value, StoredScene) else None
     sound = None
     if isinstance(value, StoredScene):
@@ -201,12 +203,14 @@ def _add_whole(
 ) -> tuple[tuple[LampPreset, ...], list[bytes]]:
     if isinstance(value, SegmentColours):
         raise ValueError("The lamp keeps no section colours")
-    return _add(scene_sound, current, value)
+    return _add(scene_sound, 0, current, value)
 
 
-def preset_list(*, limit: int, scene_sound: Callable[[int], int], upload: UploadTerms) -> DevicePresets:
-    """Read in one combined reply; it can also hold section colours."""
-    add = _bound(_add, scene_sound)
+def preset_list(
+    *, limit: int, section_colours: int, scene_sound: Callable[[int], int], upload: UploadTerms
+) -> DevicePresets:
+    """Read in one combined reply; it can also hold up to `section_colours` sets of section colours."""
+    add = _bound(_add, scene_sound, section_colours)
     return DevicePresets(limit, _whole_list, _decode, add, _reorder, _delete, upload=upload, combined=True)
 
 
