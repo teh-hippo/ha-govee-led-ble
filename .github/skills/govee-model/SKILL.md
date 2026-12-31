@@ -29,9 +29,11 @@ Write down what the reference does before reading our declaration.  Cover these 
 
 1. **Page.** Find the page the reference opens for each listed protocol ID and firmware range.
    Different versions can open different pages.
+   List every tab on that page, then search each one for the controls it offers.
+   A control hidden on one tab can be on another, so call it missing only after searching them all.
 2. **Replies.** For each reply the page reads, decode a sample with our code and compare every field.
    Include unsolicited reports and fields we drop.
-3. **Commands.** Compare the bytes sent for every control, effect and upload the page offers.
+3. **Commands.** Compare the bytes sent for every control, effect and upload on every tab you listed.
 4. **Limits.** Compare version checks, menus and ranges.
 5. **Timing.** Compare the waits between packets, the wait for a reply and the number of retries.
 6. **Recovery.** List what the page reads on connect, polls and listens for, and check we do the same.
