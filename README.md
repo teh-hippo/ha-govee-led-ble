@@ -1,10 +1,7 @@
 # Govee LED BLE for Home Assistant
 
 > [!WARNING]
-> **Before upgrading to 10.0.0 or its release candidates:** you need Home Assistant 2026.11 or newer.
-> Take a full backup, record important custom effects and check your automations.
-> Some actions have been removed and some effects may need recreating.
-> Read the [migration and breaking changes guide](docs/compatibility.md#open-upgrade-gaps) first.
+> **Upgrading to 10.0.0 or a release candidate?**  Read [Upgrading](#upgrading) first.
 
 [![Marketplace][marketplace-badge]][marketplace-url]
 [![Marketplace installs][installs-badge]][installs-url]
@@ -35,7 +32,7 @@ Effect Studio is a sidebar panel for designing your lights' effects, with live p
 | ![Effect Studio painting 15 strip segments in five colours](docs/images/effect-studio-canvas.png) | ![Effect Studio video settings for the Movie mode on an H6199 TV backlight](docs/images/effect-studio-video.png) |
 
 Studio shows only the controls your model and firmware support.
-Read the [Effect Studio guide](docs/effect-studio.md) for permissions, preview behaviour and model-specific editors.
+Read the [Effect Studio guide](docs/effect-studio.md) for permissions, preview and saving.
 
 ## Device support
 
@@ -72,13 +69,24 @@ Updates appear under **Settings → Updates**.  To try release candidates, open 
 
 Download `ha_govee_led_ble.zip` from the [latest GitHub release][release-url], extract it into `config/custom_components/ha_govee_led_ble/`, and restart Home Assistant.
 
+### Upgrading
+
+Before upgrading to 10.0.0 or a release candidate:
+
+- Update Home Assistant to 2026.11 or newer and take a full backup.  To go back, restore that backup.
+- Record important custom effects.  Saved effects are converted where possible; recreate any that no longer apply.
+- Afterwards, check automations that select an effect by name or use a `ha_govee_led_ble` action.
+  Some effects have been renamed and some actions removed.
+
+If Studio cannot load, check **Settings → System → Repairs** and the logs.  Do not edit storage files.
+
 ### Setup and options
 
 Confirm the discovered model or enter the light's Bluetooth address and exact model from the device label.
 Only models in [Device support](#device-support) are supported.
 Automatic discovery ignores unrecognised or incomplete Bluetooth names.
 If a supported light is not discovered, you can still enter its address and model manually while it is in Bluetooth range.
-Where offered, **Register Effect Studio panel** adds one shared sidebar panel while any enabled light requests it.
+**Register Effect Studio panel** adds one sidebar panel for all your lights.
 Hide it just for yourself in your Home Assistant profile.
 
 Open **Settings → Devices & services → Govee LED BLE → Configure** to change a light's options.
@@ -113,22 +121,9 @@ In **Developer tools → Actions**, search for `ha_govee_led_ble` to see the [ac
 
 - `paint_segments` sets several colour groups together.  `set_segment_color_temp` sets kelvin and `set_segment_brightness` sets 1–100%.
   To turn a section off, set its colour to black: `color: [0, 0, 0]`.
-  On H60A6, the Main light slider adjusts the whole lamp.  With protocols 1/2, 1/3 and 1/4, use `set_segment_brightness`
-  with section 13 for Main light alone or sections 1–12 for Back light.
 - `swap_light_bars` exchanges the two bars on supported pairs.  Running it twice reverses the swap.
-- H6042 has five colour sections.  Use **Gradient** to blend neighbouring sections.
-- On H6042, target the main light with `ha_govee_led_ble.set_logo` to change the logo effect independently.
-  Supply both `color: [255, 80, 0]` and `brightness: 40` (1–100%) for a custom logo, or omit both for automatic mode.
-  Automatic mode follows the bar's lighting effect.  The **Logo** sensor shows `auto` or `custom`, with `rgb_color` and `brightness_pct` attributes in custom mode.
-- On H607C and H6022, `start_breathing` plays a `relaxing`, `balance`, `focus` or `quick` programme and can choose
-  `inhale_color`, `hold_color`, `exhale_color` and, for `balance`, `second_hold_color`, along with `duration` (1–60 minutes), `brightness` (20–100%) and `light_off`.
-- On H70C2 with firmware 1.00.10 or later, `start_game` starts `game: sound_wave` or `game: clap` at `sensitivity` 0–99 (default 50).
-  The sound wave game takes `level` 1–7 (default 2).
-  The clap game takes `display: cycle` (default) or `display: action` at `difficulty` `low` (default), `medium` or `high`.
-  In the action display, `start_game_round` starts a five-minute round and `stop_game_round` ends it early.
-  The **Game** sensor shows the game the lamp last reported and its settings, and **Game result** shows whether the last round was won.
-- `apply_custom_effect` recalls a saved effect by `effect` or `effect_id`.  Each effect uses its own number on the light;
-  `diy_destination` is optional and overrides it.
+- `set_logo`, `start_breathing` and `start_game` control features only some lights have.
+- `apply_custom_effect` recalls a saved effect by `effect` or `effect_id`.
 - For an existing DreamView group, `set_dreamview_switch`, `set_dreamview_saturation`, `set_dreamview_video_settings`
   and `set_dreamview_sound_effects` control the group.  Use `set_dreamview_same_brightness` to link brightness,
   `set_dreamview_member_brightness` to adjust one member and `set_dreamview_member_connect` to connect or disconnect it.
@@ -136,20 +131,17 @@ In **Developer tools → Actions**, search for `ha_govee_led_ble` to see the [ac
 ## Troubleshooting a failed command
 
 Check the [known problems](docs/known-problems.md) first.
-Download the integration diagnostics before reloading the entry.  `coordinator.runtime_trace` keeps recent events in memory, not across reloads.
-Record the action, integration version, time and what the lamp actually did.  For scenes, distinguish a built-in scene from an uploaded scene if known.
+Download the integration diagnostics before reloading the entry, which clears their record of recent events.
+Record the action, integration version, time and what the lamp actually did.
 
 For a planned capture, [enable integration debug logging](https://www.home-assistant.io/docs/configuration/troubleshooting/#debug-logs-and-diagnostics) before the action.
 Download diagnostics while logging is enabled, then disable it and save the log.  Review both files for private information before sharing.
-Debug mode includes exact bytes only for selected non-sensitive replies.  A missing reply in the trace does not prove the lamp never sent one.
-Match events by operation and connection.  `write_return` means the Bluetooth call returned, not that the lamp accepted the command.
 Do not repeat an uncertain write just to capture a log.
 
 ## Troubleshooting setup
 
 If Home Assistant reports an unsupported Bluetooth protocol ID, adding the light by address will not bypass the check.
 If it says the ID has not been received, move an adapter or proxy closer and check that it is not set to passive scanning.
-Some models are recognised by their Bluetooth name instead; see [which lights need an ID](docs/compatibility.md#breaking-changes).
 
 If setup is retrying, download the integration diagnostics before reloading or removing the entry.  They include the recent connection trace and the setup failure reason.
 For a manual add that did not create an entry, capture a log of another attempt as [above](#troubleshooting-a-failed-command).

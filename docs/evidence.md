@@ -9,8 +9,7 @@ An error during cleanup may not explain the original failure.
 The private guide is `README.md` under the local Git setting `govee.evidenceRoot`.
 Keep the location and source material private.  Ask for the guide if it is unavailable.
 Use its route index for navigation and its behaviour catalogue for versioned claims and counterexamples.
-Search the SKU and operation in closed issues, [compatibility](compatibility.md) and [known problems](known-problems.md)
-before changing an existing route.
+Search the SKU and operation in closed issues before changing an existing route.
 
 ## Reference code that counts
 

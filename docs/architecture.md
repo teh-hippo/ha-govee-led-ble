@@ -20,7 +20,7 @@ An ordinary model is [its own files](models.md#a-models-files).  Bluetooth, Home
   colour-temperature bounds and versioned storage.
 - Every outgoing frame is checked against the lamp's own schema before it is sent.
 - Neither a valid frame nor a completed write proves that the lamp applied it, or that an upload started playing.
-- Only the `migration/` setup bridge may convert old saved data.  [Compatibility](compatibility.md) describes what an upgrade changes.
+- Only the `migration/` setup bridge may convert old saved data.
 
 ### What is common and what belongs to a model
 
@@ -82,7 +82,6 @@ never saved as a static colour.  [`runtime/unexpected.py`](../custom_components/
 | A damaged frame | Yes | No |
 
 Each light has one notice, which goes once those messages can be read.  Record the kind of message, never its bytes.
-The shared list of mode numbers only names them.
 
 ## 2. Layers
 
@@ -113,10 +112,8 @@ Paths are relative to `custom_components/ha_govee_led_ble/`.  Imports only point
 
 - **An entity exists if any identity of the model can use it,** and is unavailable on the others, so entities do not come
   and go while the identity is read.  Rules only decide what a lamp may do now.
-- **Geometry comes from the lamp's replies or the user's setting, never an advertisement.**  Its sources are the installed
-  count, the light-count calibration and the number of strings times the lights on each.  An accepted count also replaces
-  the physical light count where the sections are fixed; it does not change those sections.  The lamp states
-  the highest count to accept.
+- **Geometry comes from the lamp's replies or the user's setting, never an advertisement.**
+  The lamp states the highest count to accept.
 - `runtime/status.py` decodes every model's replies into the same `Reply` and `Ack` values.
 
 ### 3.1 Identity and rules
@@ -141,19 +138,16 @@ Use these words everywhere: code, Kaitai, docs and diagnostics.
 
 1. The protocol ID comes from the advertisement and scan response only.  The first record wins when they conflict.
    Refuse an unlisted ID at once, and a missing one when the active scan ends, unless a name-chosen controller applies.
-   An advertisement without an ID keeps the one already seen while the name keeps its form.
+   An advertisement without an ID does not clear one already seen.
 2. Read firmware, hardware and any extra identity values after any encryption handshake.  Nothing is sent to the lamp
    except the handshake and identity reads until every required value is in.
 3. Setup's first refresh makes the connect reads.  If a required one goes unanswered, it raises "not ready" and
    Home Assistant retries.  An optional read is asked once per attempt and never holds up setup.
-   An unreported optional version satisfies no condition, and only one reported on this connection grants a command.
+   An optional version not reported on this connection satisfies no condition.
 4. Identity belongs to the lamp, not the connection.  A disconnect keeps it, a restart does not, and every new connection
    reads it before a command uses it.  If the new values change what the rules give, the entry reloads.
 
 When one combined reply carries both identity and state, resolve the identity first.  Do not add a second query.
-A queued section change is built for the light count confirmed by any calibration ahead of it.
-A model that reports a light count states what an unusable one becomes, given its maximum and its normal count.
-Such an adjusted count never confirms a calibration.
 
 **Reads.**  `identity_reads` never depends on the rules.  `status.connect`, `status.polled` and `status.power_refresh` can.
 See [status and confirmation](model-contracts.md#status-and-confirmation).
@@ -168,7 +162,6 @@ is 1025 and orders below `1.00.25` (10025).  1.x hardware also needs exactly sev
 - Everything that depends on identity is worked out from the lamp's `Resolved` product as it is now, never from the
   model as a whole and never kept from before setup read it.  `Product.variants` is only for discovering what some
   identity of the model can do.
-- Seeing a reply does not grant the right to edit or send that effect.
 
 ## 4. Runtime responsibilities
 
@@ -178,8 +171,7 @@ The lamp determines the wire format.  Changing the cipher in Home Assistant alon
 
 - **V1** uses AES-ECB for complete blocks and RC4 for the remainder.  Messages are not authenticated.
   Do not rely on it to protect sensitive data or verify who sent a command.
-- **V2** uses one AES-ECB block for key derivation and AES-GCM for payloads.  The write characteristic's reported capacity
-  picks the framing: single packets with 16-byte tags from 50 bytes, fragments with 12-byte tags from 20 to 49.
+- **V2** uses one AES-ECB block for key derivation and AES-GCM for payloads.
 - A failed handshake never falls back to plain text.
 
 ### Connections and writes
@@ -222,7 +214,6 @@ lamp's `.ksy`, a reading named after the reply field and an intent.
   to one never reported.
 - The lamp accepting a setting confirms it.  A mode that carries settings is confirmed by its mode reply.
 - Every step of a request is built before any is sent, so a refusal sends nothing.
-- How a register is shown does not affect how it is read or written.
 
 **Parts** are physically separate lights of one lamp, such as a panel and a ring.  Home Assistant shows one device with
 the main light and a light for each part.
@@ -230,21 +221,18 @@ the main light and a light for each part.
 - A part is on while the lamp and the part are both on.  Turning it on switches the lamp on where needed.
 - A request the part cannot take is refused before anything is sent.
 - Light services act on the whole device, once however many of its lights a call targets.  Sections are never entities.
-- On separately switched heads, enabling one wakes the lamp without a master command.  Any known on means the lamp is on;
-  off requires every head to be known off.
 
 **Section colour.**  Confirmation compares a request with the fields in the reply.  Everything else uses the appearance
 `DeviceState` works out from those fields with the lamp's [section colour policy](model-contracts.md#status-and-confirmation).
 An RGB calculated from Kelvin is not a reported RGB and cannot confirm an RGB write.
 
 **Static appearance** comes from an observed reply, an acknowledged write, or section pages read while an effect runs
-where the lamp declares that.  A disconnect keeps it.  It holds only what this identity can be told.
+where the lamp declares that.  A disconnect keeps it.
 **Effect off** restores it without changing power, and is refused before sending anything where the identity has no static
 colour write.  Effect off with a colour sends only the colour.
 
 **Mode changes.**  A request describes what the user wants to change, not every field the lamp needs.  The runtime reads
 what the layout needs, resolves a complete target or refuses, then checks the result.
-Movie and Game share Video settings, so switching source keeps them; a saved profile applies its explicit choices.
 A missing or malformed reply is not evidence of a state.  Connection and refresh never start a mode.
 
 **Saved effects and Live.**  The device cache records the last thing applied, not proof that it is still playing.  A mode
@@ -257,7 +245,6 @@ link to the saved design, and unidentified playback shows [External Edit](effect
 Studio owns only what Home Assistant cannot provide: painting, authoring, uploading, and customising the starting values
 of a mode or scene.  Everything else goes through entities and services.  The runtime applies and refuses requests, for
 Studio exactly as for the light, and `apply_custom_effect` reports `applied` only once the effect starts.
-A refusal, a missing reply and a finished request without confirmation are different outcomes.
 
 ### 5.1 What Studio knows about a lamp
 
@@ -284,8 +271,7 @@ not the most the message can hold.
 **Each effect operation is a separate fact:** playing a scene, editing one, and uploading a painted, palette, combined
 palette or layered effect.  Each has its own rules, upload route and start code.  A model can take one without another.
 `Resolved.effects` maps each uploaded kind to its `EffectRoute`: the transfer, what starts it, and its start code or slot
-range.  An upload travels only in a transfer one of the lamp's routes declares; A3 also carries scenes and music.
-Add another framing with the first model that needs it.
+range.
 
 **Content kinds are named for their shape,** such as `painted`, `layered` or `scene_palette`, and no stored content names a
 model.  A lamp's scenes come from its own `scenes.json`.  A new editor or control is added with the first model that needs it.
@@ -297,10 +283,9 @@ model.  A lamp's scenes come from its own `scenes.json`.  A new editor or contro
 - **The connection stays open,** and a lost one is opened again, less often while that keeps failing.  The lamp states how often to read each value, today power every 2 s,
   brightness and mode every 15 s, and section pages every 60 s.  The power read keeps the link active.  The extra reads let Home Assistant follow a wired remote.
 - State reads yield to queued requests between exchanges; identity reads never do.  A write in progress is not interrupted.
-- **Availability:** setup needs a successful check.  Afterwards a check that cannot reach the lamp is skipped and the
-  entities keep their last state.  A lamp Home Assistant can see stays available, because Home Assistant sends no commands
-  to an unavailable entity.
-  It is unavailable when it is neither connected nor seen by a Bluetooth scanner, or when its identity conflicts.
+- **Availability:** setup needs a successful check.  Afterwards the lamp stays available while it is connected or a
+  Bluetooth scanner sees it, unless its identity conflicts.  A check that cannot reach it is skipped and the entities keep
+  their last state.
 - **Bluetooth norms** ([Home Assistant](https://contributors.home-assistant.io/core/integrations/bluetooth/),
   [ESPHome proxy](https://esphome.io/components/bluetooth_proxy/)): never start our own scanner; look the device up with
   `async_ble_device_from_address(..., connectable=True)`; do not reuse a `BleakClient`; connect through

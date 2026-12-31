@@ -137,7 +137,7 @@
   "issues": {
     "studio_storage": {
       "title": "Some saved Govee effects need attention",
-      "description": "The integration could not load or upgrade all saved effects. Lights can still work, but some modes may use factory defaults. Check the Home Assistant logs and the upgrade guide before restoring a backup. Do not edit storage files."
+      "description": "The integration could not load or upgrade all saved effects. Lights can still work, but some modes may use factory defaults. Check the Home Assistant logs and the upgrade steps before restoring a backup. Do not edit storage files."
     },
     "unexpected_messages": {
       "title": "{name} did something unexpected",

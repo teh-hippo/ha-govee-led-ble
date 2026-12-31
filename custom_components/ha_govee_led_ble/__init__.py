@@ -46,7 +46,7 @@ async def async_setup(hass: HomeAssistant, _config: ConfigType) -> bool:
             is_fixable=False,
             severity=ir.IssueSeverity.WARNING,
             translation_key="studio_storage",
-            learn_more_url="https://github.com/teh-hippo/ha-govee-led-ble/blob/master/docs/compatibility.md#open-upgrade-gaps",
+            learn_more_url="https://github.com/teh-hippo/ha-govee-led-ble/blob/master/README.md#upgrading",
         )
     if loaded is not None:
         async_register_studio_websocket(hass)
