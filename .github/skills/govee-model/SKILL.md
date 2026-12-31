@@ -6,7 +6,8 @@ license: MIT
 
 # govee-model
 
-Identify the controller for the requested action.  Verify release claims against the published tag, not the checkout.
+Find which code handles the requested action for that lamp.  Check claims about a release against its published tag,
+not the checkout.
 
 For a bare SKU absent from the checkout, proceed with `add`.  Introduce the new model in plain language:
 give its product name, physical layout and what users can do with it before discussing protocol decisions.
@@ -21,8 +22,9 @@ Use the same verified description in the model's Kaitai documentation.
 
 ## Work through one model at a time
 
-Finish one model, or a group proved to share a page, before starting the next.  Save findings as you go.
+Finish one model, or a group proved to share a page, before starting the next.
 Start with the [evidence guide](../../../docs/evidence.md#start-here) and its private route index.
+Save findings as you go, beside that private guide.
 Write down what the reference does before reading our declaration.  Cover these in order:
 
 1. **Page.** Find the page the reference opens for each listed protocol ID and firmware range.
@@ -31,17 +33,18 @@ Write down what the reference does before reading our declaration.  Cover these 
    Include unsolicited reports and fields we drop.
 3. **Commands.** Compare the bytes sent for every control, effect and upload the page offers.
 4. **Limits.** Compare version checks, menus and ranges.
-5. **Recovery.** List what the page reads on connect, polls and listens for, and check we do the same.
+5. **Timing.** Compare the waits between packets, the wait for a reply and the number of retries.
+6. **Recovery.** List what the page reads on connect, polls and listens for, and check we do the same.
    Then follow our Effect Off, reconnect, reload and interrupted upload with those replies.
 
 Call an item matching only after comparing what is sent or decoded on both sides.
-Expand every branch of a support check: it can be true for a whole product type.
-The same version check can still select the wrong format.  Check each listed protocol ID.
+Follow every branch of a support check: it can be true for a whole product type.
+Two lamps can pass the same version check and still use different formats.  Check each listed protocol ID.
 
 Then [list what we offer that the reference lacks](../../../docs/evidence.md#compare-operation-inventories), and the reverse,
 and settle each as [done](#when-a-model-is-done) requires.
 For `add`, compose [typed declarations](../../../docs/models.md#layout-of-__init__py) from these facts.
-Before calling a route blocked, [retry missing shared implementations](../../../docs/evidence.md#when-a-shared-implementation-is-missing).
+Before calling a route blocked, [look for the missing code](../../../docs/evidence.md#when-a-shared-implementation-is-missing).
 Read-only work returns proposed corrections, not edits.
 
 ## When a model is done
@@ -63,10 +66,10 @@ The only exceptions are the owner's approved [anomalies](../../../docs/anomalies
 
 For a lamp without a listed ID, trace only the [name-chosen](../../../docs/architecture.md#31-identity-and-rules) route,
 where the reference has one.
-Compare reachable behaviour with the [model contracts](../../../docs/model-contracts.md) and affected callers.
+Check what users can reach against the [model contracts](../../../docs/model-contracts.md), and check the code that calls it.
 
 Fix a confirmed fault where the [sharing rules](../../../docs/architecture.md#what-is-common-and-what-belongs-to-a-model) place it,
 within the [approval boundaries](../../../docs/models.md#approval-boundaries).
 Update user guidance when controls change, then [review](../../../docs/review.md) the work.
 
-Describe the user impact and affected identities.  Distinguish confirmed defects from gaps in evidence.
+Say what users notice and which identities are affected.  Keep confirmed faults apart from things you could not trace.

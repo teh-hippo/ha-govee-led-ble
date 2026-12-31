@@ -6,22 +6,24 @@ license: MIT
 
 # govee-rc
 
-Only on explicit invocation or publication request, never inferred from merge or validation.
+Run this only when the owner asks for a release candidate.  A merge or a passing check is not a request.
 
-1. With an existing tag, verify only.  Otherwise check exact current master passed Validate.
-   Continue the RC series by default.  Show the SHA, last stable, current RC, calculated tag, user-facing
-   breaks, and the upgrade warning and summary that [release publication](../../../docs/release-publication.md)
-   describes, before dispatch approval.
-   For a major override explain why continuing is unsuitable and the stable-release consequences.
-   Breaking markers alone never justify it.  Recheck master before dispatching `Release` with `release_type=rc`
-   and the approved `summary`.
-2. Verify successful run, source SHA, published prerelease, tag commit, immutability, notes, packaged
-   version and downloaded checksum.  Stop on stale, failed or incomplete evidence.
-   Candidates up to `v10.0.0-rc.2` predate immutability; report that rather than failing them.
-3. Compare with the preceding published candidate.  Inspect commits, PRs, notes, issue references and
-   exact-SKU requests.  Trace shared changes to affected operations even without explicit references.
-4. Report remaining gaps, owner checks and closure recommendations privately.  Leave closed and unrelated
-   issues alone.  Draft only useful updates under [public communication](../../../AGENTS.md#public-communication).
-   For retests give the exact tag, Marketplace and restart steps, and one concrete device observation from
-   the issue or PR, distinguishing preview from playback.  Post only approved drafts.
+1. If the tag already exists, skip to step 2.  Otherwise check that the latest master commit passed Validate.
+   Continue the current RC series by default.  Before asking for approval to publish, show the commit, the last
+   stable release, the current RC, the new tag, what breaks for users, and the upgrade warning and summary that
+   [release publication](../../../docs/release-publication.md) describes.
+   To start a new major version instead, explain why the series cannot continue and what that means for the stable release.
+   Commits marked as breaking are not reason enough.
+   Check master has not moved, then run `Release` with `release_type=rc` and the approved `summary`.
+2. Check that the run succeeded from the right commit, that the prerelease is published and immutable, and that
+   its tag, notes, packaged version and downloaded checksum are right.  Stop if anything is old, failed or missing.
+   Candidates up to `v10.0.0-rc.2` came before immutable releases: report that, but do not fail them.
+3. Compare with the previous published candidate: commits, PRs, notes, linked issues and requests for each SKU.
+   For shared changes, work out which lamps and actions they affect, even when no issue is linked.
+4. Tell the owner privately what is missing, what they should check and which issues could close.
+   Leave closed and unrelated issues alone.
+   Draft only useful updates, following [public communication](../../../AGENTS.md#public-communication).
+   When asking someone to test again, give the exact tag, the Marketplace and restart steps, and one thing to look for
+   on the lamp, taken from the issue or PR.  Say whether to look at the preview or the lamp playing it.
+   Post only approved drafts.
    Leave closures to [govee-resolve](../govee-resolve/SKILL.md); no reactions or state changes.
