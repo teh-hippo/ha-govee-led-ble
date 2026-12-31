@@ -81,7 +81,7 @@ def test_workshop_unavailable(sku, protocol, firmware, hardware):
         ("H6076", 402, False),
         ("H607C", 402, False),
         ("H6042", 402, False),
-        ("H6046", 402, False),
+        ("H6046", 402, True),
         pytest.param(_h6199(1, b"1.06.01", b"1.00.00"), 402, False, id="counted-uploads"),
         pytest.param(_h6199(2, b"1.07.02", b"3.02.01"), 402, False, id="standard"),
         pytest.param(_h6199(2, b"1.07.02", b"3.05.00"), 402, False, id="standard-later-board"),

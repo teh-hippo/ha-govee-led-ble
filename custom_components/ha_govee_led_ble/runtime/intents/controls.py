@@ -12,7 +12,7 @@ from ...models.vocab import (
     ReadName,
     part_mask_bits,
 )
-from ...protocol.converters import PERCENT_MAX, Rgb, segment_mask_lsb
+from ...protocol.converters import Rgb, segment_mask_lsb
 from ...protocol.frame import guard
 from ...protocol.writers import (
     bulk_status,
@@ -283,13 +283,13 @@ def _dreamview(m: Resolved, intent: Intent) -> bytes:
     match intent:
         case DreamviewSwitch(enabled):
             return commands.switch(enabled)
-        case DreamviewSaturation(percent) if commands.saturation:
-            _percent(percent, "saturation")
+        case DreamviewSaturation(percent) if commands.saturation and group.saturation_bounds:
+            _within(percent, group.saturation_bounds, "saturation")
             return commands.saturation(percent)
         case DreamviewSample(area, content) if commands.sample:
             return commands.sample(area, content)
-        case DreamviewSound(enabled, softness) if commands.sound:
-            _percent(softness, "softness")
+        case DreamviewSound(enabled, softness) if commands.sound and group.softness_bounds:
+            _within(softness, group.softness_bounds, "softness")
             return commands.sound(enabled, softness)
         case DreamviewSaturation() | DreamviewSample() | DreamviewSound():
             raise ValueError(f"{m.sku} has no DreamView video settings")
@@ -298,7 +298,7 @@ def _dreamview(m: Resolved, intent: Intent) -> bytes:
                 raise ValueError(f"{m.sku} with this identity has no single DreamView brightness")
             return commands.same_brightness(enabled)
         case DreamviewMemberBrightness(position, level):
-            _percent(level, "brightness")
+            _within(level, group.member_brightness_bounds, "brightness")
             if not 0 <= position <= group.max_members:
                 raise ValueError(f"position must be 0 for the lamp or 1 to {group.max_members} for a member")
             return commands.member_brightness(position, level)
@@ -309,6 +309,7 @@ def _dreamview(m: Resolved, intent: Intent) -> bytes:
     raise ValueError(f"not a DreamView intent: {intent}")
 
 
-def _percent(value: int, name: str) -> None:
-    if not 0 <= value <= PERCENT_MAX:
-        raise ValueError(f"{name} must be from 0 to {PERCENT_MAX}")
+def _within(value: int, bounds: tuple[int, int], name: str) -> None:
+    low, high = bounds
+    if not low <= value <= high:
+        raise ValueError(f"{name} must be from {low} to {high}")

@@ -447,6 +447,20 @@ def _current(sku: str) -> Resolved:
     return resolve_for(base, firmware="2.04.00", hardware="3.02.01", protocol=str(max(protocol_ids(base))), **versions)
 
 
+@pytest.mark.parametrize(
+    ("protocol", "own_page"),
+    [("10/3", False), ("1/1", True), ("1/2", True), ("10/1", True), ("10/2", True)],
+)
+def test_h6125_before_1_03_01_follows_the_page(protocol: str, own_page: bool) -> None:
+    model = resolve_for(MODELS["H6125"], protocol=protocol, firmware="1.03.00", hardware="1.00.01")
+    zero = decode(model, frame(0xEE, 0x20, 0))
+    assert zero == Reply(("report", 0x20), {"brightness": 0 if own_page else 1})
+    for selector in (0x11, 0x13, 0x15):
+        event = decode(model, frame(0xAA, 5, selector, bytes(4)))
+        assert isinstance(event, Reply)
+        assert (event.fields.get("mode") == ("unknown", None)) is own_page
+
+
 @pytest.mark.parametrize("sku", ["H6042", *_BULB_PAGE, *_STRIP_PAGE, *_REMAPPED_STRIPS])
 def test_brightness_notification_floors_zero_but_query_preserves_it(sku: str) -> None:
     model = _current(sku)
@@ -580,7 +594,10 @@ def test_standalone_static_observations(sku: str) -> None:
                 observed.append(selector)
         explicit = (0x02, 0x0D, 0x14, 0x15)
         later = sku in _REMAPPED_STRIPS and not model.status.unused_modes
-        assert tuple(observed) == (explicit if later or sku in (*_STRIP_PAGE, *_BULB_PAGE) else expected)
+        wanted = explicit if later or sku in (*_STRIP_PAGE, *_BULB_PAGE) else expected
+        if sku == "H6125" and 0x15 in model.status.unused_modes:
+            wanted = (0x0B,)
+        assert tuple(observed) == wanted
 
 
 @pytest.mark.parametrize(

@@ -85,6 +85,10 @@ MUSIC_GROUP = replace(
 class DreamView:
     commands: GroupCommands
     max_members: int
+    # The lowest and highest each may be set to; None: the lamp has no such setting.
+    member_brightness_bounds: tuple[int, int]
+    saturation_bounds: tuple[int, int] | None
+    softness_bounds: tuple[int, int] | None
     is_on: OnReading  # its answer about the group switch, and about sound
     announced_is_on: OnReading  # the switch as it reports it unasked
     same_brightness_is_on: OnReading | None  # one brightness for the whole group; None: no such setting

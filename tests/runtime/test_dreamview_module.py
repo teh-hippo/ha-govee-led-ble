@@ -25,6 +25,9 @@ def _model(group):
 MODULE = DreamView(
     VIDEO_GROUP,
     max_members=10,
+    member_brightness_bounds=(1, 100),
+    saturation_bounds=(1, 100),
+    softness_bounds=(1, 100),
     is_on=exactly_one,
     announced_is_on=exactly_one,
     same_brightness_is_on=exactly_one,
@@ -75,6 +78,9 @@ def test_module_setting(read, intent, selector, write, query, result, value):
             DreamView(
                 SEPARATE_GROUP,
                 max_members=4,
+                member_brightness_bounds=(1, 100),
+                saturation_bounds=(1, 100),
+                softness_bounds=(1, 100),
                 is_on=exactly_one,
                 announced_is_on=exactly_one,
                 same_brightness_is_on=None,
@@ -86,6 +92,9 @@ def test_module_setting(read, intent, selector, write, query, result, value):
             DreamView(
                 SEPARATE_GROUP,
                 max_members=4,
+                member_brightness_bounds=(1, 100),
+                saturation_bounds=(1, 100),
+                softness_bounds=(1, 100),
                 is_on=exactly_one,
                 announced_is_on=exactly_one,
                 same_brightness_is_on=None,
@@ -97,6 +106,9 @@ def test_module_setting(read, intent, selector, write, query, result, value):
             DreamView(
                 SEPARATE_GROUP,
                 max_members=4,
+                member_brightness_bounds=(1, 100),
+                saturation_bounds=(1, 100),
+                softness_bounds=(1, 100),
                 is_on=exactly_one,
                 announced_is_on=exactly_one,
                 same_brightness_is_on=None,
@@ -136,6 +148,9 @@ def test_one_brightness_for_the_group_is_on_only_when_reported_as_one():
         DreamView(
             SEPARATE_GROUP,
             max_members=7,
+            member_brightness_bounds=(1, 100),
+            saturation_bounds=(1, 100),
+            softness_bounds=(1, 100),
             is_on=exactly_one,
             announced_is_on=exactly_one,
             same_brightness_is_on=exactly_one,

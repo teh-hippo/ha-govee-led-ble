@@ -155,6 +155,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.sync(
         via.music_group,
         max_members=5,
+        member_brightness_bounds=(1, 100),
+        saturation_bounds=None,
+        softness_bounds=None,
         is_on=read.exactly_one,
         announced_is_on=read.exactly_one,
         same_brightness_is_on=read.exactly_one,

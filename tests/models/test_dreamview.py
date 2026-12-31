@@ -1,5 +1,7 @@
 """Which DreamView value means Game or Movie, and how many members a group holds, differ by lamp."""
 
+from collections.abc import Callable
+
 import pytest
 
 from custom_components.ha_govee_led_ble.models.dreamview import DreamView
@@ -136,3 +138,36 @@ def test_h605c_protocol_1_2_leads_a_module_group_of_seven() -> None:
     dreamview = resolve_for(MODELS["H605C"], protocol="1/1").dreamview
     assert dreamview is not None
     assert dreamview.max_members == 5
+
+
+GROUP_LAMPS = sorted({*VIDEO_LAMPS, *MUSIC_GROUPS})
+
+
+def test_every_group_lamp_is_covered() -> None:
+    assert [sku for sku in sorted(MODELS) if lamp_for(sku).model.dreamview] == GROUP_LAMPS
+
+
+@pytest.mark.parametrize("sku", GROUP_LAMPS)
+def test_group_levels_run_from_1_to_100(sku: str) -> None:
+    for protocol in sorted({str(each) for each in protocol_ids(MODELS[sku])}):
+        model = resolve_for(MODELS[sku], protocol=protocol)
+        if (group := model.dreamview) is None:
+            continue
+        settings: list[tuple[str, Callable[[int], intents.Intent]]] = [
+            ("brightness", lambda level: intents.DreamviewMemberBrightness(1, level))
+        ]
+        if group.commands.saturation:
+            settings.append(("saturation", intents.DreamviewSaturation))
+        if group.commands.sound:
+            settings.append(("softness", lambda level: intents.DreamviewSound(True, level)))
+        for name, intent in settings:
+            for level in (1, 100):
+                intents.frames(model, intent(level))
+            for level in (0, 101):
+                with pytest.raises(ValueError, match=name):
+                    intents.frames(model, intent(level))
+
+
+def test_a_reported_saturation_of_zero_is_still_read() -> None:
+    reply = decode(resolve_for(MODELS["H66A0"], protocol="1/1"), frame(0xAA, 0x60, 9, 0))
+    assert isinstance(reply, Reply) and reply.fields == {Read.DREAMVIEW_SATURATION.value: 0}
