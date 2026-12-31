@@ -12,6 +12,7 @@ from ..scenes import ALL_LAYERED_OPERATIONS, ANY_FORMAT, SceneColours
 from ..status import EVERY_SECTION, REREAD_EVERYTHING, Addresses, Connection, Pacing, Read
 from ..vocab import (
     ACK,
+    NO_COLOUR,
     RED,
     RGB_WHITE,
     Register,
@@ -130,6 +131,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         rgb=colour,
         brightness=via.set_section_levels.together((1, 2, 3), (4, 5, 6, 7), (8, 9, 10), (11, 12, 13, 14)),
         lowest_brightness=1,
+        unlit=NO_COLOUR,
         confirm=Read.SEGMENTS,
         confirm_brightness=Read.SEGMENTS,
         white_reach=as_picked,

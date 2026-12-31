@@ -533,9 +533,14 @@ class DeviceState:
             key: value for key, value in self._baseline.items() if isinstance(key, tuple) and key[0] == "part"
         }
         appearance = {**{key: self._baseline[key] for key in keys}, **known_parts}
+        sections = self._model().sections
         for n in range(1, self.segments + 1):
             gradient = self._baseline.get(("gradient", n))
-            if isinstance(gradient, tuple) and gradient[0] == appearance.get(("colour", n)):
+            if (
+                sections is not None
+                and isinstance(gradient, tuple)
+                and sections.shown(gradient[0]) == appearance.get(("colour", n))
+            ):
                 appearance["gradient", n] = gradient
         if self.kelvin and self.kelvin.palette_aliases:
             for n in range(1, self.segments + 1):

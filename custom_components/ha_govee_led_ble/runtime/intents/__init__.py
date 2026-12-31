@@ -6,6 +6,7 @@ from ...protocol.converters import PERCENT_MAX
 from ...protocol.frame import guard
 from ...protocol.writers import standard_queries
 from .controls import _device_frames, _dreamview
+from .controls import as_sent as as_sent
 from .controls import brightness_segments as brightness_segments
 from .controls import cancel_light_count as cancel_light_count
 from .controls import check_register as check_register
@@ -106,6 +107,8 @@ def frames(m: Resolved, intent: Intent, *, defer_edges: bool = False) -> list[by
         raise ValueError(f"{m.sku} with this identity takes no {kind.replace('_', ' ')} effects")
     if isinstance(intent, SegmentBrightness):
         _check_section_level(m, intent)
+    if isinstance(intent, SegmentColour):
+        intent = as_sent(m, intent)
     if isinstance(intent, EdgeBrightness):
         built = intent.frames(m)
         if not built and not defer_edges:

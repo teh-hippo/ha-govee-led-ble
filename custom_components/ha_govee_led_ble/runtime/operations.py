@@ -14,7 +14,7 @@ from ..models.vocab import (
 )
 from . import intents, status
 from .intents import Intent, Query
-from .status import FieldKey, ReplyKey
+from .status import FieldKey, ReplyKey, unlit_as_black
 
 
 @dataclass(frozen=True, slots=True)
@@ -69,6 +69,10 @@ def indexed_power(m: Resolved, intent: Intent, value: Callable[[FieldKey], objec
 
 def requested_fields(m: Resolved, intent: Intent) -> dict[FieldKey, object]:
     """The field values an intent requests, in the form replies report them."""
+    return unlit_as_black(m, _requested_fields(m, intent))
+
+
+def _requested_fields(m: Resolved, intent: Intent) -> dict[FieldKey, object]:
     cmd = m.commands
     every = range(1, m.segments + 1)
     match intent:

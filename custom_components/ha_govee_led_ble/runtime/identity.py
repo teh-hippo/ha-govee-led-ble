@@ -49,6 +49,7 @@ class Identity:
         self.count_replies = 0
         self.configured_strings: int | None = None
         self.scene_groups: SceneGroupLayout = ()
+        self._more_sections: tuple[object, ...] | None = None  # the versions whose pages proved it
         self.choice_generation = 0
         self._identified = model.identified(Advertised())
         self._resolved: tuple[tuple[object, ...], Resolved] | None = None
@@ -79,6 +80,17 @@ class Identity:
             self.count_replies += 1
         if (strings := values.get(Read.CONFIGURED_STRINGS)) is not None:
             self.configured_strings = int(strings)
+
+    @property
+    def _versions(self) -> tuple[object, ...]:
+        return self.decision, self.firmware, self.hardware
+
+    @property
+    def sends_more_sections(self) -> bool:
+        return self._more_sections == self._versions
+
+    def saw_more_sections(self) -> None:
+        self._more_sections = self._versions
 
     def video_observation_key(self) -> tuple[object, ...]:
         """Identify the inline layout and last reported revisions, even when optional reads go unanswered."""
@@ -181,6 +193,7 @@ class Identity:
             wifi_hardware=self.wifi_hardware,
             lights=self.physical_ic_count if installed else None,
             configured_strings=self.configured_strings if installed else None,
+            sends_more_sections=installed and self.sends_more_sections,
             scene_groups=self.scene_groups if installed else (),
         )
 
@@ -201,6 +214,7 @@ class Identity:
             self.physical_ic_count,
             self.configured_strings,
             self.scene_groups,
+            self.sends_more_sections,
             self.decision,
         )
         if self._resolved is None or self._resolved[0] != key:

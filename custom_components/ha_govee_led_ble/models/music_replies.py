@@ -5,11 +5,9 @@ from dataclasses import dataclass, field, replace
 from typing import Any
 
 from ..protocol.converters import Rgb
-from .music import MusicCode
+from .music import BLACK, MusicCode
 from .static_colour import rgb
 from .status import ColourMode
-
-_BLACK: Rgb = (0, 0, 0)
 
 
 @dataclass(frozen=True)
@@ -104,8 +102,8 @@ class BarColours:
         if not fixed:
             return replace(reading, fields={"music_colour_kept": None})
         left = rgb(body.bar_colours[0])
-        reading = replace(reading, fields={"music_colour_kept": self.black_left if left == _BLACK else left})
-        colours = {rgb(colour) for colour in body.bar_colours} - {_BLACK}
+        reading = replace(reading, fields={"music_colour_kept": self.black_left if left == BLACK else left})
+        colours = {rgb(colour) for colour in body.bar_colours} - {BLACK}
         if len(colours) != 1:
             return reading
         return replace(reading, detail=replace(detail, colour=colours.pop(), complete=True))

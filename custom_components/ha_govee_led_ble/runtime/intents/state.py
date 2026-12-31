@@ -24,7 +24,7 @@ from ...models.vocab import (
 )
 from ...protocol.converters import PaletteTemperature, Rgb
 from ..status import SCENE_ASSIGNMENTS, FieldKey
-from .controls import own_setting
+from .controls import as_sent, own_setting
 from .effects import _start_code, _start_mode
 from .requests import (
     DREAMVIEW_INTENTS,
@@ -286,7 +286,11 @@ def also_changed(m: Resolved, intent: Intent) -> list[ReadName]:
     """What a write may change besides what it names, read back after it: a lit section may switch the lamp on, and a
     DreamView member write moves what the members report."""
     found: list[ReadName] = []
-    dark = isinstance(intent, SegmentColour) and all(rgb == (0, 0, 0) for _segments, rgb in intent.groups)
+    dark = (
+        m.sections is not None
+        and isinstance(intent, SegmentColour)
+        and all(rgb == m.sections.unlit for _segments, rgb in as_sent(m, intent).groups)
+    )
     if isinstance(intent, SegmentColour | SegmentColourTemp | SegmentBrightness) and not dark:
         found.append(Read.POWER)
     if isinstance(intent, DreamviewMemberBrightness) and evidence(m, intent) != Read.DREAMVIEW_BRIGHTNESS:

@@ -119,6 +119,12 @@ def _one_colour(m: Resolved, colour: Rgb | BulbColours) -> Rgb:
     raise ValueError(f"{m.sku} takes one colour for each segment")
 
 
+def as_sent(m: Resolved, intent: SegmentColour) -> SegmentColour:
+    """A section picked black is sent as the lamp's own unlit colour."""
+    assert m.sections is not None  # the capability needs them
+    return SegmentColour(tuple((segments, m.sections.sent(colour)) for segments, colour in intent.groups))
+
+
 def _segment_colour(m: Resolved, segments: Iterable[int], colour: Rgb | BulbColours) -> bytes:
     mask = segment_mask_lsb(segments, m.segments)
     if isinstance(colour[0], tuple) and m.settable_colour.write_bulbs:

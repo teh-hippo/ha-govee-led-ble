@@ -10,7 +10,17 @@ from ..layered_presets import LayerCounts
 from ..product import Declaration, Operations, Reports, Specification, Unit, as_picked
 from ..scenes import EVERY_SCENE_OPERATION, SceneColours
 from ..status import EVERY_SECTION, REREAD_EVERYTHING, Addresses, Clock, Connection, Pacing, PartStatus, Read
-from ..vocab import ACK, RED, RGB_WHITE, BarColours, PolledRead, Span, send_section_rgb_and_kelvin, white_by_bar
+from ..vocab import (
+    ACK,
+    NO_COLOUR,
+    RED,
+    RGB_WHITE,
+    BarColours,
+    PolledRead,
+    Span,
+    send_section_rgb_and_kelvin,
+    white_by_bar,
+)
 from .bar_power import BAR_POWER
 from .blank_layer import BLANK_LAYER, FILL_PATTERNS, MOVE_DISTANCE
 from .colour import BARS
@@ -116,6 +126,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             rgb=rgb,
             brightness=via.set_section_levels,
             lowest_brightness=1,
+            unlit=NO_COLOUR,
             white=white.together(bars),
             confirm=Read.SEGMENTS,
             confirm_brightness=Read.SEGMENTS,
@@ -132,6 +143,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             white_reach=as_picked,
             brightness_reach=as_picked,
             lowest_brightness=None,
+            unlit=NO_COLOUR,
         )
     yield spec.actions(
         via.swap_bars(then=(Read.COLOUR_MODE, Read.SEGMENTS), rearranges=True, button=False, confirm_start=False)

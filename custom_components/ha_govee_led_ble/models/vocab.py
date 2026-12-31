@@ -62,6 +62,7 @@ from .layered_presets import (
     preset_layer,
 )
 from .music import (
+    BLACK,
     BLUE,
     CYAN,
     GREEN,
@@ -381,6 +382,7 @@ class WhiteBalanceGains(NamedTuple):
 
 __all__ = [
     "ACK",
+    "BLACK",
     "BLUE",
     "COUNT_READS",
     "CYAN",

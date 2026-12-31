@@ -209,6 +209,7 @@ class StandardStatus:
     read_music: Callable[[Any], MusicReading] | None  # None: the lamp has no music
     brightness_reply: Callable[[int], int]
     segment_group_size: int | None  # None: the lamp has no segment pages
+    segment_group_grows_to: int | None  # None: the size above is known
     # Initial state after identity has been resolved.
     connect: tuple[ConnectRead, ...]
     # Kept up to date afterwards by polling. The lamp's own reports and the reads after a write keep

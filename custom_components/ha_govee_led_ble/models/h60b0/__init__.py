@@ -8,6 +8,7 @@ from ..product import Declaration, Menu, Operations, Reports, Specification, Uni
 from ..status import EVERY_SECTION, REREAD_EVERYTHING, Addresses, Clock, Connection, Pacing, Read
 from ..vocab import (
     ACK,
+    NO_COLOUR,
     RED,
     RGB_WHITE,
     PolledRead,
@@ -114,6 +115,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         white=white,
         brightness=via.set_section_levels,
         lowest_brightness=1,
+        unlit=NO_COLOUR,
         confirm=Read.SEGMENTS,
         confirm_brightness=Read.SEGMENTS,
         white_reach=as_picked,

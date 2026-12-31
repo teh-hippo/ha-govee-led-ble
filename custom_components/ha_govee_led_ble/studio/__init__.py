@@ -196,8 +196,11 @@ class Studio:
             record.update(phase="uncertain", error_code=UNCONFIRMED)
             confirmed = False
         if compiled.kind == STATIC_RGB_KIND and isinstance(compiled.intent, intents.SegmentColour):
+            sections = submission.model.sections
+            assert sections is not None  # the compiled canvas needs them
             expected: list[list[Any] | None] = [None] * submission.model.segments
-            for segments, colour in compiled.intent.groups:
+            for segments, picked in compiled.intent.groups:
+                colour = sections.shown(picked)
                 for segment in segments:
                     expected[segment - 1] = [list(c) if isinstance(c, tuple) else c for c in colour]
             active_effect["static_rgb"] = expected

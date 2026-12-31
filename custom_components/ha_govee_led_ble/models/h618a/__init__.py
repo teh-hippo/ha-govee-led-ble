@@ -7,10 +7,11 @@ from ..catalogue import SceneType
 from ..identity import Advertised, Decision, as_reported, connect_reads, listed_rules
 from ..layered_presets import LayerCounts
 from ..music_replies import described_music
-from ..product import Declaration, Operations, Reports, Specification, Unit, as_picked
+from ..product import Declaration, Operations, Reports, Specification, Unit, UntilMoreArrive, as_picked
 from ..scenes import ALL_LAYERED_OPERATIONS, ANY_FORMAT, FORMAT_ZERO_LAYERED_OPERATIONS, SceneColours
 from ..status import EVERY_SECTION, REREAD_EVERYTHING, Addresses, Connection, Pacing, Read
 from ..vocab import (
+    NO_COLOUR,
     RED,
     RGB_WHITE,
     Span,
@@ -114,6 +115,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         rgb=colour,
         brightness=via.set_section_levels,
         lowest_brightness=1,
+        unlit=NO_COLOUR,
         confirm=Read.SEGMENTS,
         confirm_brightness=Read.SEGMENTS,
         white_reach=as_picked,
@@ -192,7 +194,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.reports(
         read.mode,
         read.sections(
-            4 if four_per_page else 3,
+            4 if four_per_page else UntilMoreArrive(3, 4),
             colour=read.sections_show_white_rgb,
             colour_only=False,
         ),

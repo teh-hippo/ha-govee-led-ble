@@ -190,8 +190,10 @@ H617A, H618A, H6076 and H61E5 offer speed on every scene whose catalogue support
 Scene speed now follows each model's own catalogue settings and applies only to a scene's first variant.  Up to 92 scenes on H605C, H6097, H6099, H6117, H6125, H6127, H612A, H617C, H617E, H617F, H619A, H6199 and H8604 gain speed.  H618A, H7029 and H705A scenes such as Flower Field, Summer and Universe change their speed steps.  H617A, H618A, H6076 and H7025 no longer offer speed on later variants such as Lightning B, Volcano B and Halloween B.
 H6181 protocols 10/1 and 10/2 preserve zero in brightness queries.  Notifications still report at least 1%.
 H6181 and H6182 use A1 on name-chosen controllers and A3 on `GBK_` names with a listed ID.
-H618A reads three sections per page, except on protocol 3/1 with firmware 1.00.11 and hardware 3.08.01, which sends four.
+H618A on protocol 3/1 with firmware 1.00.11 and hardware 3.08.01 sends four sections in each message.  Any other H618A is
+read as three, and switches to four by itself if that is what it sends.  The log then asks you to report it.
 Section brightness runs from 1 to 100% on every lamp that offers it.  To turn a section off, set its colour to black.
+The lamp is told that the section has no colour, and Home Assistant shows it as black.
 If sections appear shifted or missing after reconnecting, include both versions and the protocol ID in your report.
 H6159, H6179, H617A, H617C, H617E, H617F, H6181, H6182, H618A, H6195 and H619A recognise exact
 white swatches from 2000 to 9000 K.  Nearby RGB colours and pure RGB white remain ordinary colours.

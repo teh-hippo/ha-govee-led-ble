@@ -86,6 +86,7 @@ and `read` for what it reports.
 - State both ends of every palette speed, and the slot a counted upload names in its body where it repeats none.
 - State `confirm_start` on each scene and effect upload route, on each action and on each appearance edit: whether the
   start waits for the upload's answer.
+- State `unlit` on sections: what a section picked black is sent as.  It is always shown as black.
 - State what confirms each video setting, the lowest section brightness on sections with that control, and the scene kinds
   a scene group takes as an upload.
 - State what your own paint or palette body travels as (`own_subtype`), and the sound a preset keeps with a scene.
