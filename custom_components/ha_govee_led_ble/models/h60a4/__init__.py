@@ -188,6 +188,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
     yield PartStatus(
         individual=False,
+        wakes_alone=False,
         remembers_appearance=False,
         query=READ_BY_NAME,
         confirm=None,

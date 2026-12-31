@@ -39,6 +39,7 @@ _NATIVE = choices.editor("native_diy")
 _PART_STATUS = PartStatus(
     query=READ_BY_NAME,
     individual=False,
+    wakes_alone=False,
     remembers_appearance=False,
     confirm=Read.PARTS,
 )

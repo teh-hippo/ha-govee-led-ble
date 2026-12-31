@@ -752,12 +752,12 @@ class GoveePartLight(_Whites, GoveeEntity, LightEntity):
         part, segments = self._part, self._part.segments
         if ATTR_BRIGHTNESS in kwargs and Capability.SEGMENT_BRIGHTNESS not in part.capabilities:
             raise ServiceValidationError(translation_domain=DOMAIN, translation_key="part_has_no_brightness")
-        indexed = self.coordinator.resolved.status.part_status.individual
+        wakes_alone = self.coordinator.resolved.status.part_status.wakes_alone
         off = self._value("power") is not True
-        power = intents.Power(True) if off and not indexed else None
+        power = intents.Power(True) if off and not wakes_alone else None
         enable = (
             intents.PartPower(part.key, True)
-            if (indexed and off) or self._value(("part", part.enable)) is not True
+            if (wakes_alone and off) or self._value(("part", part.enable)) is not True
             else None
         )
         colour: Intent | None = None
