@@ -311,7 +311,7 @@
       "fields": {
         "saturation": {
           "name": "Saturation",
-          "description": "Percentage from 0 to 100."
+          "description": "A percentage, within the range the lamp takes."
         }
       }
     },
@@ -339,7 +339,7 @@
         },
         "softness": {
           "name": "Softness",
-          "description": "Percentage from 0 to 100."
+          "description": "A percentage, within the range the lamp takes."
         }
       }
     },
@@ -363,7 +363,7 @@
         },
         "level": {
           "name": "Level",
-          "description": "Percentage from 0 to 100."
+          "description": "A percentage, within the range the lamp takes."
         }
       }
     },

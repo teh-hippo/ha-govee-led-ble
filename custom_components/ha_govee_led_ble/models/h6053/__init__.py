@@ -18,12 +18,10 @@ from ..vocab import (
     BarColours,
     PolledRead,
     Span,
-    send_section_rgb_and_kelvin,
-    white_by_bar,
 )
 from .bar_power import BAR_POWER
 from .blank_layer import BLANK_LAYER, FILL_PATTERNS, MOVE_DISTANCE
-from .colour import BARS
+from .colour import BARS, colour_of
 from .effects import PALETTE
 from .music import both_bars_selector, music, protocol_1_1_selector
 
@@ -67,16 +65,17 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     wait_on_1x_or_2_01 = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
     split = unit.firmware.at_least("1.00.12") and unit.hardware.at_least("1.00.00")
     protocol_1_1 = unit.protocol == "1/1"
+    # On protocol 1/1 only hardware 1.00.00 dims its sections and paints in six pieces.
+    dimmed = split and (not protocol_1_1 or unit.hardware.one_of("1.00.00"))
     bars = (
         spec.parts(left_bar=(1, 2, 3, 4, 5, 6), right_bar=(7, 8, 9, 10, 11, 12))
         if split
         else spec.parts(left_bar=(1,), right_bar=(2,))
     )
     white = via.kelvin(2200, 6500, direct_rgb=RGB_WHITE, palette_aliases=False)
-    rgb = white_by_bar(send_section_rgb_and_kelvin, bars.members, swatches=None) if split else BARS
+    rgb = colour_of(white.kelvin, bars.members) if split else BARS
 
-    six_pieces = not protocol_1_1 or split
-    yield spec.colour_pieces(6 if six_pieces else 1)
+    yield spec.colour_pieces(6 if dimmed or not protocol_1_1 else 1)
     yield spec.layer_limits(
         effects=None,
         scenes=LayerCounts(layers=5, colours=7, brightness_patterns=3),
@@ -116,19 +115,19 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         titles={"left_bar": "left_bar", "right_bar": "right_bar"},
         power=via.bar_switch(left_bar=0, right_bar=4),
         rgb=via.fill_sections,
-        brightness=via.set_section_levels if split else None,
+        brightness=via.set_section_levels if dimmed else None,
         white=white,
     )
     if split:
         yield spec.sections(
             12,
             rgb=rgb,
-            brightness=via.set_section_levels,
-            lowest_brightness=1,
+            brightness=via.set_section_levels if dimmed else None,
+            lowest_brightness=1 if dimmed else None,
             unlit=NO_COLOUR,
             white=white.together(bars),
             confirm=Read.SEGMENTS,
-            confirm_brightness=Read.SEGMENTS,
+            confirm_brightness=Read.SEGMENTS if dimmed else None,
             white_reach=as_picked,
             brightness_reach=as_picked,
         )
@@ -182,7 +181,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
                 operations=frozenset({SceneOperation.PLAIN}),
                 scene_formats=frozenset(),
                 selects_every_scene=False,
-                before_write_interval=0.0,
+                before_write_interval=wait_on_1x_or_2_01,
             ),
             confirm=read.mode,
             speed_names=(),
@@ -204,6 +203,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.sync(
         via.music_group,
         max_members=5,
+        member_brightness_bounds=(1, 100),
+        saturation_bounds=None,
+        softness_bounds=None,
         is_on=read.not_zero,
         announced_is_on=read.exactly_one,
         same_brightness_is_on=read.exactly_one,

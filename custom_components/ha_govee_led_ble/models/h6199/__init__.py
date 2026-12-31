@@ -237,6 +237,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.sync(
         via.separate_group,
         max_members=5,
+        member_brightness_bounds=(1, 100),
+        saturation_bounds=(1, 100),
+        softness_bounds=(1, 100),
         is_on=read.exactly_one,
         announced_is_on=read.exactly_one,
         same_brightness_is_on=read.exactly_one if one_brightness else None,

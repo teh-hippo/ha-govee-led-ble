@@ -1,4 +1,4 @@
-"""The unsolicited brightness report, which from 1.03.01 reads zero as the lowest level."""
+"""The unsolicited brightness report, which the shared reader takes at zero as the lowest level."""
 
 from typing import TYPE_CHECKING
 

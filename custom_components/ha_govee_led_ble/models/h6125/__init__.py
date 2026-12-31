@@ -101,6 +101,9 @@ _SHARED_READER_MODES = frozenset(
         ColourMode.whole_static,
         ColourMode.styled_music,
         ColourMode.big_endian_static,
+        ColourMode.masked_music,
+        ColourMode.music,
+        ColourMode.static,
     }
 )
 
@@ -322,7 +325,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     else:
         yield _palettes_without_protocol(unit, spec, via, read)
     yield spec.reports(*(_POWER_HEARTBEAT if heartbeat_only else _state_reads(read, pages=reads_pages)))
-    if segmented:
+    if shared_reader:
         yield BRIGHTNESS_REPORTS_FLOOR_ZERO
     yield spec.reports(read.mode if shared_reader else read.mode_without(_SHARED_READER_MODES))
     if reads_pages:

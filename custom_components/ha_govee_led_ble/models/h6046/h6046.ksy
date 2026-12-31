@@ -944,13 +944,6 @@ types:
         value: protocol == framing::prefix::byte_index_upload.to_i
       is_success:
         value: status == 0
-      template_status:
-        doc: Absolute byte 3 when byte 2 is a template upload prefix.
-        value: unknown_tail[0]
-        if: is_upload and opcode == effect_bodies::upload_subtype::layered_effect.to_i
-      template_success:
-        value: template_status == 0
-        if: is_upload and opcode == effect_bodies::upload_subtype::layered_effect.to_i
 enums:
   report_kind:
     0x20: brightness

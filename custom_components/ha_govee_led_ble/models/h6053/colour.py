@@ -1,10 +1,17 @@
-"""Colour for firmware that addresses the two bars, not their sections."""
+"""How the light bars' steady colour is sent and read."""
 
+from collections.abc import Mapping
 from typing import Any
 
 from ...protocol.converters import BarMask, KelvinRange, Rgb, kelvin_report_rgb, shown_rgb
 from ...protocol.frame import child, rgb_node, schema_root, serialize_frame
 from ..static_colour import Reading, StaticColour, rgb, white_or_its_reported_rgb
+from ..vocab import (
+    colour_from_section_pages,
+    send_section_rgb_and_kelvin,
+    white_by_bar,
+    white_swatch_sent_as_kelvin,
+)
 
 _WIRE = schema_root("h6053")
 _KELVIN = KelvinRange(2000, 9000, palette_aliases=True)
@@ -49,3 +56,11 @@ def agrees(requested: object, observed: object, table: KelvinRange | None) -> bo
 
 
 BARS = StaticColour(static_colour, read, agrees, swatches=None)
+
+
+def colour_of(whites: KelvinRange, bars: Mapping[str, tuple[int, ...]]) -> StaticColour:
+    """A picked white is sent as that white; each bar reports its own temperature."""
+    picked = white_swatch_sent_as_kelvin(
+        send_section_rgb_and_kelvin, whites, read=colour_from_section_pages, agrees=white_or_its_reported_rgb
+    )
+    return white_by_bar(picked.write, bars, swatches=picked.swatches)
