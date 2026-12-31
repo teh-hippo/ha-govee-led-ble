@@ -423,7 +423,7 @@ async def test_a_connected_light_no_longer_advertising_leaves_when_its_link_drop
     with patch.object(bluetooth, "async_address_present", return_value=False):
         track.call_args.args[1](None)  # HA's Bluetooth no longer hears the light
         await coordinator.async_refresh()
-        assert hass.states.get(ENTITY).state != STATE_UNAVAILABLE  # the held link still reaches it
+        assert hass.states.get(ENTITY).state != STATE_UNAVAILABLE  # the open link still reaches it
         assert not any("seen again" in message for message in caplog.messages)
 
         lamp.clients[-1].lost(lamp.clients[-1])

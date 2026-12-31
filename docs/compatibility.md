@@ -280,7 +280,7 @@ H66A0 and H8604 now have the installation direction select, with the same four i
 
 On H605C, H6097, H6099, H6199 and H66A0, recovery checks **Camera status** only in video mode.
 After a cold start in another mode the sensor can show `unknown` until the first report.
-Switching to video on a held connection does not itself trigger recovery.  Reconnecting in video mode does.
+Switching to video while connected does not itself trigger recovery.  Reconnecting in video mode does.
 Skipped reads do not erase a known status.  On H66A0, an unanswered white balance calibration
 diagnostic no longer blocks setup.  The sensor keeps its last report or shows `unknown` if none has arrived.
 
