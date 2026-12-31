@@ -116,7 +116,7 @@ class LayerLimits:
     editor_lights: int | None  # the ICs a count is held to; None: none is known
     brightness_orders: tuple[str, ...]  # their names, by code
     movement_directions: tuple[str, ...]
-    brightness_types: tuple[str, ...]  # their names, by code
+    brightness_types: tuple[str, str]  # an even brightness's name, then a gradual one's: brightness_gradient
     distributions: tuple[tuple[str, tuple[str, ...]], ...]  # each method's name and its directions' names, by code
 
     def __post_init__(self) -> None:

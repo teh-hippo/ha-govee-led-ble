@@ -1,6 +1,6 @@
 import { expect, test } from "vitest";
 
-import { advancedLayerLabels, adjustAppliedAreaLeftEdge, adjustAppliedAreaRightEdge, appliedAreaEffectiveWidth, appliedAreaSegments, appliedAreaWireBounds, cloneAdvancedContent, cloneLayer, cloneLayeredSceneContent, layerAppliedAreaSegments, moveAppliedArea, installAdvancedLayerLabels, withAppliedAreaSegments } from "../../src/advanced-effect-model";
+import { advancedLayerLabels, adjustAppliedAreaLeftEdge, adjustAppliedAreaRightEdge, appliedAreaEffectiveWidth, appliedAreaSegments, appliedAreaWireBounds, cloneAdvancedContent, cloneLayer, cloneLayeredSceneContent, layerAppliedAreaSegments, moveAppliedArea, installAdvancedLayerLabels, layerBrightnessChoice, layerBrightnessType, withLayerBrightnessType, withAppliedAreaSegments } from "../../src/advanced-effect-model";
 import { blankAdvancedContent, blankLayer } from "../advanced-content";
 import type { AdvancedContent } from "../../src/types";
 import { editableLayerLabels, updateAdvancedEditorContent } from "../../src/effect-editor-model";
@@ -185,4 +185,22 @@ test("template settings are copied whole and send no labels for layers they do n
   expect(draft.template!.settings["Moving colours"]).toEqual([[4, 5, 6]]);
   expect(editableLayerLabels(edited)).toBeUndefined();
   expect(editableLayerLabels(blankAdvancedContent())).toEqual([1]);
+});
+
+test("the two brightness types set the gradient and clear the other bit", () => {
+  for (const [choice, gradient] of [false, true].entries()) {
+    const layer = { ...blankLayer(), ...withLayerBrightnessType(gradient) };
+    expect([layer.brightness_gradient, layer.unknown_type_low]).toEqual([gradient, 0]);
+    expect(layerBrightnessChoice(layer)).toBe(choice);
+  }
+});
+
+test("a brightness type that is neither choice is kept and named by its number", () => {
+  for (const [gradient, number] of [[false, 1], [true, 3]] as const) {
+    const layer = { ...blankLayer(), brightness_gradient: gradient, unknown_type_low: 1 };
+    const copy = cloneLayer(layer);
+    expect([layerBrightnessChoice(copy), layerBrightnessType(copy)]).toEqual([null, number]);
+    expect([copy.brightness_gradient, copy.unknown_type_low]).toEqual([gradient, 1]);
+    expect({ ...layer, ...withLayerBrightnessType(gradient) }.unknown_type_low).toBe(0);
+  }
 });

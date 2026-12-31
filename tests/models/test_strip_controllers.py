@@ -3,7 +3,7 @@
 import asyncio
 from dataclasses import replace
 from types import SimpleNamespace
-from typing import cast
+from typing import Any, cast
 from unittest.mock import patch
 
 import pytest
@@ -17,6 +17,7 @@ from custom_components.ha_govee_led_ble.protocol.transport import (
     COMMAND_PREFIX,
     COUNTED_UPLOAD_PREFIX,
 )
+from custom_components.ha_govee_led_ble.protocol.writers.standard_queries import colour_segments
 from custom_components.ha_govee_led_ble.runtime import status
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.intents import (
@@ -33,9 +34,10 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
 )
 from custom_components.ha_govee_led_ble.studio.websocket import scene_catalogue
 from tests.conftest import call
-from tests.fake_lamp import ADDRESS, heard, lamp_for
+from tests.fake_lamp import ADDRESS, advertisement, heard, lamp_for
 from tests.frames import frame
 from tests.identified import before_write_interval, protocol_ids, resolve_for
+from tests.studio_client import ws
 
 
 @pytest.mark.parametrize(
@@ -521,3 +523,89 @@ def test_protocol_10_3_offers_the_full_editors_before_sections(sku, firmware) ->
     assert len(model.layered_presets) == 13 and model.paint is not None
     other = resolve_for(MODELS[sku], "10/2", firmware=firmware, hardware="1.00.04")
     assert not other.layered_presets
+
+
+def _h6102(firmware: str, protocol: str | None):
+    model = resolve_for(MODELS["H6102"], protocol, firmware=firmware, hardware="1.00.03")
+    speaks = replace(
+        lamp_for("H6102"),
+        model=model,
+        firmware=firmware.encode(),
+        hardware=b"1.00.03",
+        pages="colour_segments" if model.status.queries.segments is colour_segments else "segments",
+        group_size=model.status.segment_group_size or 3,
+    )
+    if protocol is None:
+        return replace(speaks, name="ihoment_H6102_EEFF", advertised={})
+    return replace(speaks, advertised=advertisement(protocol))
+
+
+async def _applied(client, lamp, entry, family: int, style: int, speed: int) -> tuple[dict[str, Any], list[bytes]]:
+    """Apply a one-effect palette of one colour, and return the answer and the upload packets."""
+    content = {"kind": "palette", "family": family, "style": style, "speed": speed, "palette": [[1, 2, 3]]}
+    lamp.written.clear()
+    result = await ws(
+        client,
+        "apply",
+        config_entry_id=entry.entry_id,
+        name="Draft",
+        content=content,
+        updated_at="2026-12-01T00:00:00+00:00",
+    )
+    return result, [packet for packet in lamp.written if packet[0] == COUNTED_UPLOAD_PREFIX]
+
+
+@pytest.mark.parametrize("speed", [1, 50, 100])
+@pytest.mark.parametrize(
+    "lamp", [_h6102("1.03.01", None), _h6102("1.07.00", None), _h6102("1.03.01", "1/1")], indirect=True
+)
+async def test_h6102_device_page_music_sends_the_chosen_value(hass, setup_entry, lamp, hass_ws_client, speed) -> None:
+    lamp.power = True
+    entry = await setup_entry("H6102")
+    client = await hass_ws_client(hass)
+    devices = (await ws(client, "devices"))["result"]["devices"]
+    music = next(effect for effect in devices[0]["catalogue"]["palette"]["effects"] if effect["id"] == "music")
+    assert (music["rate_min"], music["rate_max"], music["rate_default"]) == (1, 100, 50)
+    for style in (8, 6, 7):
+        result, upload = await _applied(client, lamp, entry, 4, style, speed)
+        assert result["success"], result
+        assert upload[1].startswith(bytes((0xA1, 2, 1, 0xFE, 4, style, speed, 3, 1, 2, 3)))
+
+
+_OLDER_EFFECTS = ((0, 0), (1, 0), (2, 0), (3, 3))  # Fade, Jumping, Blinking and Marquee, each in a first style
+
+
+@pytest.mark.parametrize(
+    "lamp",
+    [_h6102(firmware, protocol) for firmware in ("1.00.00", "1.02.00", "1.03.00") for protocol in (None, "1/1")],
+    indirect=True,
+)
+async def test_h6102_older_page_effects_accept_speed_zero(hass, setup_entry, lamp, hass_ws_client) -> None:
+    lamp.power = True
+    entry = await setup_entry("H6102")
+    client = await hass_ws_client(hass)
+    devices = (await ws(client, "devices"))["result"]["devices"]
+    offered = {effect["family"]: effect for effect in devices[0]["catalogue"]["palette"]["effects"]}
+    for family, style in _OLDER_EFFECTS:
+        assert [offered[family][key] for key in ("rate_min", "rate_max", "rate_default")] == [0, 100, 50]
+        result, upload = await _applied(client, lamp, entry, family, style, 0)
+        assert result["success"], result
+        assert upload[1][:3] == bytes((0xA1, 2, 1))
+        assert upload[1][4:11] == bytes((family, style, 0, 3, 1, 2, 3))
+    result, upload = await _applied(client, lamp, entry, 4, 8, 0)
+    assert result["success"], result
+    assert upload[1][4:11] == bytes((4, 8, 0, 3, 1, 2, 3))
+    assert [offered[4][key] for key in ("rate_min", "rate_max")] == [0, 0]
+
+
+@pytest.mark.parametrize("lamp", [_h6102("1.03.01", None), _h6102("1.03.01", "1/1")], indirect=True)
+async def test_h6102_device_page_effects_refuse_speed_zero(hass, setup_entry, lamp, hass_ws_client) -> None:
+    lamp.power = True
+    entry = await setup_entry("H6102")
+    client = await hass_ws_client(hass)
+    for family, style in _OLDER_EFFECTS:
+        result, upload = await _applied(client, lamp, entry, family, style, 1)
+        assert result["success"], result
+        result, upload = await _applied(client, lamp, entry, family, style, 0)
+        assert not result["success"]
+        assert not upload

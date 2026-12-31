@@ -82,7 +82,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             "Darkest-Brightest-Darkest",
         ),
         movement_directions=("Forward", "Forward and Backward", "Backward", "Backward and Forward"),
-        brightness_types=("0", "1", "2", "3"),
+        brightness_types=("Unified", "Gradient"),
         distributions=(
             ("Unified Color", ()),
             ("Based on Number of IC", ("Forward", "Backward")),

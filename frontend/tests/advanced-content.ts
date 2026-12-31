@@ -38,7 +38,7 @@ export function layerLimits(limits: Partial<LayerLimits> = {}): LayerLimits {
     fewest_colours: 1, blank_layer: blankLayer(), fill_patterns: [], move_distance: { key: "distance", label: "ICs per Step", minimum: 0, share: 1, less: 2, at_most: 255, start: 0, not_above: null, not_below: null }, editor_lights: 15,
     brightness_orders: ["Brightest to Darkest", "Brightest, Darkest, Brightest", "Darkest to Brightest", "Darkest, Brightest, Darkest"],
     movement_directions: ["Forward", "Forward and Back", "Backward", "Back and Forward"],
-    brightness_types: ["0", "1", "2", "3"],
+    brightness_types: ["Unified", "Gradient"],
     distributions: [{ label: "Unified", directions: [] }, { label: "By IC", directions: ["Forward", "Backward"] },
       { label: "By Segment", directions: ["Forward", "Backward"] }, { label: "By Segment with Gradient", directions: ["Forward", "Backward"] }],
     ...limits,

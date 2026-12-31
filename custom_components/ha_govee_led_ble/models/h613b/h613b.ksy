@@ -189,7 +189,7 @@ types:
     instances:
       tail_size:
         value: 16
-    doc: A register the lamp scales to its own range, not a percentage.
+    doc: The register holds a percentage on protocol IDs 10/1 and 10/2 and the lamp's own 6 to 254 scale on 65535/255.
     seq:
       - id: register
         type: u1
@@ -277,8 +277,8 @@ types:
         value: mode_id == selectors::music_mode::dynamic or mode_id == selectors::music_mode::soft
   music_selector:
     doc: >
-      Modes with an uploaded body report only the mode and sensitivity. The others add a style, and a colour when the fixed-colour
-      flag is not zero.
+      Dynamic and Soft add a style to the mode and sensitivity, and a colour when the fixed-colour flag is not zero. The uploaded
+      modes carry only the mode and sensitivity.
     seq:
       - id: mode_id
         type: u1
@@ -297,8 +297,7 @@ types:
     instances:
       has_inline_style:
         value: >-
-          mode_id == selectors::music_mode::rhythm or mode_id == selectors::music_mode::spectrum or mode_id == selectors::music_mode::energetic
-          or mode_id == selectors::music_mode::rolling or mode_id == selectors::music_mode::dynamic or mode_id == selectors::music_mode::soft
+          mode_id == selectors::music_mode::dynamic or mode_id == selectors::music_mode::soft
   zero_body:
     seq:
       - id: zeros
@@ -386,7 +385,6 @@ types:
           switch-on: family
           cases:
             'effect_bodies::diy_family::combined': combined_diy
-            'effect_bodies::diy_family::strike': strike_diy
             _: single_diy
   combined_diy:
     seq:
@@ -424,29 +422,6 @@ types:
         type: u1
       - id: effect
         type: u1
-  strike_diy:
-    seq:
-      - id: speed
-        type: u1
-        valid:
-          max: 100
-      - id: len_palette
-        type: u1
-        valid:
-          expr: _ % 3 == 0 and _ <= 24
-      - id: palette
-        type: diy_palette
-        size: len_palette
-      - id: parameter_min
-        type: u1
-        valid: 20
-      - id: parameter_max
-        type: u1
-        valid: 80
-      - id: padding
-        type: u1
-        valid: 0
-        repeat: eos
   single_diy:
     seq:
       - id: effect
@@ -484,16 +459,8 @@ types:
         type:
           switch-on: mode
           cases:
-            'selectors::music_mode::energetic': energetic_tail
             'selectors::music_mode::bloom': bloom_tail
             'selectors::music_mode::shiny': shiny_tail
-            'selectors::music_mode::separation': separation_tail
-            'selectors::music_mode::hopping': hopping_tail
-            'selectors::music_mode::piano_keys': piano_keys_tail
-            'selectors::music_mode::piano_keys_alternate': piano_keys_tail
-            'selectors::music_mode::fountain': fountain_tail
-            'selectors::music_mode::day_and_night': day_and_night_tail
-            'selectors::music_mode::sprawl': sprawl_tail
       - id: padding
         type: u1
         valid: 0
@@ -503,19 +470,7 @@ types:
         value: 2 + num_palette * sizeof<shared_values::rgb> + tail_len + padding.size
       tail_len:
         value: >-
-          mode == selectors::music_mode::hopping ? sizeof<hopping_tail> : (mode == selectors::music_mode::piano_keys or mode
-          == selectors::music_mode::piano_keys_alternate) ? sizeof<piano_keys_tail> : mode == selectors::music_mode::fountain
-          ? sizeof<fountain_tail> : mode == selectors::music_mode::separation ? sizeof<separation_tail> : mode == selectors::music_mode::shiny
-          ? sizeof<shiny_tail> : mode == selectors::music_mode::day_and_night ? sizeof<day_and_night_tail> : mode == selectors::music_mode::energetic
-          ? sizeof<energetic_tail> : mode == selectors::music_mode::bloom ? sizeof<bloom_tail> : mode == selectors::music_mode::sprawl
-          ? sizeof<sprawl_tail> : 0
-  energetic_tail:
-    doc: 'The fixed colour is truncated to the low byte of its packed RGB value.'
-    seq:
-      - id: fixed_colour
-        type: u1
-      - id: colour_low_byte
-        type: u1
+          mode == selectors::music_mode::shiny ? sizeof<shiny_tail> : mode == selectors::music_mode::bloom ? sizeof<bloom_tail> : 0
   bloom_tail:
     doc: 'Bloom tail; explicit styles set both speeds. Variable no-rhythm speed is reconstructed.'
     seq:
@@ -532,77 +487,6 @@ types:
         type: u1
       - id: speed
         type: u1
-  separation_tail:
-    doc: 'Separation tail; gradient speed depends on physical IC count.'
-    seq:
-      - id: point
-        type: u1
-      - id: gradient
-        type: u1
-      - id: speed
-        type: u1
-  hopping_tail:
-    doc: 'Hopping tail: background RGB, relative brightness, speed and piece bounds (speed and piece ranges reconstructed).'
-    seq:
-      - id: background
-        type: shared_values::rgb
-      - id: rel_brightness
-        type: u1
-      - id: speed
-        type: u1
-      - id: piece_length_min
-        type: u1
-      - id: piece_length_max
-        type: u1
-      - id: piece_count_min
-        type: u1
-      - id: piece_count_max
-        type: u1
-  piano_keys_tail:
-    doc: 'Piano Keys tail; off_maximum = max(off_minimum, key_count / 2). Speed and off-minimum are reconstructed.'
-    seq:
-      - id: gradient
-        type: u1
-      - id: key_count
-        type: u1
-      - id: speed
-        type: u1
-      - id: off_minimum
-        type: u1
-      - id: off_maximum
-        type: u1
-  fountain_tail:
-    doc: 'Fountain tail: start point, piece length (reconstructed), piece count and speed.'
-    seq:
-      - id: start_point
-        type: u1
-      - id: piece_len
-        type: u1
-      - id: piece_num
-        type: u1
-      - id: speed
-        type: u1
-        doc: |
-          A 0x10/0x50/0x10/0x50 comparison established a visible speed difference
-          and return to baseline. 0x50 is used below 30 physical ICs; that
-          threshold and alternative geometry remain unqualified. Extreme 0xf0
-          changed fill density, not evidence of linear speed scaling.
-  day_and_night_tail:
-    doc: 'Day and Night tail; piece count is not logical segment count.'
-    seq:
-      - id: piece_count
-        type: u1
-      - id: speed
-        type: u1
-      - id: gradient
-        type: u1
-  sprawl_tail:
-    seq:
-      - id: start_point
-        type: u1
-        enum: effect_bodies::music_start_point
-        valid:
-          in-enum: true
   palette_to_destination:
     params:
       - id: allowed
@@ -652,19 +536,12 @@ types:
       - id: text_bytes
         size-eos: true
   device_info_reply:
-    doc: Selector 0x02 carries an 8-byte serial; selector 0x03 carries the ASCII hardware version.
+    doc: Selector 0x03 carries the ASCII hardware version.
     seq:
       - id: selector
         type: u1
-        valid:
-          any-of: [0x02, 0x03]
-      - id: serial
-        size: 8
-        if: selector == 0x02
+        valid: 0x03
       - id: text_bytes
-        if: selector == 0x03
-        size-eos: true
-      - id: unknown_tail
         size-eos: true
   brightness_only_reply:
     seq:
@@ -693,7 +570,7 @@ types:
         type: u1
       - id: unknown_upload_prefix
         type: u1
-        if: is_upload and (opcode == effect_bodies::upload_subtype::music_body.to_i or opcode == effect_bodies::upload_subtype::native_layers.to_i)
+        if: is_upload and opcode == effect_bodies::upload_subtype::music_body.to_i
       - id: status
         type: u1
       - id: unknown_tail
@@ -703,10 +580,3 @@ types:
         value: protocol == framing::prefix::byte_index_upload.to_i
       is_success:
         value: status == 0
-      template_status:
-        doc: Absolute byte 3 when byte 2 is a template upload prefix.
-        value: unknown_tail[0]
-        if: is_upload and opcode == effect_bodies::upload_subtype::layered_effect.to_i
-      template_success:
-        value: template_status == 0
-        if: is_upload and opcode == effect_bodies::upload_subtype::layered_effect.to_i

@@ -222,7 +222,7 @@ def _counted(unit, spec, via, read, *, fixed=False, capacity=20):
                 "Darkest, Brightest, Darkest",
             ),
             movement_directions=("Forward", "Forward and Back", "Backward", "Back and Forward"),
-            brightness_types=("0", "1", "2", "3"),
+            brightness_types=("Unified", "Gradient"),
             distributions=(
                 ("Unified", ()),
                 ("By IC", ("Forward", "Backward")),

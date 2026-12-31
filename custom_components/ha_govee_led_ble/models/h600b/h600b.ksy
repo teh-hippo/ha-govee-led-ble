@@ -9,7 +9,6 @@ meta:
     - ../../protocol/blocks/standard_queries
     - ../../protocol/blocks/standard_status
     - ../../protocol/blocks/lamp_reports
-    - ../../protocol/blocks/selectors
     - ../../protocol/blocks/upload
     - ../../protocol/blocks/effect_bodies
 doc: Govee Smart Bulb with one light zone, dimming, RGB colour, adjustable white light and scenes.
@@ -50,7 +49,7 @@ types:
           cases:
             'framing::prefix::query': status_reply
             'framing::prefix::report': lamp_reports_reply
-            _: ack_reply(header.to_i)
+            _: ack_reply
       - id: checksum
         type: u1
   command_write:
@@ -277,7 +276,6 @@ types:
           switch-on: family
           cases:
             'effect_bodies::diy_family::combined': combined_diy
-            'effect_bodies::diy_family::strike': strike_diy
             _: single_diy
   combined_diy:
     seq:
@@ -315,29 +313,6 @@ types:
         type: u1
       - id: style
         type: u1
-  strike_diy:
-    seq:
-      - id: speed
-        type: u1
-        valid:
-          max: 100
-      - id: len_palette
-        type: u1
-        valid:
-          expr: _ % 3 == 0 and _ <= 24
-      - id: palette
-        type: diy_palette
-        size: len_palette
-      - id: parameter_min
-        type: u1
-        valid: 20
-      - id: parameter_max
-        type: u1
-        valid: 80
-      - id: padding
-        type: u1
-        valid: 0
-        repeat: eos
   single_diy:
     seq:
       - id: style
@@ -409,29 +384,13 @@ types:
       code:
         value: signed_code & 0xffff
   music_reply:
-    doc: >
-      Modes with an uploaded body report only the mode and sensitivity. The others add a style, and a colour when the fixed-colour
-      flag is not zero.
     seq:
       - id: mode_id
         type: u1
-        enum: selectors::music_mode
       - id: sensitivity
         type: u1
-      - id: style
-        type: u1
-        if: has_inline_style
-      - id: has_fixed_colour
-        type: u1
-        if: has_inline_style
-      - id: rgb
-        type: shared_values::rgb
-        if: has_inline_style and has_fixed_colour != 0
-    instances:
-      has_inline_style:
-        value: >-
-          mode_id == selectors::music_mode::rhythm or mode_id == selectors::music_mode::spectrum or mode_id == selectors::music_mode::energetic
-          or mode_id == selectors::music_mode::rolling or mode_id == selectors::music_mode::dynamic or mode_id == selectors::music_mode::soft
+      - id: unknown_tail
+        size-eos: true
   version_reply:
     seq:
       - id: text_bytes
@@ -480,28 +439,13 @@ types:
       value:
         value: 'raw == 0 ? 1 : raw'
   ack_reply:
-    params:
-      - id: protocol
-        type: u1
     seq:
       - id: opcode
         type: u1
-      - id: unknown_upload_prefix
-        type: u1
-        if: is_upload and (opcode == effect_bodies::upload_subtype::music_body.to_i or opcode == effect_bodies::upload_subtype::native_layers.to_i)
       - id: status
         type: u1
       - id: unknown_tail
         size-eos: true
     instances:
-      is_upload:
-        value: protocol == framing::prefix::byte_index_upload.to_i
       is_success:
         value: status == 0
-      template_status:
-        doc: Absolute byte 3 when byte 2 is a template upload prefix.
-        value: unknown_tail[0]
-        if: is_upload and opcode == effect_bodies::upload_subtype::layered_effect.to_i
-      template_success:
-        value: template_status == 0
-        if: is_upload and opcode == effect_bodies::upload_subtype::layered_effect.to_i
