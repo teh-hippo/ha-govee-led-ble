@@ -33,14 +33,9 @@ The mistake is ours, in one of three places:
 
 Find the mistake.  Until then, record what is unexplained.
 
-### Identity fundamentals
-
-Which controller handles this action?  One SKU can take different paths depending on its name, protocol ID or versions.
-See [identity and rules](architecture.md#31-identity-and-rules).
-
 ### Find the active page
 
-Follow the action to the controller selected for that identity, including any overrides.
+Follow the action to the controller selected for that [identity](architecture.md#31-identity-and-rules), including any overrides.
 A matching helper, catalogue entry or similar model is a lead, not proof.
 Distinguish Bluetooth behaviour from steps that depend on another transport.
 

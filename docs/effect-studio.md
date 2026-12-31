@@ -1,7 +1,6 @@
 # Effect Studio guide
 
-Effect Studio is a Home Assistant sidebar panel showing your device's available effect controls.
-Explore built-in scenes, create effects with colours and layers, tune music and camera/video settings, and preview changes live before saving.
+Effect Studio is a Home Assistant sidebar panel showing your light's available effect controls.
 Where offered, enable **Register Effect Studio panel** in the light's setup or options to add the panel.
 
 ## Permissions
@@ -74,7 +73,7 @@ On H607C, changing the pole or base in paired music keeps the separate palettes 
 
 H607C paired palettes start with both pole and base.  Choose **Remove base** for a pole-only effect or **Add base** to restore the default base without changing the pole.
 
-H1AB2 has the same fourteen choices in Basic and Mixed.  In older drafts, choose something else for Music, Crossing or Twinkle's Subsection style before applying.
+H1AB2 has the same fourteen choices in Basic and Mixed.
 Twinkle offers Whole and Cycle.
 
 Where Dyeing is available, choose the direction and set **Line width** to Narrow, Medium (default) or Wide.
@@ -113,32 +112,26 @@ green and blue.  The directions offered depend on the light and the cells.
 
 ### Bulbs: H6006, H6008, H600A and H600B
 
-The H6006 is a single E27 Smart LED Bulb with dimming, RGB colour, 2700–6500 K white, built-in scenes and custom whole-bulb palette effects.
-The H6008 Smart LED Bulb is a single RGBWW bulb with whole-bulb dimming, RGB colour, 2700–6500 K white, built-in scenes and custom palette effects.
-On these bulbs, choose **Single** to animate the whole bulb with Gradient, Jumping, Twinkle or Breathe, or **Multi** to mix styles.
+White runs from 2700 to 6500 K on H6006 and H6008.
+Choose **Single** to animate the whole bulb with Gradient, Jumping, Twinkle or Breathe, or **Multi** to mix styles.
 
 ### Strips: H613B, H613C, H613D, H613E, H6144, H6159 and H6195
 
-The H613B (10 m), H613C (15 m), H613D (20 m) and H613E (30 m) are Bluetooth RGB LED strips without independently controlled sections.
-Power, brightness, colour, scenes, music and palette effects apply to the whole strip.
-Pick a scene or onboard music mode from the light's **Effect** list.
+H613B, H613C, H613D and H613E have no independently controlled sections; everything applies to the whole strip.
 In Studio, use **Basic** or **Mixed** to make a whole-strip palette effect.
 Before firmware 1.03.00, protocol 65535/255 offers seven scenes.
 Protocols 10/1 and 10/2 offer the full catalogue even on earlier firmware.
 
-The H6195 Smart Multicolour Strip Light controls both 10 m RGB strips together, including white tones from 2000 to 9000 K.
+H6195 controls both strips together, with white from 2000 to 9000 K.
 Its whole-light palette editor, also used on H6159, offers Fade, Jumping and Twinkle, separately or combined.
-Use the light's effect list for scenes and onboard music available on your controller.
 
-H6144 is a two-strip RGBIC light with two 5 m strips, 50 lights and 15 colour sections.
-It offers power, brightness, RGB colour, colour temperature, scenes, music and section colour controls.
+H6144 has 50 lights in 15 colour sections across its two strips.
 Section brightness requires non-zero firmware and hardware versions.
 On 1.x hardware it also requires hardware 1.00.01 or later and firmware 1.06.00 or later.
 
 ### TV backlights: H605C, H6097 and H6099
 
 In **Day and Night** music mode, adjust **Speed** from 1 to 12 on H6097 or 1 to 10 on H6099 and toggle **Gradient**.
-Previously saved profiles still play the same way.
 
 On H605C, choosing **Movie** or **Game** in the light's **Effect** list after using static colour resumes the last video settings Home Assistant read from the backlight.
 If Home Assistant has not read video settings since it started, the first selection uses the initial settings.
@@ -204,10 +197,9 @@ On H7046, numbered palettes offer preset styles.  Choose **Dream** to set a back
 Bulb previews move up, down or both ways as the chosen style does; other effects only change colour in the preview.
 On H7046 controllers with protocol 1/2 or 1/3, **Draw** lets you paint the 55 lights inside a bulb and combine up to three layers or animation frames.
 Protocol 1/1 cannot draw.  There, **Canvas → New** gives each of the 20 bulbs one still colour, or three blended from top to bottom,
-and **Canvas → Effect per bulb** gives bulbs their own effects.  Canvases of 20 separate bulbs saved earlier still work on every protocol.
+and **Canvas → Effect per bulb** gives bulbs their own effects.
 
-The H705F Govee Permanent Outdoor Lights 2 (150 ft) is a string of RGB and white lights for mounting along eaves.
-Nine strings of 12 lights form up to 27 colour sections.  Use **Paint** for individual lights, or **Canvas** for static section colours.
+On H705F, nine strings of 12 lights form up to 27 colour sections.  Use **Paint** for individual lights, or **Canvas** for static section colours.
 The **Gradient** switch blends neighbouring sections.
 The **Splicing brightness settings** configuration select chooses Fixed brightness or Smart brightness, independently of the light's brightness level.
 Where the light reports a compatible controller and layout, choose **Multi-Layered → Scene groups** in Effect Studio to run a built-in scene on each group at the same time.

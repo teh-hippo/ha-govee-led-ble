@@ -37,11 +37,10 @@ Decode-only Kaitai documentation remains in scope.
 
 ## Development
 
-Reuse a prepared environment.  For a fresh setup, install Git, uv, [Kaitai](https://kaitai.io/#download-linux-deb)
+For a fresh setup, install Git, uv, [Kaitai](https://kaitai.io/#download-linux-deb)
 0.11, [Node.js](.node-version) and a C toolchain, then run `make bootstrap`.
 For missing WebKit libraries, run `npm --prefix frontend exec -- playwright install-deps webkit` as root.
 
-Prefer LSP for symbols and `rg` for text.
 Use `make protocol` after schema changes and `make frontend` for packaged Studio assets.
 
 The [testing rules](AGENTS.md#testing) say what to run and when.  Hardware trials require [approval](AGENTS.md#devices).
@@ -72,6 +71,7 @@ Follow the [approval rules](AGENTS.md#public-communication).
 A request to merge includes **Validated master**, not publication.
 
 1. **Local review.** [Review](docs/review.md) and [test](AGENTS.md#testing) the change.
+   Another agent also reviews every change to shared code.
    Commit completed code changes locally.  Summarise user impact and remaining risks.
    Distinguish software evidence from hardware results.
 2. **Pull request.** Name affected models and link bugs with `Refs #N` so they stay open until release.

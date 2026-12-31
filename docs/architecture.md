@@ -49,7 +49,7 @@ The [agent rules](../AGENTS.md#models-and-shared-code) say what models own and w
   a look-alike can read one byte differently.
 
 When a lamp differs, change its folder.  Change shared code only when its own job is wrong or incomplete for the lamps
-using it, after [another agent reviews it](review.md).
+using it.
 
 **Extension files.**  A special ability gets a file named after it, such as `video.py`.  It imports only `models`,
 `protocol` and its own files, never another model, Home Assistant or Bluetooth, and holds no state.
@@ -110,8 +110,6 @@ Paths are relative to `custom_components/ha_govee_led_ble/`.  Imports only point
   `translations/en.json` for each new part, register, service or error.
 
 ## 3. A model on disk
-
-[Models](models.md) lists the files, how to declare them and how to name things.
 
 - **An entity exists if any identity of the model can use it,** and is unavailable on the others, so entities do not come
   and go while the identity is read.  Rules only decide what a lamp may do now.
