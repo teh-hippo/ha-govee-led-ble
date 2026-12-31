@@ -3,8 +3,10 @@
 import pytest
 
 from custom_components.ha_govee_led_ble.models.registry import MODELS
+from custom_components.ha_govee_led_ble.models.vocab import Capability
 from custom_components.ha_govee_led_ble.runtime.intents import (
     Colour,
+    ColourTemp,
     LayeredEffect,
     PaintDiy,
     Scene,
@@ -127,10 +129,34 @@ def test_h60a6_sends_a_picked_white_as_that_white(protocol: str, sent: str) -> N
     assert packet.startswith(bytes.fromhex(sent))
 
 
-def test_h60a6_shows_a_picked_white_as_a_colour_where_it_offers_no_temperature() -> None:
+@pytest.mark.parametrize(
+    ("protocol", "sent"),
+    [("1/1", "33050dffffff0bb8ffb969"), *((pair, "33051501ffffff0bb8ffb969ff1f") for pair in ("1/2", "1/3", "1/4"))],
+)
+def test_h60a6_sends_a_temperature_to_the_whole_lamp(protocol: str, sent: str) -> None:
+    packet = frames(resolve_for(MODELS["H60A6"], protocol=protocol), ColourTemp(3000))[-1]
+    assert packet.startswith(bytes.fromhex(sent))
+
+
+@pytest.mark.parametrize(("protocol", "offered"), [("1/1", False), ("1/2", False), ("1/3", True), ("1/4", True)])
+def test_h60a6_parts_and_sections_offer_white_from_1_3(protocol: str, offered: bool) -> None:
+    model = resolve_for(MODELS["H60A6"], protocol=protocol)
+    assert (Capability.SEGMENT_COLOUR_TEMP in model.capabilities) is offered
+    assert model.parts
+    for part in model.parts:
+        assert (Capability.COLOUR_TEMP in part.capabilities) is offered
+
+
+def test_h60a6_shows_a_picked_white_as_a_colour_where_sections_offer_no_temperature() -> None:
     for protocol, shown in (("1/2", SWATCH), ("1/3", 3000)):
         fields = requested_fields(resolve_for(MODELS["H60A6"], protocol=protocol), Colour(SWATCH))
         assert {fields["colour", section] for section in range(1, 14)} == {shown}
+
+
+@pytest.mark.parametrize(("hardware", "minimum"), [("1.04.02", 2200), ("1.04.03", 2700)])
+def test_h60a1_whites_start_warmer_on_older_hardware(hardware: str, minimum: int) -> None:
+    whites = resolve_for(MODELS["H60A1"], hardware=hardware).commands.whites
+    assert whites is not None and whites.display_bounds == (minimum, 6500)
 
 
 @pytest.mark.parametrize(("hardware", "wait"), [("1.00.00", 0.12), ("2.01.00", 0.12), ("3.00.00", 0.0)])

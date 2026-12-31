@@ -918,7 +918,7 @@ def test_h60a6_power_report_carries_both_parts_whatever_its_prefix() -> None:
         assert isinstance(event, Reply) and event.fields == {"power": True, ("part", 0): False, ("part", 1): True}
 
 
-@pytest.mark.parametrize("sku", ["H6006", "H601C", "H6042", "H6102", "H6179"])
+@pytest.mark.parametrize("sku", ["H6006", "H6008", "H600A", "H600B", "H601C", "H6042", "H6102", "H6179"])
 def test_lamps_without_a_power_report_ignore_it(sku: str) -> None:
     model = resolve_for(MODELS[sku], protocol=min(protocol_ids(MODELS[sku])))
     assert decode(model, frame(0xEE, 0x30, 1, 1)) is None

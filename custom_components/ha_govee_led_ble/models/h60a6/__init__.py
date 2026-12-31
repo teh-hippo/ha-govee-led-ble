@@ -84,14 +84,13 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     pair = unit.protocol
     levels = pair in ("1/2", "1/3", "1/4")
     whites = via.kelvin(2700, 6500, direct_rgb=RGB_WHITE, palette_aliases=False)
-    white = whites if pair != "1/2" else None
+    section_white = whites if pair in ("1/3", "1/4") else None
     part_level = via.set_section_levels if levels else None
     part_rgb = via.fill_sections if levels else None
-    part_white = white if levels else None
     one_colour = white_swatch_sent_with_kelvin(
         whites.kelvin, read=colour_from_mode_reply, agrees=white_or_its_reported_rgb, white_rgb_in_both_fields=False
     )
-    sections = section_colour(whites.kelvin, shows_whites=white is not None)
+    sections = section_colour(whites.kelvin, shows_whites=section_white is not None)
     lights = 133
     plain_scene_wait = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
 
@@ -101,7 +100,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         power=via.power,
         brightness=via.percent(confirm=read.ack),
         rgb=one_colour if pair == "1/1" else sections,
-        white=white,
+        white=whites,
         confirm_rgb=read.ack,
         confirm_white=read.ack,
         confirm_power=read.power,
@@ -116,7 +115,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         power=via.part_switch,
         brightness=part_level,
         rgb=part_rgb,
-        white=part_white,
+        white=section_white,
     )
     yield spec.part(
         "ring",
@@ -126,18 +125,18 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         power=via.part_switch,
         brightness=part_level,
         rgb=part_rgb,
-        white=part_white,
+        white=section_white,
     )
     if levels:
         yield spec.sections(
             13,
             rgb=sections,
-            white=white,
+            white=section_white,
             brightness=via.set_section_levels,
             lowest_brightness=1,
             unlit=BLACK if pair == "1/2" else NO_COLOUR,
-            white_reach=white_reach if white else as_picked,
-            brightness_reach=brightness_reach if white else as_picked,
+            white_reach=white_reach if section_white else as_picked,
+            brightness_reach=brightness_reach if section_white else as_picked,
             confirm=Read.SEGMENTS,
             confirm_brightness=Read.SEGMENTS,
         )
