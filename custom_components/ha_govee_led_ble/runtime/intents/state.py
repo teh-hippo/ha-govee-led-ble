@@ -135,7 +135,9 @@ def upload_terms(m: Resolved, intent: Intent) -> UploadTerms | None:
         case NativeEffect(scene=True, family=family):
             return _scene_terms(m, m.scenes, family) if m.scenes is not None else None
         case SceneGroups():
-            return _scene_terms(m, m.scenes, None) if m.scenes is not None else None
+            if m.scenes is None or m.scene_grouping is None:
+                return None
+            return UploadTerms(m.scenes.upload_reply, m.scene_grouping.before_write_interval)
         case RunAction(name):
             action = m.action(name)
             return action.upload if action is not None else None

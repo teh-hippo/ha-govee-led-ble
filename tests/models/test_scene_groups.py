@@ -26,7 +26,7 @@ from custom_components.ha_govee_led_ble.runtime.status import SCENE_ASSIGNMENTS
 from custom_components.ha_govee_led_ble.studio import projection
 from custom_components.ha_govee_led_ble.studio.projection import catalogue
 from tests.fake_lamp import ADDRESS, Domain, frame, heard, lamp_for
-from tests.identified import resolve_for
+from tests.identified import before_write_interval, resolve_for
 from tests.studio_client import saved, ws
 
 OUTDOOR = MODELS["H705F"]
@@ -386,3 +386,16 @@ async def test_a_check_that_dies_during_identity_keeps_the_wifi_rules(hass, setu
     lamp.versions[Domain.hardware] = hardware
     assert await coordinator.submit(Brightness(50))
     assert lamp.brightness == 50
+
+
+def test_scene_groups_go_without_the_wait_a_single_scene_takes() -> None:
+    model = resolve_for(
+        OUTDOOR,
+        protocol="2/1",
+        hardware="1.00.01",
+        wifi_hardware="1.07.00",
+        wifi_firmware="1.01.09",
+        scene_groups=((12, False), (24, True)),
+    )
+    assert before_write_interval(model, GROUP_SCENES) == 0.0
+    assert before_write_interval(model, Scene("first")) == 0.12

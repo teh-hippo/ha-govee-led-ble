@@ -100,5 +100,6 @@ GROUPS = SceneGrouping(
     confirm=Read.COLOUR_MODE,
     layout_confirm=Read.SCENE_GROUPS,
     layout_reread=(Read.COLOUR_MODE,),
+    before_write_interval=0.0,
 )
 OWN = OwnProtocol(replies={"scene_groups": _reported})
