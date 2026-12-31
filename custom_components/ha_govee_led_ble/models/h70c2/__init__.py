@@ -176,7 +176,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             ("Speed 1", "Speed 2", "Speed 3", "Speed 4", "Speed 5"),
         ),
         start=via.scene_selector,
-        edited_start=None,
+        edited_start=via.scene_selector,
     )
     yield spec.reports(read.music(described_music))
     yield spec.music(

@@ -1603,13 +1603,16 @@ def test_model_is_consistent(model: Product) -> None:
 
 
 @pytest.mark.parametrize("protocol", ["1/1", "2/1"])
-def test_string_light_templates_run_from_the_chosen_code(protocol: str) -> None:
+def test_string_light_templates_start_with_their_own_numbers(protocol: str) -> None:
     current = resolve_for(registry.MODELS["H70C2"], protocol=protocol)
-    assert [preset.preset_id for preset in current.layered_presets] == list(range(21, 28))
+    starts = {}
     for preset in current.layered_presets:
         content = layered_template(current, preset.preset_id)
-        packets = frames(current, compile_content(current, content, diy_code=7).intent)
-        assert packets[-1][:5] == b"\x33\x05\x04\x07\x00"
+        starts[preset.preset_id] = frames(current, compile_content(current, content, diy_code=7).intent)[-1]
+    assert starts == {
+        preset_id: frame(0x33, 5, 4, *number.to_bytes(2, "little"))
+        for preset_id, number in zip(range(21, 28), range(501, 508), strict=True)
+    }
 
 
 LAYER_TEMPLATES_20_TO_32 = [

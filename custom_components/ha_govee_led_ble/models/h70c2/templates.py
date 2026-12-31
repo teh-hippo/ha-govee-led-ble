@@ -348,10 +348,11 @@ def templates(lights: int) -> tuple[LayeredPreset, ...]:
     turns = Choice("Direction", "Direction", _TURNS, start=_CLOCKWISE)
     meteor_speed = Level("Speed", "Speed", 200, 255, start=253)
     return tuple(
-        LayeredPreset(identifier, name, "effects", TemplateEditor(layers, edit, settings))
-        for identifier, name, layers, edit, settings in (
+        LayeredPreset(identifier, name, "effects", TemplateEditor(layers, edit, settings), scene)
+        for identifier, scene, name, layers, edit, settings in (
             (
                 21,
+                501,
                 "Brilliant",
                 _BRILLIANT,
                 _brilliant,
@@ -363,6 +364,7 @@ def templates(lights: int) -> tuple[LayeredPreset, ...]:
             ),
             (
                 22,
+                502,
                 "Colorful starry sky",
                 _STARRY_SKY,
                 _starry_sky,
@@ -371,9 +373,10 @@ def templates(lights: int) -> tuple[LayeredPreset, ...]:
                     Level("Speed", "Speed", 0, 255, start=250),
                 ),
             ),
-            (23, "Colorful meteor", _METEOR, _meteor, (colours, meteor_speed, turns)),
+            (23, 503, "Colorful meteor", _METEOR, _meteor, (colours, meteor_speed, turns)),
             (
                 24,
+                504,
                 "Colorful meteor shower",
                 shower,
                 _meteor_shower,
@@ -381,6 +384,7 @@ def templates(lights: int) -> tuple[LayeredPreset, ...]:
             ),
             (
                 25,
+                505,
                 "Sparkle",
                 _SPARKLE,
                 _sparkle,
@@ -392,6 +396,7 @@ def templates(lights: int) -> tuple[LayeredPreset, ...]:
             ),
             (
                 26,
+                506,
                 "Bloom",
                 bloom,
                 _bloom,
@@ -403,6 +408,7 @@ def templates(lights: int) -> tuple[LayeredPreset, ...]:
             ),
             (
                 27,
+                507,
                 "Stack",
                 _STACK,
                 _stack,

@@ -261,7 +261,7 @@ class LayeredPreset:
     name: str
     category: Literal["effects", "advanced"]
     editor: TemplateEditor
-    scene_code: int | None = None
+    scene_code: int | None  # None starts it as a hand-made effect
     editor_scene_code: int | None = None
     reply: LayeredReply | None = None
 
