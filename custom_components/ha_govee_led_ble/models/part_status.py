@@ -37,6 +37,7 @@ def individual_switches(
         query=_indexed_query,
         replies={"indexed_parts": listed_switches},
         individual=True,
+        wakes_alone=True,
         remembers_appearance=remembers_appearance,
         confirm=confirm,
     )

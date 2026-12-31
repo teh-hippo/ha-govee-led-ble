@@ -634,6 +634,16 @@ class Lamp:
 
     def apply_power(self, on: bool) -> None:
         self.power = on
+        if self.speaks.model.status.part_status.wakes_alone:
+            self.parts = [on] * len(self.parts)
+
+    def switch_part(self, part: int, on: bool) -> None:
+        wakes_alone = self.speaks.model.status.part_status.wakes_alone
+        if wakes_alone and not self.power:
+            self.parts = [False] * len(self.parts)
+        self.parts[part] = on
+        if wakes_alone:
+            self.power = any(self.parts)
 
     def apply_command(self, command: Any, data: bytes) -> None:
         if command.opcode == Cmd.CommandOp.multi:
@@ -645,7 +655,7 @@ class Lamp:
             self._apply_projector(command)
             return
         if _named(command.opcode) in {"part_enable", "indexed_enable"}:
-            self.parts[command.body.part - self.first_part] = bool(command.body.enabled)
+            self.switch_part(command.body.part - self.first_part, bool(command.body.enabled))
         elif _named(command.opcode) == "combined_enable":
             self.parts = [bool(command.body.mask & (1 << part.enable)) for part in self.speaks.model.parts]
         elif _named(command.opcode) == "swap":

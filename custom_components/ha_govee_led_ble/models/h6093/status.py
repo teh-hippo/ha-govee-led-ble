@@ -57,6 +57,7 @@ PARTS = PartStatus(
     replies={Read.PARTS.value: _packed},
     connect=(ConnectRead(Read.PARTS, optional=False, unless_known=False),),
     individual=False,
+    wakes_alone=False,
     remembers_appearance=False,
     confirm=Read.PARTS,
 )

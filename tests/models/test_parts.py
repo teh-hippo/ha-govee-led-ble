@@ -115,6 +115,46 @@ async def test_each_ceiling_light_dims_only_its_own_sections(hass, setup_entry, 
     assert lamp.brightness == 100
 
 
+@pytest.mark.parametrize("lamp", [_ceiling("1/4")], ids=["1/4"], indirect=True)
+@pytest.mark.parametrize(("woken", "dark", "number"), [("panel", "ring", 0), ("ring", "panel", 1)])
+async def test_waking_one_ceiling_light_leaves_the_other_off(hass, setup_entry, lamp, woken, dark, number) -> None:
+    lamp.power = True
+    await setup_loaded(setup_entry, lamp.speaks.model.product)
+    registry = er.async_get(hass)
+    main, light, other = (
+        registry.async_get_entity_id("light", DOMAIN, unique)
+        for unique in (_ADDR, f"{_ADDR}_{woken}", f"{_ADDR}_{dark}")
+    )
+    assert main and light and other
+    await call(hass, main, "turn_off")
+    lamp.written.clear()
+
+    assert (await call(hass, light)).state == STATE_ON
+    assert hass.states.get(main).state == STATE_ON
+    assert hass.states.get(other).state == STATE_OFF
+    assert [packet[:4] for packet in lamp.written if packet[0] == 0x33] == [bytes([0x33, 0x30, number, 1])]
+
+    assert (await call(hass, light, "turn_off")).state == STATE_OFF
+    assert hass.states.get(main).state == STATE_OFF
+
+
+@pytest.mark.parametrize("part", ["panel", "ring"])
+@pytest.mark.parametrize(
+    "lamp", [_ceiling("1/1"), _ceiling("1/2"), _ceiling("1/3")], ids=["1/1", "1/2", "1/3"], indirect=True
+)
+async def test_a_ceiling_light_not_known_to_wake_the_lamp_sends_whole_power(hass, setup_entry, lamp, part) -> None:
+    lamp.power = True
+    await setup_loaded(setup_entry, lamp.speaks.model.product)
+    registry = er.async_get(hass)
+    main, light = (registry.async_get_entity_id("light", DOMAIN, unique) for unique in (_ADDR, f"{_ADDR}_{part}"))
+    assert main and light
+    await call(hass, main, "turn_off")
+    lamp.written.clear()
+
+    assert (await call(hass, light)).state == STATE_ON
+    assert lamp.written[0][:3] == bytes([0x33, 0x01, 1])
+
+
 @pytest.mark.parametrize(
     ("lamp", "mode", "field", "value"),
     [

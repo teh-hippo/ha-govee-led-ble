@@ -23,6 +23,7 @@ from tests.lamps.settings import GRADUAL
 SWITCHES = PartStatus(
     query=None,
     individual=False,
+    wakes_alone=False,
     remembers_appearance=False,
     confirm=ACK,
 )

@@ -19,6 +19,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     status = PartStatus(
         query=READ_BY_NAME,
         individual=False,
+        wakes_alone=False,
         remembers_appearance=False,
         confirm=Read.PARTS,
     )

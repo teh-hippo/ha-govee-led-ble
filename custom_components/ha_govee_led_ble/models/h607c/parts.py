@@ -20,6 +20,7 @@ PARTS = PartStatus(
     query=parts.device_info,
     replies={Read.HARDWARE.value: _switches},
     individual=True,
+    wakes_alone=True,
     remembers_appearance=False,
     confirm=ACK,
 )

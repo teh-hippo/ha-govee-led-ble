@@ -250,6 +250,7 @@ PARTS = PartStatus(
         ("ripple_speed", _TOP): "ripple_speed",
     },
     individual=False,
+    wakes_alone=False,
     confirm=Read.PARTS,
 )
 PARTS_WITH_EXCHANGE = replace(PARTS, refuses=_keep_one_on)
