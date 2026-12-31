@@ -267,7 +267,7 @@ class Sections:
     white_reach: Reach = field(kw_only=True)
     brightness_reach: Reach = field(kw_only=True)
 
-    def sent[Colour](self, colour: Colour) -> Colour | Rgb:
+    def sent(self, colour: Rgb) -> Rgb:
         return self.unlit if colour == BLACK else colour
 
     def shown[Colour](self, colour: Colour) -> Colour | Rgb:
