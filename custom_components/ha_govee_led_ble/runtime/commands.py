@@ -1286,6 +1286,7 @@ class Commands:
         fresh: dict[FieldKey, object] = {}
         for query, frame in sends:
             before_write: Callable[[], None] | None = self._yield_poll if poll else None
+            wait = (self.model if self.identity.missing else self.identity.current).pacing.read
             keys: tuple[ReplyKey | None, ...] | None = None
             if query.read in SCHEMA_READS:
                 optional = (step.read for step in self.identity.identity_reads if step.optional)
@@ -1307,7 +1308,7 @@ class Commands:
             while True:
                 (event,) = await self._exchange.send(
                     [frame],
-                    self.model.pacing.read,
+                    wait,
                     keys=keys,
                     required=required,
                     before_write=before_write,

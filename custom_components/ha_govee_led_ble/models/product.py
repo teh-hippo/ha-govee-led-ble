@@ -78,7 +78,7 @@ from .status import (
     exactly_one,
     not_zero,
 )
-from .upload_terms import AfterLastPacket, FromFirstPacket, LayeredReply, UploadDeadline
+from .upload_terms import AfterLastPacket, FromFirstPacket, LayeredReply, ReadsAnswered, UploadDeadline
 from .versions import ReportedVersion
 from .video import (
     BlackBorderControl,
@@ -905,6 +905,7 @@ type Declaration = (
     | Brush
     | AfterLastPacket
     | FromFirstPacket
+    | ReadsAnswered
 )
 
 
@@ -920,6 +921,7 @@ class Specification:
     scenes = staticmethod(bind_scenes)
     sections = Sections
     brush = Brush
+    reads_answered = ReadsAnswered
     upload_answered_after_last_packet = AfterLastPacket
     upload_answered_from_first_packet = FromFirstPacket
     sync = DreamView
@@ -1258,7 +1260,8 @@ class Resolved:
 
     @property
     def pacing(self) -> Pacing:
-        return self.product.pacing
+        pacing, reads = self.product.pacing, self._one(ReadsAnswered)
+        return replace(pacing, read=reads.seconds) if reads else pacing
 
     @property
     def scene_grouping(self) -> SceneGrouping | None:

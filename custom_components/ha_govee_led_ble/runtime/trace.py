@@ -8,12 +8,10 @@ from contextvars import ContextVar, Token
 from dataclasses import dataclass
 
 from ..protocol.transport import BYTE_INDEX_UPLOAD_PREFIX, FRAME_SIZE, xor_checksum
-from ..protocol.writers.effect_bodies import Subtype
 from .encryption import SessionError, SessionReason
 
 _LOGGER = logging.getLogger(__package__.rpartition(".")[0])
 _LIMIT = 96
-_UPLOAD_ACK_STATUS_END: dict[int, int] = {Subtype.layered_effect: 4, Subtype.palette_diy: 3}
 _STATUS_BYTES = {0, 1}
 
 type Value = int | str | bool | None
@@ -128,16 +126,11 @@ class Trace:
 
 
 def _safe_reply(frame: bytes) -> bool:
-    if (
-        len(frame) != FRAME_SIZE
-        or frame[0] != BYTE_INDEX_UPLOAD_PREFIX
-        or (end := _UPLOAD_ACK_STATUS_END.get(frame[1])) is None
-    ):
-        return False
-    # Unknown prefixes, tails and malformed replies must not surface as raw bytes.
+    # Only an upload's answer that says nothing beyond its subtype and verdict may surface as raw bytes.
     return (
-        all(value in _STATUS_BYTES for value in frame[2:end])
-        and not any(frame[end:-1])
+        len(frame) == FRAME_SIZE
+        and frame[0] == BYTE_INDEX_UPLOAD_PREFIX
+        and _STATUS_BYTES.issuperset(frame[2:-1])
         and xor_checksum(frame[:-1]) == frame[-1]
     )
 
