@@ -293,8 +293,6 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             before_write_interval=wait_on_1x,
             authored_before_write_interval=wait_on_1x,
         )
-        if levels:
-            layers = layers.with_authored_brightness_algorithm(1)
         yield spec.design(unit.menu.layers(templates), layers, confirm=read.mode)
     yield spec.reports(
         read.mode,

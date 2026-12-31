@@ -164,7 +164,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
                 operations=EVERY_SCENE_OPERATION,
                 scene_formats=ANY_FORMAT,
                 selects_every_scene=True,
-                before_write_interval=0.0,
+                before_write_interval=scene_wait,
             ),
             confirm=read.mode,
             speed_names=(),

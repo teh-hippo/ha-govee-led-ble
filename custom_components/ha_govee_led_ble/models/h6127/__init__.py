@@ -308,7 +308,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     elif unit.name_chosen:
         yield _palettes_without_protocol(unit, spec, via, read)
     else:
-        yield from _editors(unit, spec, via, ten=ten, levels=levels, lights=lights)
+        yield from _editors(unit, spec, via, ten=ten, lights=lights)
     any_slot = pair == "10/3" or (levels and not own_editors and not unit.name_chosen)
     yield _paint(unit, spec, via, any_slot=any_slot, lights=sketched, confirm=trusted)
     yield spec.reports(
@@ -382,7 +382,7 @@ def _own_editors(
             ),
             confirm=Reports.mode,
         )
-        yield _layers(unit, spec, via, levels=False)
+        yield _layers(unit, spec, via)
         return
     palettes = unit.menu.palettes(PALETTE, combined=unit.firmware.at_least("1.01.20"))
     yield spec.design(
@@ -426,9 +426,7 @@ def _palettes_without_protocol(unit: Unit, spec: Specification, via: Operations,
     )
 
 
-def _editors(
-    unit: Unit, spec: Specification, via: Operations, *, ten: bool, levels: bool, lights: int
-) -> Iterator[Declaration]:
+def _editors(unit: Unit, spec: Specification, via: Operations, *, ten: bool, lights: int) -> Iterator[Declaration]:
     """Music and custom effects that the protocol ID selects."""
     fw, hw, pair = unit.firmware, unit.hardware, unit.protocol
     uploaded_music = (
@@ -478,10 +476,10 @@ def _editors(
         confirm=Reports.mode,
     )
     if fw.at_least("1.04.00") or ten or pair == "1/2":
-        yield _layers(unit, spec, via, levels=levels)
+        yield _layers(unit, spec, via)
 
 
-def _layers(unit: Unit, spec: Specification, via: Operations, *, levels: bool) -> Declaration:
+def _layers(unit: Unit, spec: Specification, via: Operations) -> Declaration:
     layers = via.upload_then_start_as_scene(
         default=402,
         upload_reply="prefix_status",
@@ -491,8 +489,6 @@ def _layers(unit: Unit, spec: Specification, via: Operations, *, levels: bool) -
         before_write_interval=0.12 if unit.hardware_1x else 0.0,
         authored_before_write_interval=0.12 if unit.hardware_1x else 0.0,
     )
-    if levels:
-        layers = layers.with_authored_brightness_algorithm(1)
     return spec.design(unit.menu.layers(templates), layers, confirm=Reports.mode)
 
 

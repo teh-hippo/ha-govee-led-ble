@@ -89,6 +89,12 @@ def test_drawn_and_painted_catalogue_speeds(family, config, expected) -> None:
     assert build_catalogue(raw, SKU)["effects"][0].get("speed") == expected
 
 
+def test_a_lamp_whose_page_has_no_speed_control_lists_no_speed() -> None:
+    raw = _raw()
+    raw["data"]["supportSpeed"] = 0
+    assert not any("speed" in effect for effect in build_catalogue(raw, SKU)["effects"])
+
+
 def test_a_drawn_scene_lists_the_directions_it_offers() -> None:
     raw = _raw()
     entry = raw["data"]["categories"][0]["scenes"][0]["lightEffects"][0]
@@ -138,6 +144,7 @@ def _raw() -> dict[str, Any]:
     return {
         "status": 200,
         "data": {
+            "supportSpeed": 1,
             "categories": [
                 {
                     "categoryId": 7,
@@ -162,7 +169,7 @@ def _raw() -> dict[str, Any]:
                         },
                     ],
                 }
-            ]
+            ],
         },
     }
 

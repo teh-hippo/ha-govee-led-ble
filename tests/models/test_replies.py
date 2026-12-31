@@ -1492,7 +1492,7 @@ def test_an_unknown_mode_is_reported_however_the_lamp_sends_it(sku: str) -> None
     assert {found.message for found in messages.reportable} == {"mode 0x7b"}
 
 
-@pytest.mark.parametrize("sku", ["H61E5", "H6181", "H1771", "H60B2", "H60A6"])
+@pytest.mark.parametrize("sku", ["H61E5", "H6102", "H6117", "H6125", "H6127", "H6181", "H1771", "H60B2", "H60A6"])
 def test_day_sync_is_a_named_mode_and_not_unexpected(sku: str) -> None:
     model, bulk, messages = _current(sku), BulkAssembly(), UnexpectedMessages()
     sent = [frame(0xAA, 0x05, 0xF0)] if sku != "H1771" else bulk_frames(bytes((5, 2, 0xF0, 0)))

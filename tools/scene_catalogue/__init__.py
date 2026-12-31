@@ -228,7 +228,9 @@ def build_catalogue(raw: dict[str, Any], sku: str) -> dict[str, Any]:
     categories: list[dict[str, Any]] = []
     effects: list[dict[str, Any]] = []
     identities: set[tuple[int, int]] = set()
-    for category in raw.get("data", {}).get("categories", []):
+    data = raw["data"]
+    speeds_offered = data["supportSpeed"] > 0  # whether the lamp's page has a speed control at all
+    for category in data.get("categories", []):
         category_id = int(category["categoryId"])
         categories.append({"id": category_id, "name": str(category["categoryName"])})
         for scene in category.get("scenes", []):
@@ -262,12 +264,16 @@ def build_catalogue(raw: dict[str, Any], sku: str) -> dict[str, Any]:
                     if codes := effect.get("diyEffectCode"):
                         entry["diy_effect_codes"] = [int(code) for code in codes]
                     # Only a scene's first effect is confirmed to offer a speed or direction.
-                    if index == 0 and (
-                        speed := _speed(
-                            effect,
-                            _speed_info(source, sku),
-                            scene_type,
-                            f"{name}-{effect_name}" if effect_name else name,
+                    if (
+                        speeds_offered
+                        and index == 0
+                        and (
+                            speed := _speed(
+                                effect,
+                                _speed_info(source, sku),
+                                scene_type,
+                                f"{name}-{effect_name}" if effect_name else name,
+                            )
                         )
                     ):
                         entry["speed"] = speed

@@ -320,8 +320,9 @@ def test_strips_paint_from_their_sketch_tab_as_800_unless_their_diy_page_offers_
         ),
         *((sku, "10/1", "1.07.00", "1.00.01", 0.0) for sku in ("H6102", "H6125", "H6127")),
         ("H6144", "2/1", "1.07.00", "1.00.01", 0.0),
-        ("H6117", "1/1", "1.06.00", "1.00.02", 0.3),
-        ("H6117", "2/1", "1.07.00", "1.00.02", 0.0),
+        ("H6117", "1/1", "1.07.00", "1.00.02", 0.3),
+        ("H6117", "1/2", "1.06.99", "1.00.02", 0.0),
+        ("H6117", "2/1", "2.04.00", "2.01.00", 0.0),
         ("H6117", "1/1", "1.07.00", "2.01.00", 0.0),
     ],
 )
@@ -342,8 +343,6 @@ def test_music_waits_only_where_its_first_board_page_does(
         ("H6144", "2/1", "2.04.00", "2.0.100", False),
         ("H6144", "2/1", "1.07.00", "1.00.01", False),
         ("H6144", "2/1", "3.01.00", "3.01.00", False),
-        ("H6117", "1/1", "1.00.00", "1.00.02", True),
-        ("H6117", "1/1", "1.06.99", "2.01.00", True),
     ],
 )
 def test_uploaded_music_follows_the_page_that_offers_it(
@@ -351,6 +350,39 @@ def test_uploaded_music_follows_the_page_that_offers_it(
 ) -> None:
     model = resolve_for(MODELS[sku], protocol=protocol, firmware=firmware, hardware=hardware)
     assert model.music is not None and model.music.has_preset("separation") is uploaded
+
+
+_OWN_MICROPHONE = ["energetic", "rhythm", "spectrum", "rolling"]
+_WITH_UPLOADS = [*_OWN_MICROPHONE, "separation", "hopping", "piano_keys", "fountain", "day_and_night", "bloom", "shiny"]
+
+
+@pytest.mark.parametrize(
+    ("protocol", "firmware", "hardware", "offered"),
+    [
+        *(
+            (protocol, firmware, hardware, offered)
+            for protocol in ("1/1", "1/2")
+            for hardware in ("1.00.02", "2.01.00")
+            for firmware, offered in (("1.06.99", _OWN_MICROPHONE), ("1.07.00", _WITH_UPLOADS))
+        ),
+        *((protocol, "1.07.00", "1.00.02", []) for protocol in ("2/1", "2/2", "3/1")),
+        ("2/1", "2.03.99", "2.01.00", []),
+        ("2/1", "2.04.00", "2.01.00", _WITH_UPLOADS),
+        *(
+            ("3/1", firmware, hardware, offered)
+            for hardware, uploads in (("3.00.00", True), ("3.03.00", True), ("3.04.00", False), ("3.05.00", True))
+            for firmware, offered in (("3.00.99", []), ("3.01.00", _WITH_UPLOADS if uploads else []))
+        ),
+    ],
+)
+def test_h6117_music_follows_its_protocol_firmware_and_hardware(
+    protocol: str, firmware: str, hardware: str, offered: list[str]
+) -> None:
+    model = resolve_for(MODELS["H6117"], protocol=protocol, firmware=firmware, hardware=hardware)
+    assert [mode.slug for mode in (model.music.modes if model.music else ())] == offered
+    if not offered:
+        with pytest.raises(ValueError, match=r"(?i)music"):
+            frames(model, MusicIntent("rhythm", 50))
 
 
 @pytest.mark.parametrize("sku", ["H6138", "H6159", "H6182"])
@@ -470,7 +502,7 @@ def test_h6127_without_protocol_id_reads_full_state_below_1_03_01() -> None:
     [
         ("H6102", "10/1", "1.03.01", {"energetic", "rhythm", "spectrum", "rolling"}),
         ("H6102", "1/1", "1.03.01", {"rhythm"}),
-        ("H6117", "2/1", "1.06.00", {"rhythm"}),
+        ("H6117", "1/1", "1.06.99", {"rhythm"}),
         ("H6125", "10/1", "1.03.01", {"energetic", "rhythm", "spectrum", "rolling"}),
         ("H6127", "10/1", "1.03.01", {"energetic", "rhythm", "spectrum", "rolling"}),
         ("H6144", "2/1", "1.06.00", {"energetic", "rhythm", "spectrum", "rolling"}),

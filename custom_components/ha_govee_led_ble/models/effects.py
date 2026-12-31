@@ -65,8 +65,6 @@ class EffectRoute:
     upload_reply: LayeredReply = field(kw_only=True)
     confirm_start: bool = field(kw_only=True)
     before_write_interval: float = field(kw_only=True)  # seconds, the first write and the start included
-    # Brightness algorithm sent in every layer of a layered effect not started from a preset; None: the content's own.
-    authored_brightness_algorithm: int | None = field(default=None, kw_only=True)
     # Seconds for layers not started from a preset; a layers editor must state it.
     authored_before_write_interval: float | None = field(default=None, kw_only=True)
     editor: Editor | None = field(default=None, kw_only=True)

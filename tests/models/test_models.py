@@ -1660,6 +1660,22 @@ def test_authored_layers_keep_their_brightness_algorithm_and_wait_as_templates_d
     assert model.music_spec.before_write_interval == music_wait
 
 
+# The identities of these strips that take section brightness: by protocol ID, and by version on protocol 1.
+@pytest.mark.parametrize("sku", ["H6102", "H6117", "H6125", "H6127", "H6144"])
+@pytest.mark.parametrize(("protocol", "firmware"), [("last listed", "1.07.00"), ("1/1", "1.06.00")])
+@pytest.mark.parametrize("algorithm", [0, 1, 2])
+def test_a_strip_s_authored_layers_keep_their_brightness_algorithm(
+    sku: str, protocol: str, firmware: str, algorithm: int
+) -> None:
+    product = registry.MODELS[sku]
+    pair = product.protocols[-1] if protocol == "last listed" else protocol
+    model = resolve_for(product, protocol=pair, firmware=firmware, hardware="1.00.03")
+    layers = [{**preset_layer_content(model.layered_presets[0].layers[0]), "brightness_algorithm": algorithm}]
+    authored = compile_content(model, {"kind": "layered", "layers": layers}, diy_code=24).intent
+    assert isinstance(authored, LayeredEffect)
+    assert [layer.layer_flags >> 4 for layer in authored.layers] == [algorithm]
+
+
 @pytest.mark.parametrize("sku", ["H61E5", "H61F5", "H1A42", "H1A43", "H1AB2"])
 @pytest.mark.parametrize(("hardware", "wait"), [("1.00.03", 0.12), ("3.00.01", 0.0)])
 def test_paint_and_layers_wait_before_each_packet_on_hardware_1x(sku: str, hardware: str, wait: float) -> None:
@@ -1828,7 +1844,7 @@ def test_h6125_editors_follow_the_controller(
             )
         ),
         ("H6117", "2/1", "1.06.00", "1.00.01", True, False, False),
-        ("H6117", "2/1", "1.06.00", "1.00.02", True, True, True),
+        ("H6117", "2/1", "1.06.00", "1.00.02", False, True, True),
         ("H6117", None, "1.06.00", "1.00.01", True, False, False),
         ("H6117", None, "1.06.00", "1.00.02", False, False, False),
     ],

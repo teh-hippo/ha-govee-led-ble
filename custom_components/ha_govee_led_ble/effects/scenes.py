@@ -1,7 +1,6 @@
 """Catalogue scene bodies as editable, shape-named content."""
 
 from collections.abc import Mapping, Sequence
-from dataclasses import replace
 from typing import Any
 
 from kaitaistruct import KaitaiStructError, ValidationFailedError
@@ -225,10 +224,6 @@ def _without_colours(content: Mapping[str, Any]) -> dict[str, Any]:
             for step in _sequence(content, "steps")
         ]
     }
-
-
-def with_brightness_algorithm(layer: Layer, algorithm: int) -> Layer:
-    return replace(layer, layer_flags=pack(SharedValues.LayerFlags, layer.layer_flags, brightness_algorithm=algorithm))
 
 
 def layer_from_content(raw: Mapping[str, Any]) -> Layer:
