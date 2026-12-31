@@ -293,7 +293,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         read.camera_status(CAMERA_STATUS_SENSOR, only_in="video"),
         read.sections(
             4,
-            colour=read.sections_show_white_rgb,
+            colour=read.steady_reply_fills_sections_white,
             colour_only=False,
         ),
         read.video,
