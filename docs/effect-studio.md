@@ -67,7 +67,7 @@ H6006, H6008, H600A, H600B, H6093, H6138, H6139, H613B, H613C, H613D, H613E, H61
 
 **Edit retained device music** changes the last complete preset Studio sent for the active music mode.
 It does not read the preset back from the lamp.  If the mode has changed, reopen the current effect before editing.
-On H607C, changing the pole or base in paired music keeps the separate palettes for both parts.
+On H607C, changing Light Body or Base in paired music keeps the separate palettes for both parts.
 
 ### Palettes and bulb looks
 
@@ -76,7 +76,7 @@ H607C paired palettes start with both pole and base.  Choose **Remove base** for
 H1AB2 has the same fourteen choices in Basic and Mixed.
 Twinkle offers Whole and Cycle.
 
-Where Dyeing is available, choose the direction and set **Line width** to Narrow, Medium (default) or Wide.
+On H7046, choose a direction for **Smudge** and set its **Line width** to Narrow, Medium (default) or Wide.
 
 On H7046, **Canvas → New** offers ten positions for grouped effects.  Direct colour controls address all 20 bulbs separately.
 
@@ -94,7 +94,7 @@ Live, Apply and automations use the latest compatible look.  If a revision is in
 
 On segmented lights, choose **Canvas** to set a colour for each segment and save the full layout.
 New canvases and **Clear all** set every segment Off (black), so you can paint only the segments you want lit.
-Recall a saved canvas with Studio **Apply**, the light's **Effect** list, or the `ha_govee_led_ble.apply_custom_effect` service.
+Recall a saved canvas with Studio **Apply**, the light's **Effect** list, or the `ha_govee_led_ble.apply_custom_effect` action.
 It sets static segment colours rather than starting an animation.
 
 ### Drawings, Spatial motions and projections
@@ -126,27 +126,18 @@ H6195 controls both strips together, with white from 2000 to 9000 K.
 Its whole-light palette editor, also used on H6159, offers Fade, Jumping and Twinkle, separately or combined.
 
 H6144 has 50 lights in 15 colour sections across its two strips.
-Section brightness requires non-zero firmware and hardware versions.
-On 1.x hardware it also requires hardware 1.00.01 or later and firmware 1.06.00 or later.
 
-### TV backlights: H605C, H6097 and H6099
+### TV backlights and light bars: H6042, H6097 and H6099
 
+On H6042, choose a music mode to edit its palette and heavy bass.  Rhythm also offers dynamic and soft styles.
 In **Day and Night** music mode, adjust **Speed** from 1 to 12 on H6097 or 1 to 10 on H6099 and toggle **Gradient**.
-
-On H605C, choosing **Movie** or **Game** in the light's **Effect** list after using static colour resumes the last video settings Home Assistant read from the backlight.
-If Home Assistant has not read video settings since it started, the first selection uses the initial settings.
-If the reported firmware or hardware changes, Home Assistant needs a new video reading before it can resume the old mode.
-To apply specific settings regardless of the last reading, apply a complete saved video profile instead.
-
-On H605C, H6097, H6099, H66A0 and H8604, setting a segment's brightness changes its whole group: 1–3, 4–7, 8–10 or 11–14.
-Colour remains individually selectable, and so does colour temperature where the light offers it.
 
 ### Lamps and ceiling lights: H6020, H6022, H60A6, H60B0 and H60B2
 
 On H60B2, turn on the bottom, middle or top light to wake just that head.
 Turning off the last head turns off the lamp.  Use the main light to switch all three heads together.
 
-On H6020, a drawing layer moved between the top and base keeps its effect.
+On H6020, a drawing layer moved between Light Body and Base keeps its effect.
 On H60A6, choose **Spatial** for Flow, Diffuse, Gather, Scanning, Breathe, Gradient Block, Fade or Spin.
 Spin 1 and Spin 2 send meteors around the ring; set their lights, trail length and duration.
 Each Spatial motion also has a background colour, blue by default.
@@ -155,14 +146,15 @@ Choose **Canvas layers and frames** for Graffiti: up to five painted layers, sho
 Each canvas row is one ring, from the centre outwards.
 Frames last 0.1 to 0.9 seconds in tenths, or 1 to 30 whole seconds.
 On H60A6 protocols 1/2, 1/3 and 1/4, the sections of Back light take colour, and on 1/3 and 1/4 colour temperature.
-The brightness slider of Main light adjusts the whole lamp.  Home Assistant also shows one for Back light, but using it gives an error.
+The brightness slider of Main light adjusts the whole lamp.
 To dim sections, use the [`set_segment_brightness` action](../README.md#automation-actions).
 
 H60B0 offers the lamp's own Basic effects as fades, depending on its controller.
-On protocol 1/1 and 1/2, choose Gradient, Breathe, Twinkle, Rainbow, Graffiti, Flow, Alternate, Gleam, Cover or Colorful for the whole light, or **Side gradient**.
-On protocol 1/3, choose any of those ten, Diffuse or Meteor for the side, or **Top gradient**.
-Graffiti, Gleam and Diffuse accept a single colour; the others need two.  Cover turns clockwise or anticlockwise, and Gleam has a background colour.
-On protocol 1/3, Top breathe, Top twinkle and Top jumping also accept a single colour, and Meteor can be colourful with or without a top effect.
+On protocol 1/1 and 1/2, choose Gradient, Breathe, Twinkle, Rainbow, Graffiti, Flow, Alternate, Gleam, Cover or Colorful for the whole light or just its side.
+On protocol 1/3, choose any of those ten, Diffuse or Meteor for the side.
+On all three, the top offers Gradient, Breathe, Rainbow, Twinkle and Jumping, alone or with a side effect.
+Most need two colours.  On protocol 1/1 and 1/2, Graffiti, Gleam, Top breathe, Top twinkle and Top jumping accept one; on 1/3 only Top jumping does.
+Cover turns clockwise or counterclockwise, and Gleam has a background colour.  On protocol 1/3, Meteor can be colourful with or without a top effect.
 
 H6022 offers eleven Basic choices across Breathe, Gradient, Fire, Rainbow, Dream, Graffiti and Gleam, without Mixed.
 Gradient and Rainbow need at least two colours.  Only Rainbow, Dream and Graffiti allow speed zero.
@@ -171,19 +163,15 @@ Light Waves and Dandelion move up or down, and Meteor shower left or right.  Spe
 Light Waves, Color Painting and Dandelion need two.
 
 On H6020, H6022 and H70B1, **Draw on grid** and **Canvas layers and frames** open the same drawing editor.
-Choose **Canvas** to show layers together or **Animation** to play frames in sequence.
+Choose **Layer** to show layers together or **Carousel** to play frames in sequence.
 New layers start blank.  **Clear layer** removes only that layer's paint, leaving the shared background and other layers intact.
 H6020 also offers background and foreground layers around a sequence, and Spatial motions with adjustable patterns.
 
 ### Star Light Projector: H6093
 
 Choose a projection preset under **Effects**, or open **Advanced** to control Stars and Aurora independently.
-Saved projections are separate from the projector's first-use initialisation.
-
-**Initialise projector** turns the lamp and its projection on at full brightness and replaces the appearance with blue aurora and stars.  It never runs automatically.
-Do not automate it after a restart.  On protocol 1/1, individual Stars and Aurora edits read the current appearance from the lamp.
+On protocol 1/1, individual Stars and Aurora edits read the current appearance from the lamp.
 On 1/2 and 2/1, they edit the last look edited in Home Assistant, starting from green and blue aurora with flickering, moving stars.
-Initialising does not change that look.
 Turn projection on in native appearance mode to edit the stars and aurora independently.
 Keep at least one source on during live edits.  To turn both off, use **Projection**, or the main light to turn off the sound as well.
 Later protocols do not report a complete appearance.  Selecting a local sound starts it; playback and speaker volume are separate controls.
@@ -191,7 +179,7 @@ Later protocols do not report a complete appearance.  Selecting a local sound st
 ### Outdoor and curtain lights: H7025, H7046, H705F and H70B1
 
 On H7025, music modes start from defaults for one string of 15 bulbs.
-**Flow** offers forward or reverse movement in one to three groups, and **Day and Night** offers one to three pieces.
+**Flow** offers clockwise or counterclockwise movement in one to three groups, and **Day and Night** offers one to three pieces.
 
 On H7046, numbered palettes offer preset styles.  Choose **Dream** to set a background color and turn on **Sync** for the bulbs.
 Bulb previews move up, down or both ways as the chosen style does; other effects only change colour in the preview.
@@ -234,7 +222,7 @@ Flexing sets **Progressive Brightness**, Rippling sets the **Color Block Length*
 **Random** plays as **Bouncing Ball**, **Bloom**, **Greedy Snake**, **Candy Crush**, **Fireworks** or **Bounce**.
 Bouncing Ball sets up to three balls and a **Trail Effect**.  Greedy Snake sets up to 15 beans.  Candy Crush takes 3 to 8 colours and sets a **Rectangle Size**.
 Bloom sets the **Radius**, **Bloom All**, up to ten blooms, the **Colour** and a **Brightness** from 1 to 15.
-Bounce draws up to three round, rectangular or rhomb shapes with a **Shape Radius** of 3 to 6, solid or outlined.
+Bounce draws up to three round, rectangular or rhomb shapes, each with a radius of 3 to 6, solid or outlined.
 Fireworks has no speed.  Bloom and Fireworks play on a **Background color**, the dimmest white unless another is chosen.
 **Stacking** plays as **Layer**, **Fill**, **Fade** or **Release** with the Layer directions, **Color Block Length** and **Gradient Effect**.
 Fade and Release also choose whether the blocks share a **Colour**.

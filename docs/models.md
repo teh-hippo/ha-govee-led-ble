@@ -25,7 +25,7 @@ cannot yet represent, not a new name or byte layout.
 | Change of scope | Ask first |
 
 Ask about the change in behaviour, not the name or number of fields.
-The [byte baseline](compatibility.md#the-byte-baseline) still governs `UNGRADED` changes.
+The [byte baseline](../tools/rebuild_baseline/README.md#grading-and-retention) still governs `UNGRADED` changes.
 
 A refactor preserves observable behaviour; it does not prove the old behaviour was correct.
 
@@ -43,7 +43,7 @@ A refactor preserves observable behaviour; it does not prove the old behaviour w
 | `README.md` | Its SKU in the matching device-support group, added by hand when the model ships. |
 
 The registry and `make protocol` find a new folder automatically.  There is no Studio file.
-Each new SKU needs the [required baseline evidence](compatibility.md#the-byte-baseline).
+Each new SKU needs the [required baseline evidence](../tools/rebuild_baseline/README.md#grading-and-retention).
 Copying a similar lamp's folder is a fine start, but not evidence: check each message and value for the new lamp.
 
 A change anywhere else is a **shared change**.  The [layer guide](architecture.md#2-layers) says where it belongs, and the

@@ -117,7 +117,6 @@ In **Developer tools → Actions**, search for `ha_govee_led_ble` to see the [ac
   with section 13 for Main light alone or sections 1–12 for Back light.
 - `swap_light_bars` exchanges the two bars on supported pairs.  Running it twice reverses the swap.
 - H6042 has five colour sections.  Use **Gradient** to blend neighbouring sections.
-  In Studio, choose a music mode to edit its palette and heavy bass.  Rhythm also offers dynamic and soft styles.
 - On H6042, target the main light with `ha_govee_led_ble.set_logo` to change the logo effect independently.
   Supply both `color: [255, 80, 0]` and `brightness: 40` (1–100%) for a custom logo, or omit both for automatic mode.
   Automatic mode follows the bar's lighting effect.  The **Logo** sensor shows `auto` or `custom`, with `rgb_color` and `brightness_pct` attributes in custom mode.

@@ -64,6 +64,23 @@ Use `tests/lamps/` for synthetic devices and `frontend/tests/` for behaviour the
 
 Prefer Home Assistant fixtures.  Use pytest workers for parallelism.
 
+### What an upgrade touches
+
+Exercise these paths on upgrade, not just on a clean install:
+
+1. **Entity unique IDs:** keep the lower-case Bluetooth address without colons and the translation keys used for
+   number IDs. A part's light uses `{addr}_{key}` and retains its hidden `{addr}_{key}_enabled` switch.
+   H7020 and H705A retain the `{addr}_configured_strings` select; H7029 adds `{addr}_bulb_count`.  H705A retains `{addr}_refresh_installation`
+   on protocol 1/1. Unexpected ID changes create `_2` entities and break automations.
+2. **Effect names:** the `effect_list` labels, scene and music aliases and reserved names that automations call.
+3. **Storage versions:** check exact versions, UUID and entry-ID keying.  Unsupported stores must remain untouched.
+4. **DreamView claims:** members the earlier release disabled stay disabled; nothing touches private HA stores.
+5. **Config-entry semantics:** the entry version, explicit model, H6102's identity keys and refusal of conflicting advertisements.
+6. **Restore state:** brightness, colour and segments must restore on the first boot after upgrade.
+7. **Panel path:** `ha-govee-led-ble/editor/<entry_id>` for bookmarks and the device page link.
+
+Start with [contract tests](tests/contract/).  Record any untested upgrade scenario as a gap.
+
 ## From a local change to a release candidate
 
 Keep changes local unless the operator requests another stage.

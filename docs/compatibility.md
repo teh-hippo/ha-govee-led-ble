@@ -297,7 +297,8 @@ H605C, H6097, H6099, H66A0 and H8604 scene lists now leave out graffiti, native 
 
 On the H6125 name-chosen controller, firmware 1.03.01 and later uses the standard Gradient command without a recovery query.
 From firmware 1.06.00 and hardware 1.00.03, this route also supports relative brightness.
-Video changes retain reported inline values rather than resetting them.  Where per-zone brightness is unavailable,
+
+H605C video changes retain reported inline values rather than resetting them.  Where per-zone brightness is unavailable,
 whole-strip brightness requires firmware 1.00.09, Wi-Fi firmware 1.00.04 and Wi-Fi hardware 1.03.30 or later.
 The lamp must report the requested percentage before it is confirmed.
 Setup and reconnect do not require a reply to the supplementary independent zone query.  If it goes unanswered,
@@ -325,7 +326,7 @@ Section reads and writes use the installed count up to 5, 15 and 10 sections res
 On H1A42 (1/1 and 1/2), use editor variants 20–32 instead of selector 501 as a template ID.
 Fire and Forest apply catalogue speed defaults.  Illumination (42) and White Light (43) are offered again, as in the reference.
 
-Only protocol 2/1 grants DreamView laser participation.  Track selection starts local playback;
+On H6093, only protocol 2/1 offers **DreamView Laser**.  Track selection starts local playback;
 pause and resume read the current selection independently of speaker volume and sound enable.
 
 H6199 and H8604 Video profiles must give each edge a relative brightness of 1 through 100, as the editor offers.
@@ -416,10 +417,10 @@ H60B0 combined scenes still start at scene 510.
 H60B0 whites picked for the Ripple Light or Sidelight now keep their temperature, and ripple scene speeds match the reference.
 H60B0 Ripple Light, and Sidelight when all eight sections match, that report a colour temperature's tint now show that temperature.  Otherwise each side section shows its reported colour.
 H60B0 Studio now offers each of the lamp's Basic effects as a fade, and new fade templates replace the old whole and side fade templates.
-On protocol 1/3, H60B0 Studio also offers the top Fade, Breathe, Rainbow, Twinkle and Jump with their flow rate and Clockwise, Counterclockwise or Reverse direction; the old Top fade template is replaced.
-Each top effect also has a template that plays a side effect at the same time, and only that combined side Meteor offers Colourful.
+On protocol 1/3, H60B0 Studio also offers the top Gradient, Breathe, Rainbow, Twinkle and Jumping with their flow rate and Clockwise, Counterclockwise or Reverse direction; the old Top fade template is replaced.
+Each top effect also has a template that plays a side effect at the same time.  Side Meteor offers Colourful, which starts on only beside a top effect.
 Change saved fades that target `whole` on protocols 1/1 and 1/2, or `side` on protocol 1/3, to target `fade`.
-On protocols 1/1 and 1/2, H60B0 Studio now offers the top Fade, Breathe, Rainbow, Twinkle and Jump with their flow rate and direction,
+On protocols 1/1 and 1/2, H60B0 Studio now offers the top Gradient, Breathe, Rainbow, Twinkle and Jumping with their flow rate and direction,
 and each Basic effect on the side alone or alongside a top effect.
 Change saved fades that target `side` on protocols 1/1 and 1/2 to target `side_fade`.
 When switching H60B0 lights individually, leave at least one source on.  On protocols 1/2 and 1/3,
@@ -539,14 +540,14 @@ hardware, installed light count and segment replies.  Missing replies can delay 
 
 For H1AB2, select Sparkle by editor ID 15 rather than `template:layered:shine`.
 H1AB2 no longer accepts Music, Crossing or the Subsection style of Twinkle in Basic or Mixed palettes.
-Shine and Meteor Shower (16) start scene 2002.  Spin (17) starts temporary DIY 254.
+On H1AB2, Sparkle and Colorful meteor shower (16) start scene 2002.  Spin (17) starts temporary DIY 254.
+Short H1AB2 strips retain the editor's selection counts and implicit full width instead of fitting Sparkle to installed length.
 Paint lists its styles in each lamp's own order and under that lamp's own names.
 Paint brightness now starts at 1, except on H60A6.  Automations that send Paint brightness 0 must use 1 or more.
 H1AB2 Paint starts on a white background, as the lamp's own Paint page does.
 Saved Paint designs without a background colour no longer apply; open them, choose the background colour, and save.
 H66A0 Paint speed runs from 1 to 100.  Saved H66A0 Paint designs with speed 0 no longer apply; set speed 1 or higher.
 H60A6 Paint offers a background brightness from 1 to 100.  Saved H60A6 Paint designs without it no longer apply; open them, set the background brightness, and save.
-Short strips retain the editor's selection counts and implicit full width instead of fitting Shine to installed length.
 
 For H6117 (with a listed ID from hardware 1.00.02, from firmware 1.04.00 on 1/1 and 1/2), H6125, H6102 and H6127 (with a listed ID from firmware 1.03.01, or 1.04.00 on 1/1), H612A, H617A, H617C, H617E, H617F, H618A, H619A, H61E5 and H61F5, select an editor template by ID 20–32
 where offered, not the historical generic template IDs 501–507.
@@ -575,7 +576,7 @@ H60A6 Flow, Diffuse and Gather call their switch **Reverse**.
 H607C's two-part effect can leave the pole without an effect.
 H7046 drawings offer all nine movements and speed 0.
 The H60A6 Valentine's Day scene shows its background where it showed black.
-H60B0 on protocol 1/3 needs at least two colours for every side and top fade except Top jump.  Saved fades with one colour no longer apply.
+H60B0 on protocol 1/3 needs at least two colours for every side and top fade except Top jumping.  Saved fades with one colour no longer apply.
 H60B0 fade templates start with seven colours.  On protocol 1/3, side Gleam starts on a black background and side Meteor at speed 25.
 H6093 projection designs with the aurora off keep both aurora channels, both off.
 
@@ -630,49 +631,3 @@ use the qualified name shown in the light's effect list.
 On protocol 10/1, Paint addresses 15, 30, 30 and 45 physical lights on H617A, H617C, H617E and H617F respectively.
 These four strips, H618A and H619A no longer use number 800 for Paint or 24 for palettes.
 H6099 Paint addresses 50 physical lights rather than 14 sections.
-
-## The byte baseline
-
-The [historical replay](../tools/rebuild_baseline/README.md) covers recorded identities as part of `make check`.
-Before waiving a difference, settle that identity's [active page](evidence.md#find-the-active-page).  Fix implementation mistakes.  Document proven
-historical disagreements in [`KNOWN_FAILURES`](../tools/rebuild_baseline/expectations/) with a specific reason.
-Only one exception may match a graded record.  Use `=` for an exact label or command: `=brightness.1`
-does not also match `brightness.100`.  Split overlapping firmware ranges rather than relying on rule order.
-Obtain approval for `UNGRADED`.  Never exempt a case just to pass a test.
-Keep the baseline until equivalent protection has been demonstrated and its removal explicitly agreed.
-
-Known baseline limits:
-
-- The replay grades commands, not replies.  The [reply tests](../tests/models/test_replies.py) check mode identities
-  separately, including combined status.  They do not establish that the expected mode is correct.
-  A command and its reply need not have the same layout.
-- No historical identity retained its Bluetooth name, so replay cannot grade name-based selection; model tests
-  cover each name form.
-- An identity the reference does not admit is [graded on that refusal](../tests/models/test_baseline.py), not on bytes.
-  Keep the name-chosen controller's byte records and test the admissible names separately.
-
-- The baseline keeps its recorded labels (`baseline.json` "revisions": version labels such as `fw1.06.00-hw1.00.02`, and `pact…`);
-  `tests/models/test_baseline.py` maps each to an identity from its recorded context.
-- [The inventory](../tools/rebuild_baseline/identities.py) pins the historical commit, SKUs, revision labels and
-  identity inputs, including models not yet registered.  Missing expected records are a coverage defect.
-  Replay applies to registered historical models only.  For a genuinely new SKU, record release tag and branch
-  history checks in [`NEW_MODELS`](../tests/models/test_baseline.py), with [independently reviewed](review.md)
-  reference evidence, expected success frames and a specific refusal.  Never derive expectations from runtime output.
-- Protocol-ID-only records still wait for firmware and hardware.
-
-## What an upgrade touches
-
-Exercise these paths on upgrade, not just on a clean install:
-
-1. **Entity unique IDs:** keep the lower-case Bluetooth address without colons and the translation keys used for
-   number IDs. A part's light uses `{addr}_{key}` and retains its hidden `{addr}_{key}_enabled` switch.
-   H7020 and H705A retain the `{addr}_configured_strings` select; H7029 adds `{addr}_bulb_count`.  H705A retains `{addr}_refresh_installation`
-   on protocol 1/1. Unexpected ID changes create `_2` entities and break automations.
-2. **Effect names:** the `effect_list` labels, scene and music aliases and reserved names that automations call.
-3. **Storage versions:** check exact versions, UUID and entry-ID keying.  Unsupported stores must remain untouched.
-4. **DreamView claims:** members the earlier release disabled stay disabled; nothing touches private HA stores.
-5. **Config-entry semantics:** the entry version, explicit model, H6102's identity keys and refusal of conflicting advertisements.
-6. **Restore state:** brightness, colour and segments must restore on the first boot after upgrade.
-7. **Panel path:** `ha-govee-led-ble/editor/<entry_id>` for bookmarks and the device page link.
-
-Start with [contract tests](../tests/contract/).  Record any untested upgrade scenario as a gap.

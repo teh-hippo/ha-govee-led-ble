@@ -15,6 +15,12 @@ For changes to existing installations, see [upgrade compatibility](compatibility
 
 ## Brightness and segment controls
 
+- **H60A6:** On protocols 1/2, 1/3 and 1/4, Home Assistant shows a brightness slider for Back light, but using it gives an error.
+  Use the [`set_segment_brightness` action](../README.md#automation-actions) instead.
+- **H605C, H6097, H6099, H66A0 and H8604:** Setting a segment's brightness changes its whole group: 1–3, 4–7, 8–10 or 11–14.
+  Colour is still set per segment, and so is colour temperature where the light offers it.
+- **H6144:** Section brightness needs non-zero firmware and hardware versions.
+  On 1.x hardware it also needs hardware 1.00.01 and firmware 1.06.00 or later.
 - **No lights reported:** When H1A42, H1A43, H1AB2, H61E5, H61F5, H7046, H705A or H705F reports zero or fewer lights,
   there are no sections to colour and Paint is hidden, so a steady colour and the **Off** effect are refused.
   Power, scenes and music still work.
@@ -27,6 +33,9 @@ For changes to existing installations, see [upgrade compatibility](compatibility
 
 - **Scene and music settings:** An effect name alone cannot restore speed, sensitivity or colour.
   On H6072, H6076, H607C and H60B2, an externally started preset may be identifiable without its settings.
+- **H605C:** Choosing **Movie** or **Game** after a static colour resumes the last video settings Home Assistant read.
+  With none read since it started, or since the firmware or hardware changed, it uses the initial settings.
+  Apply a saved video profile to use specific settings.
 - **H60B2:** If Home Assistant starts during an effect and the original white temperature is missing, **Effect Off** restores the tint as RGB.
 
 ## Device and connection limits
