@@ -129,6 +129,20 @@ def test_truncated_record_rejects_whole_inventory(truncated: str) -> None:
 
 
 @pytest.mark.parametrize("sku", ["H61F5", "H61E5", "H1AB2"])
+def test_a_fourth_section_colour_entry_is_refused(sku: str) -> None:
+    model = resolve_for(MODELS[sku])
+    presets = model.device_presets
+    assert presets is not None
+    current: tuple[LampPreset, ...] = ()
+    for blue in range(1, 4):
+        edit = PresetEdit(colour=SegmentColours(((0, 0, blue),) * model.segments))
+        current, _ = edit.prepare(presets, current, WHITE, SWATCHES, model.segments, partial(preset_scene, model))
+    fourth = PresetEdit(colour=SegmentColours(((0, 0, 4),) * model.segments))
+    with pytest.raises(ValueError, match="at most 3 section colour"):
+        fourth.prepare(presets, current, WHITE, SWATCHES, model.segments, partial(preset_scene, model))
+
+
+@pytest.mark.parametrize("sku", ["H61F5", "H61E5", "H1AB2"])
 def test_lamps_with_the_mixed_list_accept_every_message(sku: str) -> None:
     model = resolve_for(MODELS[sku])
     presets = model.device_presets

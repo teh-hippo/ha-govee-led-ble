@@ -188,7 +188,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         edited_start=via.scene_selector,
     )
     yield spec.device_presets(
-        limit=6, scene_sound=via.no_sound, upload=UploadTerms("status", before_write_interval=0.0)
+        limit=6, section_colours=3, scene_sound=via.no_sound, upload=UploadTerms("status", before_write_interval=0.0)
     )
     yield spec.reports(read.music(described_music))
     yield spec.music(
