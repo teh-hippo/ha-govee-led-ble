@@ -98,7 +98,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         unit.menu.drawing(editor=DRAWING),
         via.upload_then_start(
             slots=DIY_SLOTS,
-            upload_reply="status",
+            upload_reply="prefix_status",
             write_start=via.diy_selector,
             numbered=False,
             confirm_start=False,
@@ -110,7 +110,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         unit.menu.palettes(PALETTE, combined=False),
         via.upload_then_start(
             slots=DIY_SLOTS,
-            upload_reply="status",
+            upload_reply="prefix_status",
             write_start=via.diy_selector,
             numbered=False,
             confirm_start=False,

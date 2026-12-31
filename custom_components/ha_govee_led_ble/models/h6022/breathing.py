@@ -5,7 +5,7 @@ from ..breathing import Programme, ProgrammeCode, Session, exhale, hold, inhale,
 from ..status import Read
 from ..upload_terms import UploadTerms
 
-_UPLOAD = UploadTerms("status", before_write_interval=0.0)
+_UPLOAD = UploadTerms("prefix_status", before_write_interval=0.0)
 _SESSION = Session(minutes=5, brightness=80, keeps_light_on=True, unknown_first=10, unknown_second=1)
 
 _AQUA = ((0, 255, 200), (255, 255, 0))

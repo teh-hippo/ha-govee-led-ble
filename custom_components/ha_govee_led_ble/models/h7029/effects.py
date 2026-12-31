@@ -231,6 +231,7 @@ LAYERS = (
         "advanced",
         TemplateEditor(_spin_layers((3, 1, 3, 1), brightness_order=2), edit_spin, _SPIN),
         scene_code=510,
+        reply="prefix_status",
     ),
     LayeredPreset(
         18,
@@ -238,6 +239,14 @@ LAYERS = (
         "advanced",
         TemplateEditor(_spin_layers((1, 3, 1, 3), brightness_order=2), edit_spin, _SPIN),
         scene_code=510,
+        reply="prefix_status",
     ),
-    LayeredPreset(19, "Colorful", "advanced", TemplateEditor(_RIBBON_LAYERS, edit_ribbon, _RIBBON), scene_code=509),
+    LayeredPreset(
+        19,
+        "Colorful",
+        "advanced",
+        TemplateEditor(_RIBBON_LAYERS, edit_ribbon, _RIBBON),
+        scene_code=509,
+        reply="prefix_status",
+    ),
 )

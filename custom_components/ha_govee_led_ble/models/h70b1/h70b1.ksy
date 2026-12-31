@@ -529,12 +529,12 @@ types:
       is_success:
         value: status == 0
       template_status:
-        doc: Absolute byte 3 when byte 2 is a template upload prefix.
+        doc: Absolute byte 3, the answer of an upload whose route reads it there.
         value: unknown_tail[0]
-        if: is_upload and opcode == effect_bodies::upload_subtype::layered_effect.to_i
+        if: is_upload
       template_success:
         value: template_status == 0
-        if: is_upload and opcode == effect_bodies::upload_subtype::layered_effect.to_i
+        if: is_upload
   curtain_drawing:
     seq:
       - id: background
