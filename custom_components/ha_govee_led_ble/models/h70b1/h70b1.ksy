@@ -29,7 +29,7 @@ types:
           cases:
             'framing::prefix::command': command_write
             'framing::prefix::query': status_query
-            'framing::prefix::byte_index_upload': upload::frame_body
+            'framing::prefix::byte_index_upload': upload::batched_frame_body
       - id: checksum
         type: u1
   notify:
@@ -127,7 +127,7 @@ types:
     doc: A reassembled upload, including its zero padding to whole frames.
     seq:
       - id: header
-        type: upload::header
+        type: upload::batched_header
       - id: subtype
         type: u1
         enum: effect_bodies::upload_subtype
