@@ -210,7 +210,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         unit.menu.layers,
         via.upload_then_start_as_scene(
             default=402,
-            upload_reply="prefix_status",
+            upload_reply="status",
             write_start=via.scene_selector,
             numbered=False,
             confirm_start=False,

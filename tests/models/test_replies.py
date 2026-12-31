@@ -3,6 +3,7 @@
 import asyncio
 from collections.abc import Iterator
 from dataclasses import replace
+from importlib import import_module
 from pathlib import Path
 from typing import Any, cast
 from unittest.mock import patch
@@ -24,6 +25,7 @@ from custom_components.ha_govee_led_ble.runtime.state import DeviceState
 from custom_components.ha_govee_led_ble.runtime.status import (
     DAY_SYNC,
     SCENE_ASSIGNMENTS,
+    Ack,
     FieldKey,
     Reply,
     decode,
@@ -1582,3 +1584,46 @@ def test_a_combined_record_for_a_setting_the_lamp_lacks_is_passed_over(sku) -> N
     (packet,) = bulk_frames(bytes((0xA3, 1, 1, 1, 1, 1)))
     reply = decode(resolve_for(MODELS[sku]), packet, BulkAssembly())
     assert isinstance(reply, Reply) and reply.fields == {"power": True}
+
+
+@pytest.mark.parametrize(
+    ("sku", "upload", "subtype", "position"),
+    [
+        ("H6042", "layered", 0x02, 2),
+        ("H6046", "layered", 0x02, 2),
+        ("H6072", "layered", 0x02, 2),
+        ("H6076", "layered", 0x02, 2),
+        ("H607C", "layered", 0x02, 2),
+        ("H7020", "layered", 0x02, 2),
+        ("H7029", "layered", 0x02, 2),
+        ("H7020", "preset", 0x02, 3),
+        ("H7029", "preset", 0x02, 3),
+        ("H617A", "layered", 0x02, 3),
+        ("H70B1", "drawing", 0x53, 3),
+        ("H70B1", "palette", 0x54, 3),
+        ("H70B1", "gif", 0x5C, 2),
+        ("H6022", "drawing", 0x58, 3),
+        ("H6022", "breathing", 0x70, 3),
+        ("H607C", "breathing", 0x70, 3),
+    ],
+)
+def test_the_byte_that_answers_an_upload(sku: str, upload: str, subtype: int, position: int) -> None:
+    lamp = next(each for each in MODELS[sku].variants if upload in ("breathing", "preset") or upload in each.effects)
+    if upload == "breathing":
+        said = {action.upload.reply for action in lamp.actions if action.upload}
+    elif upload == "preset":
+        said = {
+            preset.reply
+            for preset in import_module(
+                f"custom_components.ha_govee_led_ble.models.{MODELS[sku].folder}.effects"
+            ).LAYERS
+        }
+    else:
+        said = {lamp.effects[upload].upload_reply}
+    (reply,) = said
+    refused_at = {2: bytes((1, 0)), 3: bytes((0, 1))}
+    for byte, answered in refused_at.items():
+        ack = decode(lamp, frame(0xA3, subtype, answered))
+        assert isinstance(ack, Ack)
+        accepted = ack.ok if reply == "status" else ack.template_ok
+        assert accepted is (byte != position)

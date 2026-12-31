@@ -369,7 +369,7 @@ types:
         size: len_data
         if: subtype != 0xff
   upload_ack:
-    doc: Catalogue matrix scenes use byte 2; authored drawings use byte 3.
+    doc: Byte 2 or byte 3, as the upload's route states.
     seq:
       - id: opcode
         type: u1
@@ -385,7 +385,6 @@ types:
         value: status == 0
       template_success:
         value: tail[0] == 0
-        if: opcode == 0x58
   status_reply:
     seq:
       - id: domain
