@@ -4,6 +4,7 @@ import { property, state } from "lit/decorators.js";
 import {
   chooseFillPattern,
   fillBounds,
+  layerBrightnessChoice,
   layerBrightnessType,
   withLayerBrightnessType,
   priorityOptions,
@@ -354,6 +355,7 @@ export class GoveeAdvancedEffectEditor extends LitElement {
     const knownOrder = Object.hasOwn(orders, pattern.order);
     const types = this.limits?.brightness_types ?? [];
     const brightnessType = layerBrightnessType(layer);
+    const choice = layerBrightnessChoice(layer);
     return html`
       <section class="card">
         <h3 class="section-title">Brightness</h3>
@@ -362,12 +364,12 @@ export class GoveeAdvancedEffectEditor extends LitElement {
             <span>Brightness type</span>
             <select aria-label="Brightness type" ?disabled=${this.disabled}
               @change=${(event: Event) => this.updateLayer(
-                withLayerBrightnessType(Number((event.target as HTMLSelectElement).value)),
+                withLayerBrightnessType((event.target as HTMLSelectElement).value === "1"),
               )}>
-              ${brightnessType >= types.length
+              ${choice === null
                 ? html`<option selected disabled>Unknown (${brightnessType})</option>` : nothing}
               ${types.map((label, value) => html`
-                <option value=${value} .selected=${brightnessType === value}>${label}</option>
+                <option value=${value} .selected=${choice === value}>${label}</option>
               `)}
             </select>
           </label>

@@ -27,6 +27,32 @@ for (const width of [320, 1440]) {
   });
 }
 
+test("the brightness menu offers two types and keeps any other value until one is picked", async ({ page }) => {
+  const editor = page.locator("govee-advanced-effect-editor");
+  type Editor = HTMLElementTagNameMap["govee-advanced-effect-editor"];
+  await editor.evaluate(element => {
+    const target = element as Editor;
+    const [layer] = target.content!.layers;
+    target.content = { ...target.content!, layers: [[false, 0], [true, 0], [false, 1], [true, 1]].map(([gradient, low]) =>
+      ({ ...layer!, brightness_gradient: Boolean(gradient), unknown_type_low: Number(low) })) };
+  });
+  const held = () => editor.evaluate(element => (element as Editor).content!.layers.map(layer =>
+    [layer.brightness_gradient, layer.unknown_type_low]));
+  const menu = editor.getByLabel("Brightness type");
+  for (const [index, shown] of ["Unified", "Gradient", "Unknown (1)", "Unknown (3)"].entries()) {
+    await editor.getByRole("tab", { name: `Layer ${index + 1}`, exact: true }).tap();
+    await expect(menu.locator("option:checked")).toHaveText(shown);
+    await expect(menu.locator("option:enabled")).toHaveText(["Unified", "Gradient"]);
+  }
+  expect(await held()).toEqual([[false, 0], [true, 0], [false, 1], [true, 1]]);
+
+  await menu.selectOption("Gradient");
+  await expect(menu.locator("option")).toHaveText(["Unified", "Gradient"]);
+  await editor.getByRole("tab", { name: "Layer 3", exact: true }).tap();
+  await menu.selectOption("Unified");
+  expect(await held()).toEqual([[false, 0], [true, 0], [false, 0], [true, 0]]);
+});
+
 test("the combined palette editor stops removal at the strictest selected family's minimum", async ({ page }) => {
   const context = page.getByTestId("multi-context");
   await context.locator("govee-custom-effect-editor").evaluate(element => {

@@ -327,7 +327,7 @@ async def test_panel_device_fields_match_the_catalogue(hass, setup_entry, hass_w
             "Darkest, Brightest, Darkest",
         ],
         "movement_directions": ["Forward", "Forward and Back", "Backward", "Back and Forward"],
-        "brightness_types": ["0", "1", "2", "3"],
+        "brightness_types": ["Unified", "Gradient"],
         "distributions": [
             {"label": label, "directions": list(directions)}
             for label, directions in (

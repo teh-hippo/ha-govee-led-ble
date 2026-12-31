@@ -373,7 +373,7 @@ PALETTE = PaletteSpec(
             speed_default=50,
             start="whole",
             style_label="Style",
-            speed_min=1,
+            speed_min=0,
             speed_max=100,
         ),
         PALETTE_JUMPING.offer(
@@ -384,7 +384,7 @@ PALETTE = PaletteSpec(
             speed_default=50,
             start="whole",
             style_label="Style",
-            speed_min=1,
+            speed_min=0,
             speed_max=100,
         ),
         PALETTE_BLINKING.offer(
@@ -396,7 +396,7 @@ PALETTE = PaletteSpec(
             speed_default=50,
             start="whole",
             style_label="Style",
-            speed_min=1,
+            speed_min=0,
             speed_max=100,
         ),
         PALETTE_MARQUEE.offer(
@@ -408,7 +408,7 @@ PALETTE = PaletteSpec(
             speed_default=50,
             start="all",
             style_label="Style",
-            speed_min=1,
+            speed_min=0,
             speed_max=100,
         ),
         PALETTE_MUSIC.offer(

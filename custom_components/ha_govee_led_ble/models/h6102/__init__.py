@@ -4,7 +4,7 @@ from collections.abc import Iterator
 
 from ...protocol.writers.effect_bodies import FIXED_DIY_DESTINATION
 from ...protocol.writers.recolour import LAYERED_SCENE, PALETTE_SCENE
-from ..authoring import PALETTE_MUSIC, SAME_FAMILIES
+from ..authoring import SAME_FAMILIES
 from ..catalogue import SceneOperation, SceneType
 from ..identity import (
     Advertised,
@@ -78,17 +78,6 @@ FOUR_COLOUR_PALETTE = PaletteSpec(
     combined_max=4,
     start_effect=0,
     combined_families=SAME_FAMILIES,
-)
-
-# The page without a protocol ID has no control for Music's speed, and sends none.
-PALETTE_WITHOUT_ID = replace(
-    DEVICE_PAGE_PALETTE,
-    families=tuple(
-        replace(family, speed_min=0, fixed_speed=0, sent_speed=0, speed_default=0)
-        if family.code == PALETTE_MUSIC.code
-        else family
-        for family in DEVICE_PAGE_PALETTE.families
-    ),
 )
 
 # What its short list calls the scenes that the catalogue names with a variant letter.
@@ -383,7 +372,7 @@ def _own_editors(unit: Unit, spec: Specification, via: Operations, *, confirm: O
 def _palettes_without_protocol(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Declaration:
     """The device page's palette list without a protocol ID, uploaded over A1 as on protocol 1/x."""
     return spec.design(
-        unit.menu.palettes(PALETTE_WITHOUT_ID, combined=True),
+        unit.menu.palettes(DEVICE_PAGE_PALETTE, combined=True),
         via.counted_upload_then_start(
             slots=DIY_SLOTS,
             upload_reply="status",
@@ -492,7 +481,7 @@ def _layer_rules(spec: Specification, *, lights: int) -> Iterator[Declaration]:
             "Darkest-Brightest-Darkest",
         ),
         movement_directions=("Forward", "Forward and Backward", "Backward", "Backward and Forward"),
-        brightness_types=("0", "1", "2", "3"),
+        brightness_types=("Unified", "Gradient"),
         distributions=(
             ("Unified Color", ()),
             ("Based on Number of IC", ("Forward", "Backward")),

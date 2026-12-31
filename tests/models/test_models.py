@@ -25,7 +25,6 @@ from custom_components.ha_govee_led_ble.effects.layers import preset_layer_conte
 from custom_components.ha_govee_led_ble.effects.scenes import catalogue_content
 from custom_components.ha_govee_led_ble.effects.templates import layered_template, music_template
 from custom_components.ha_govee_led_ble.models import catalogue, registry
-from custom_components.ha_govee_led_ble.models.authoring import PALETTE_MUSIC
 from custom_components.ha_govee_led_ble.models.catalogue import Scene as CatalogueScene
 from custom_components.ha_govee_led_ble.models.catalogue import SceneType, scenes
 from custom_components.ha_govee_led_ble.models.editing import EffectError
@@ -252,19 +251,6 @@ def test_h6102_scene_report_uses_resolved_layout(firmware: str, code: int) -> No
     reply = status.decode(model, frame(0xAA, 5, 4, 7, 1))
     assert isinstance(reply, status.Reply)
     assert reply.fields["mode"] == ("scene", code)
-
-
-def test_h6102_without_a_protocol_id_sends_music_speed_zero_whatever_a_design_holds() -> None:
-    model = resolve_for(registry.MODELS["H6102"], protocol=None)
-    assert model.palette is not None
-    music = next(family for family in model.palette.families if family.code == PALETTE_MUSIC.code)
-    colours = [[1, 2, 3]] * music.palette_min
-    content = {"kind": "palette", "family": music.code, "style": music.start_style, "palette": colours}
-
-    def sent(speed: int) -> list[bytes]:
-        return frames(model, compile_content(model, {**content, "speed": speed}, diy_code=1).intent)
-
-    assert sent(0) == sent(80)
 
 
 @pytest.mark.parametrize(

@@ -10,7 +10,7 @@ from custom_components.ha_govee_led_ble.runtime.identity import Identity
 from custom_components.ha_govee_led_ble.runtime.intents import Brightness, Colour, Scene, frames
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from tests.fake_lamp import ADDRESS, Speaks, frame, heard
-from tests.identified import protocol_ids, resolve_for
+from tests.identified import before_write_interval, protocol_ids, resolve_for
 
 RED = (255, 0, 0)
 H6138 = MODELS["H6138"]
@@ -35,6 +35,18 @@ def test_first_protocol_selects_scenes_by_code_before_firmware_upgrade(sku: str)
         assert packets[-1] == frame(0x33, 5, 4, b"\xfb\x03")
         reply = decode(model, frame(0xAA, 5, 4, b"\xfb\x03"))
         assert isinstance(reply, Reply) and reply.fields["mode"] == ("scene", 1019)
+
+
+@pytest.mark.parametrize("sku", ["H613B", "H613C", "H613D", "H613E"])
+@pytest.mark.parametrize(
+    ("hardware", "wait"),
+    [("1.00.00", 0.12), ("2.01.00", 0.12), ("2.02.00", 0.0), ("3.00.00", 0.0), ("3.01.00", 0.0)],
+)
+def test_a_scene_sent_by_code_on_the_first_protocol_waits_by_hardware(sku: str, hardware: str, wait: float) -> None:
+    model = resolve_for(MODELS[sku], firmware="1.02.99", hardware=hardware, protocol="10/1")
+    scene = Scene("candlelight")
+    assert frames(model, scene) == [frame(0x33, 5, 4, b"\x09\x00")]
+    assert before_write_interval(model, scene) == wait
 
 
 @pytest.mark.parametrize(

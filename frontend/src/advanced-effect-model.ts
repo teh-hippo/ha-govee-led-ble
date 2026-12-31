@@ -221,8 +221,13 @@ export function layerBrightnessType(layer: EffectLayer): number {
   return layer.unknown_type_low + (layer.brightness_gradient ? 2 : 0);
 }
 
-export function withLayerBrightnessType(type: number): Partial<EffectLayer> {
-  return { brightness_gradient: type >= 2, unknown_type_low: type % 2 };
+/** Which of the lamp's two brightness types the layer holds; null when it holds neither. */
+export function layerBrightnessChoice(layer: EffectLayer): number | null {
+  return layer.unknown_type_low ? null : Number(layer.brightness_gradient);
+}
+
+export function withLayerBrightnessType(gradient: boolean): Partial<EffectLayer> {
+  return { brightness_gradient: gradient, unknown_type_low: 0 };
 }
 
 interface AppliedAreaBounds {

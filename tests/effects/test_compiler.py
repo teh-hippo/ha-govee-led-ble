@@ -136,7 +136,7 @@ def _music_product(
                 "Darkest, Brightest, Darkest",
             ),
             movement_directions=("Forward", "Forward and Back", "Backward", "Back and Forward"),
-            brightness_types=("0", "1", "2", "3"),
+            brightness_types=("Unified", "Gradient"),
             distributions=(
                 ("Unified", ()),
                 ("By IC", ("Forward", "Backward")),
@@ -708,6 +708,19 @@ def test_named_layer_flags_are_range_checked(field: str) -> None:
 
     with pytest.raises(EffectError):
         compile_content(MODEL, content, diy_code=0)
+
+
+@pytest.mark.parametrize(("gradient", "low", "bits"), [(True, 0, 0b10), (False, 1, 0b01), (True, 1, 0b11)])
+def test_a_layer_s_brightness_type_is_sent_as_stored(gradient: bool, low: int, bits: int) -> None:
+    def sent(**brightness_type: object) -> bytes:
+        layer = {**preset_layer_content(BLANK_LAYER), **brightness_type}
+        intent = compile_content(MODEL, {"kind": "layered", "layers": [layer]}, diy_code=1).intent
+        return b"".join(frames(MODEL, intent))
+
+    even = sent(brightness_gradient=False, unknown_type_low=0)
+    other = sent(brightness_gradient=gradient, unknown_type_low=low)
+    flags, _checksum = [(before, after) for before, after in zip(even, other, strict=True) if before != after]
+    assert flags == (BLANK_LAYER.brightness_algorithm << 4, BLANK_LAYER.brightness_algorithm << 4 | bits)
 
 
 def test_a_layered_effect_is_sent_as_stored_and_refuses_what_does_not_fit() -> None:
