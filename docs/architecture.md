@@ -299,7 +299,8 @@ model.  A lamp's scenes come from its own `scenes.json`.  A new editor or contro
 - State reads yield to queued requests between exchanges; identity reads never do.  A write in progress is not interrupted.
 - **Availability:** setup needs a successful check.  Afterwards a check that cannot reach the lamp is skipped and the
   entities keep their last state.  A lamp Home Assistant can see stays available, because Home Assistant sends no commands
-  to an unavailable entity.  Only an identity conflict makes it unavailable.
+  to an unavailable entity.
+  It is unavailable when it is neither connected nor seen by a Bluetooth scanner, or when its identity conflicts.
 - **Bluetooth norms** ([Home Assistant](https://contributors.home-assistant.io/core/integrations/bluetooth/),
   [ESPHome proxy](https://esphome.io/components/bluetooth_proxy/)): never start our own scanner; look the device up with
   `async_ble_device_from_address(..., connectable=True)`; do not reuse a `BleakClient`; connect through

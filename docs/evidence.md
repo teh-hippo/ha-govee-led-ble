@@ -117,4 +117,4 @@ lamp's current configuration supplies.
 ## Check for regressions
 
 For upgrade issues, choose revisions that distinguish a regression from an existing defect.
-[Historical replay](compatibility.md#the-byte-baseline) shows what changed, not which behaviour is right.
+[Historical replay](../tools/rebuild_baseline/README.md#grading-and-retention) shows what changed, not which behaviour is right.

@@ -2,13 +2,39 @@
 
 The replay grades historical commands only.  Captured status decoding is not graded.
 Check lamp replies separately in [the model tests](../../tests/models/test_replies.py).
-See [compatibility](../../docs/compatibility.md#the-byte-baseline) for grading and retention.
 
 ## Replay the baseline
 
 Run `uv run --no-sync pytest tests/models/test_baseline.py -q` after generating the protocol code
 with `make protocol`. The test replays the committed `baseline.json`; it does not run the capture.
 [`expectations/`](expectations/) keeps the reviewed differences, ungraded records and unresolved identities separate from the captured master bytes.
+
+## Grading and retention
+
+The replay covers recorded identities as part of `make check`.
+Before waiving a difference, settle that identity's [active page](../../docs/evidence.md#find-the-active-page).  Fix implementation mistakes.  Document proven
+historical disagreements in [`KNOWN_FAILURES`](expectations/) with a specific reason.
+Only one exception may match a graded record.  Use `=` for an exact label or command: `=brightness.1`
+does not also match `brightness.100`.  Split overlapping firmware ranges rather than relying on rule order.
+Obtain approval for `UNGRADED`.  Never exempt a case just to pass a test.
+Keep the baseline until equivalent protection has been demonstrated and its removal explicitly agreed.
+
+Known limits:
+
+- The [reply tests](../../tests/models/test_replies.py) check mode identities, including combined status.  They do not establish that the expected mode is correct.
+  A command and its reply need not have the same layout.
+- No historical identity retained its Bluetooth name, so replay cannot grade name-based selection; model tests
+  cover each name form.
+- An identity the reference does not admit is [graded on that refusal](../../tests/models/test_baseline.py), not on bytes.
+  Keep the name-chosen controller's byte records and test the admissible names separately.
+- The baseline keeps its recorded labels (`baseline.json` "revisions": version labels such as `fw1.06.00-hw1.00.02`, and `pact…`);
+  `tests/models/test_baseline.py` maps each to an identity from its recorded context.
+- [The inventory](identities.py) pins the historical commit, SKUs, revision labels and
+  identity inputs, including models not yet registered.  Missing expected records are a coverage defect.
+  Replay applies to registered historical models only.  For a genuinely new SKU, record release tag and branch
+  history checks in [`NEW_MODELS`](../../tests/models/test_baseline.py), with [independently reviewed](../../docs/review.md)
+  reference evidence, expected success frames and a specific refusal.  Never derive expectations from runtime output.
+- Protocol-ID-only records still wait for firmware and hardware.
 
 ## Regenerate and compare
 
