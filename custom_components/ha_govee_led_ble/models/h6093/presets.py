@@ -17,7 +17,7 @@ def _stored(upload: Upload) -> Upload:
 
 PRESETS = separate_presets(
     colours=0,
-    scenes=8,
+    scenes=6,
     operations=schema_root("h6093").PresetOperation,
     music_code_bytes=1,
     stored=_stored,

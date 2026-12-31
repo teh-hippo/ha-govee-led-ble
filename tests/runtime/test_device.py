@@ -660,7 +660,9 @@ class StoredPresets:
         self.count = (presets.request(()) or b"")[1]
         projector = self.count == 0x24
         self.delete, self.per_page, self.scene_size = (0x28, 5, 3) if projector else (0x77, 4, 4)
-        self.keeps_colours, self.keeps_scenes = not projector, presets.limit > 6
+        sku = lamp.speaks.model.sku
+        self.keeps_colours, self.keeps_scenes = not projector, sku != "H607C"
+        self.only_whites = sku == "H60B0"
         self.colours: list[bytes] = []
         self.scenes: list[bytes] = []
 
@@ -715,7 +717,10 @@ async def test_separate_presets_are_stored_moved_and_removed(hass, lamp) -> None
             assert await presets(PresetEdit(order=(2, 1, *range(3, 7)))) == expected
         if stored.keeps_colours:
             red, white = {"type": "colour", "rgb_color": [255, 0, 0]}, {"type": "white", "color_temp_kelvin": 3000}
-            assert await presets(PresetEdit(colour=(255, 0, 0))) == [red, *expected]
+            first: int | tuple[int, int, int] = (255, 0, 0)
+            if stored.only_whites:
+                red, first = {"type": "white", "color_temp_kelvin": 2700}, 2700
+            assert await presets(PresetEdit(colour=first)) == [red, *expected]
             assert await presets(PresetEdit(colour=3000)) == [red, white, *expected]
             swapped = (2, 1, *range(3, 3 + len(expected)))
             assert await presets(PresetEdit(order=swapped)) == [white, red, *expected]
