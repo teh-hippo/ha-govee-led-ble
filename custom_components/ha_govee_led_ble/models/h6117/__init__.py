@@ -386,30 +386,33 @@ def _editors(
 ) -> Iterator[Declaration]:
     """Music and custom effects that the protocol ID selects."""
     fw, hw = unit.firmware, unit.hardware
-    uploaded_music = (
-        not protocol_2_or_3
-        or (protocol_2_or_3 and fw.at_least("2.04.00") and hw.in_half_open_range("2.01.00", "2.02.00"))
-        or (
-            protocol_2_or_3
-            and fw.at_least("3.01.00")
+    if not protocol_2_or_3:
+        # The uploaded effects arrive with 1.07.00.  Before it the four masked effects are each a single write.
+        uploaded_music = fw.at_least("1.07.00")
+        modes = (*MASKED_MUSIC, *uploaded_effects(lights)) if uploaded_music else calm_by_default(MASKED_MUSIC)
+        music_wait = 0.3 if uploaded_music and unit.hardware_1x else 0.0
+    else:
+        # Without the uploaded effects these protocols have no music from the lamp's own microphone.
+        uploaded_music = (fw.at_least("2.04.00") and hw.in_half_open_range("2.01.00", "2.02.00")) or (
+            fw.at_least("3.01.00")
             and (hw.in_half_open_range("3.00.00", "3.04.00") or hw.in_half_open_range("3.05.00", "4.00.00"))
         )
-    )
-    editor = STANDARD_MUSIC if protocol_2_or_3 else MASKED_MUSIC
-    inline = editor if uploaded_music else calm_by_default(editor)
-    yield spec.reports(Reports.music(described_music))
-    yield spec.music(
-        (*inline, *uploaded_effects(lights)) if uploaded_music else inline,
-        via.music if protocol_2_or_3 else via.masked_music,
-        sensitivity=Span(0, 99, 99),
-        before_write_interval=0.3 if unit.hardware_1x and not protocol_2_or_3 else 0.0,
-        confirm=Reports.mode,
-        kept_sensitivity=None,
-        keeps_choices=False,
-        keeps_colour=False,
-        start_mode="energetic",
-        upload_reply="status",
-    )
+        modes = (*STANDARD_MUSIC, *uploaded_effects(lights)) if uploaded_music else ()
+        music_wait = 0.0
+    if modes:
+        yield spec.reports(Reports.music(described_music))
+        yield spec.music(
+            modes,
+            via.music if protocol_2_or_3 else via.masked_music,
+            sensitivity=Span(0, 99, 99),
+            before_write_interval=music_wait,
+            confirm=Reports.mode,
+            kept_sensitivity=None,
+            keeps_choices=False,
+            keeps_colour=False,
+            start_mode="energetic",
+            upload_reply="status",
+        )
     yield spec.design(
         unit.menu.palettes(DEVICE_PAGE_PALETTE, combined=True),
         via.upload_then_start(
@@ -456,8 +459,6 @@ def _editors(
             before_write_interval=wait_on_1x,
             authored_before_write_interval=wait_on_1x,
         )
-        if levels:
-            layers = layers.with_authored_brightness_algorithm(1)
         yield spec.design(unit.menu.layers(templates), layers, confirm=Reports.mode)
 
 

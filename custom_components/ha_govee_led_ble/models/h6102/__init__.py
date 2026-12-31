@@ -267,7 +267,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
                 before_write_interval=scene_wait,
             ).with_recolouring(SCENE_COLOURS),
             confirm=trusted,
-            speed_names=(("Slow", "Medium", "Fast"),),
+            speed_names=(),
             start=via.scene_selector,
             edited_start=edited_start,
         )
@@ -290,7 +290,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
                 before_write_interval=0.0,
             ),
             confirm=trusted,
-            speed_names=(("Slow", "Medium", "Fast"),),
+            speed_names=(),
             start=via.scene_selector,
             edited_start=edited_start,
         )
@@ -460,8 +460,6 @@ def _editors(
             before_write_interval=wait_on_1x,
             authored_before_write_interval=wait_on_1x,
         )
-        if levels:
-            layers = layers.with_authored_brightness_algorithm(1)
         yield spec.design(unit.menu.layers(templates), layers, confirm=Reports.mode)
 
 

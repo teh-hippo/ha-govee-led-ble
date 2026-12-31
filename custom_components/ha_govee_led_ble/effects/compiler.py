@@ -543,8 +543,6 @@ def _advanced(
         if not template:
             limits = None if model.layer_limits is None else model.layer_limits.effects
             _check_layers(records, limits, source, colours=0 if preset is None else preset.editor.most_colours)
-    if preset is None and route.authored_brightness_algorithm is not None:
-        records = [scenes.with_brightness_algorithm(record, route.authored_brightness_algorithm) for record in records]
     return intents.LayeredEffect(
         tuple(records),
         code,

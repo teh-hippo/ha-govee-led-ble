@@ -58,26 +58,14 @@ FAILURES: tuple[Failure, ...] = (
         )
     ),
     *(
-        ("H6117", f"={label}", f"={name}", "differs", SOFT_STYLE_PAGE)
+        ("H6117", f"={label}", "=music.rhythm", "differs", SOFT_STYLE_RHYTHM)
         for label in (
-            "pact2.1-fw1.04.00-hw1.00.02",
-            "pact2.1-fw1.06.00-hw1.00.02",
-            "pact2.1-fw1.07.00-hw1.00.02",
-            "pact2.1-fw2.03.99-hw2.01.00",
-            "pact2.1-fw2.04.00-hw2.00.99",
-            "pact2.1-fw2.04.00-hw2.02.00",
-            "pact2.1-fw2.04.00-hw2.99.99",
-            "pact2.1-fw3.00.99-hw3.00.00",
-            "pact2.1-fw3.01.00-hw3.04.00",
-            "pact2.1-fw3.01.00-hw3.04.99",
-        )
-        for name in (
-            "effect.music.template:music:energetic",
-            "music.energetic",
-            "music.energetic.sensitivity_50",
-            "music.rhythm",
-            "music.rolling",
-            "music.spectrum",
+            "pact1.1-fw1.03.18-hw1.00.02",
+            "pact1.1-fw1.03.99-hw1.00.02",
+            "pact1.1-fw1.04.00-hw1.00.02",
+            "pact1.1-fw1.05.99-hw1.00.02",
+            "pact1.1-fw1.06.00-hw1.00.02",
+            "pact1.1-fw1.06.99-hw1.00.02",
         )
     ),
     *(

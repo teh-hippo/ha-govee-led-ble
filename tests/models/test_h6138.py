@@ -37,16 +37,36 @@ def test_first_protocol_selects_scenes_by_code_before_firmware_upgrade(sku: str)
         assert isinstance(reply, Reply) and reply.fields["mode"] == ("scene", 1019)
 
 
-@pytest.mark.parametrize("sku", ["H613B", "H613C", "H613D", "H613E"])
-@pytest.mark.parametrize(
-    ("hardware", "wait"),
-    [("1.00.00", 0.12), ("2.01.00", 0.12), ("2.02.00", 0.0), ("3.00.00", 0.0), ("3.01.00", 0.0)],
+# Each lamp's route that sends a scene by code, and whether hardware 1.x takes it from the whole library.
+_SCENES_BY_CODE = (
+    *((sku, "10/1", "1.02.99", True) for sku in ("H613B", "H613C", "H613D", "H613E", "H6179")),
+    ("H6181", "10/1", "1.02.99", False),
+    ("H6181", None, "1.02.99", False),
+    ("H6181", None, "3.00.00", False),
+    ("H6182", "2/1", "1.02.99", False),
+    ("H6182", None, "1.02.99", False),
+    ("H6182", None, "3.00.00", False),
+    ("H6195", "2/1", "1.02.99", True),
 )
-def test_a_scene_sent_by_code_on_the_first_protocol_waits_by_hardware(sku: str, hardware: str, wait: float) -> None:
-    model = resolve_for(MODELS[sku], firmware="1.02.99", hardware=hardware, protocol="10/1")
+
+
+@pytest.mark.parametrize(("sku", "pair", "firmware", "library_on_1x"), _SCENES_BY_CODE)
+@pytest.mark.parametrize("hardware", ["1.00.00", "1.99.99", "2.00.99", "2.01.00", "2.01.99", "2.02.00", "3.00.00"])
+def test_a_scene_sent_by_code_from_the_library_waits_by_hardware(
+    sku: str, pair: str | None, firmware: str, library_on_1x: bool, hardware: str
+) -> None:
+    model = resolve_for(MODELS[sku], firmware=firmware, hardware=hardware, protocol=pair)
     scene = Scene("candlelight")
     assert frames(model, scene) == [frame(0x33, 5, 4, b"\x09\x00")]
-    assert before_write_interval(model, scene) == wait
+    waits = hardware.startswith("2.01.") or (library_on_1x and hardware.startswith("1."))
+    assert before_write_interval(model, scene) == (0.12 if waits else 0.0)
+
+
+@pytest.mark.parametrize(("sku", "pair"), [("H6179", "1/1"), ("H6195", "1/1")])
+@pytest.mark.parametrize("hardware", ["1.00.00", "2.01.00"])
+def test_a_short_fixed_scene_list_never_waits(sku: str, pair: str, hardware: str) -> None:
+    model = resolve_for(MODELS[sku], firmware="1.02.99", hardware=hardware, protocol=pair)
+    assert before_write_interval(model, Scene("candlelight")) == 0.0
 
 
 @pytest.mark.parametrize(

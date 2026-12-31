@@ -735,7 +735,6 @@ types:
           switch-on: family
           cases:
             'effect_bodies::diy_family::combined': combined_diy
-            'effect_bodies::diy_family::strike': strike_diy
             _: single_diy
   combined_diy:
     seq:
@@ -773,29 +772,6 @@ types:
         type: u1
       - id: style
         type: u1
-  strike_diy:
-    seq:
-      - id: speed
-        type: u1
-        valid:
-          max: 100
-      - id: len_palette
-        type: u1
-        valid:
-          expr: _ % 3 == 0 and _ <= 24
-      - id: palette
-        type: diy_palette
-        size: len_palette
-      - id: parameter_min
-        type: u1
-        valid: 20
-      - id: parameter_max
-        type: u1
-        valid: 80
-      - id: padding
-        type: u1
-        valid: 0
-        repeat: eos
   single_diy:
     seq:
       - id: style
@@ -831,7 +807,6 @@ types:
         type:
           switch-on: mode
           cases:
-            'selectors::music_mode::energetic': energetic_tail
             'selectors::music_mode::bloom': bloom_tail
             'selectors::music_mode::shiny': shiny_tail
             'selectors::music_mode::separation': separation_tail
@@ -840,7 +815,6 @@ types:
             'selectors::music_mode::piano_keys_alternate': piano_keys_tail
             'selectors::music_mode::fountain': fountain_tail
             'selectors::music_mode::day_and_night': day_and_night_tail
-            'selectors::music_mode::sprawl': sprawl_tail
       - id: padding
         type: u1
         valid: 0
@@ -853,16 +827,8 @@ types:
           mode == selectors::music_mode::hopping ? sizeof<hopping_tail> : (mode == selectors::music_mode::piano_keys or mode
           == selectors::music_mode::piano_keys_alternate) ? sizeof<piano_keys_tail> : mode == selectors::music_mode::fountain
           ? sizeof<fountain_tail> : mode == selectors::music_mode::separation ? sizeof<separation_tail> : mode == selectors::music_mode::shiny
-          ? sizeof<shiny_tail> : mode == selectors::music_mode::day_and_night ? sizeof<day_and_night_tail> : mode == selectors::music_mode::energetic
-          ? sizeof<energetic_tail> : mode == selectors::music_mode::bloom ? sizeof<bloom_tail> : mode == selectors::music_mode::sprawl
-          ? sizeof<sprawl_tail> : 0
-  energetic_tail:
-    doc: 'The fixed colour is truncated to the low byte of its packed RGB value.'
-    seq:
-      - id: fixed_colour
-        type: u1
-      - id: colour_low_byte
-        type: u1
+          ? sizeof<shiny_tail> : mode == selectors::music_mode::day_and_night ? sizeof<day_and_night_tail> : mode == selectors::music_mode::bloom
+          ? sizeof<bloom_tail> : 0
   bloom_tail:
     doc: Speed without rhythm, then speed with rhythm.
     seq:
@@ -938,13 +904,6 @@ types:
         type: u1
       - id: gradient
         type: u1
-  sprawl_tail:
-    seq:
-      - id: start_point
-        type: u1
-        enum: effect_bodies::music_start_point
-        valid:
-          in-enum: true
   destined_palette:
     params:
       - id: allowed
@@ -1135,7 +1094,7 @@ types:
         type: u1
       - id: unknown_upload_prefix
         type: u1
-        if: is_upload and (opcode == effect_bodies::upload_subtype::music_body.to_i or opcode == effect_bodies::upload_subtype::native_layers.to_i)
+        if: is_upload and opcode == effect_bodies::upload_subtype::music_body.to_i
       - id: status
         type: u1
       - id: unknown_tail

@@ -197,3 +197,10 @@ async def test_release_entry_retains_options(setup_entry, lamp) -> None:
     entry = await setup_entry(lamp.speaks.model.sku, version=8, data=data.copy(), options=options.copy())
     assert entry.state is ConfigEntryState.LOADED
     assert entry.data == data and entry.options == options
+
+
+@pytest.mark.parametrize("sku", ["H6046", "H6053", "H6102"])
+def test_a_lamp_without_a_scene_speed_control_offers_no_speed(sku: str) -> None:
+    scenes = resolve_for(MODELS[sku]).scenes
+    assert scenes is not None
+    assert not any(scene.speed_options or scene.speed_range for scene in scenes.by_name.values())
