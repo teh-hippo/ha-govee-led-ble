@@ -32,6 +32,7 @@ The mistake is ours, in one of three places:
 - **How we read the reply:** its layout, signs, limits and flags.
 
 Find the mistake.  Until then, record what is unexplained.
+Check whether it resembles a known [anomaly](anomalies.md).  Only the owner approves a new one.
 
 ### Find the active page
 

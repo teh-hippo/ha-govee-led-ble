@@ -17,6 +17,9 @@ After confirming a fault, check every identity and model that makes the same cho
 
 - The reference understands every model.  Never doubt it.  If a real lamp seems to disagree, we have made a
   mistake: in what we send, how we read the reply, or which lamp we think it is.  Find the mistake.
+- If hard proof still leaves something unexplained, it is an anomaly, not a fault in the reference.
+  Follow the reference unless the anomaly is listed in [anomalies](docs/anomalies.md), which defines hard proof.
+  Only the owner approves an entry: show them the proof and stop.
 - The reference may not offer everything its own messages can do.  We may offer more, within the limits below.
 - Every reachable route matches the reference and is traced on both sides.
   An untraced route is unfinished: report the missing link; never mark it matching.
