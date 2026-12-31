@@ -17,6 +17,7 @@ from ..models.status import EVERY_SECTION, SCHEMA_READS
 from ..models.video import VIDEO_ZONES
 from ..models.vocab import (
     ACK,
+    BLACK,
     BlankScreenPolicy,
     Control,
     Geometry,
@@ -60,6 +61,7 @@ DAY_SYNC: tuple[str, None] = ("day_sync", None)
 COLOUR_FALLBACK = "colour_fallback"
 _VERSION_TRIM = "".join(map(chr, range(0x21)))
 _PAGES = (Read.SEGMENTS, "colour_segments")
+_SECTION_SLOT = 4  # bytes: brightness, red, green and blue
 
 
 @dataclass(frozen=True)
@@ -77,6 +79,17 @@ class Reply:
     inline_music: InlineMusicObservation | None = None  # observation detail, never a confirmation field
     display_only: Mapping[FieldKey, object] = field(default_factory=dict)
     read_sections: int | None = None
+    extra_section: bytes | None = None  # the frame, where its page fills a slot past those the lamp states
+
+
+def unlit_as_black(model: Resolved, fields: Mapping[FieldKey, object]) -> dict[FieldKey, object]:
+    """An unlit section is black, whether the lamp reports the colour it was sent or zeroes."""
+    if (sections := model.sections) is None:
+        return dict(fields)
+    return {
+        key: sections.shown(value) if isinstance(key, tuple) and key[0] == "colour" else value
+        for key, value in fields.items()
+    }
 
 
 def decode(
@@ -89,6 +102,17 @@ def decode(
 ) -> Ack | Reply | None:
     """None for anything the model's notify type does not accept, except that an unreadable mode reply still answers
     with an unknown mode."""
+    event = _decode(model, frame, bulk, factory_geometry, read_sections)
+    return replace(event, fields=unlit_as_black(model, event.fields)) if isinstance(event, Reply) else event
+
+
+def _decode(
+    model: Resolved,
+    frame: bytes,
+    bulk: BulkAssembly | None,
+    factory_geometry: Callable[[], Geometry] | None,
+    read_sections: int | None,
+) -> Ack | Reply | None:
     if len(frame) != FRAME_SIZE or xor_checksum(frame[:-1]) != frame[-1]:
         if bulk is not None and frame and frame[0] == BULK_PREFIX:
             bulk.reset()
@@ -125,6 +149,8 @@ def decode(
             getattr(body, "template_success", None),
         )
     reply = _decode_query(model, body, factory_geometry)
+    if reply and body.domain.name == Read.SEGMENTS and _has_extra_section(model, body.body):
+        reply = replace(reply, extra_section=frame)
     if reply and (own := _own_fields(model, body.domain.name, body.body)):
         return replace(reply, fields={**reply.fields, **own})
     return reply
@@ -312,6 +338,21 @@ def _segment_fields(model: Resolved, data: Any) -> dict[FieldKey, object]:
     for n, record in enumerate(data.segments, _first(model.status.page_size, data.group)):
         fields["level", n], fields["colour", n] = record.brightness, _rgb(record.colour)
     return fields
+
+
+def _has_extra_section(model: Resolved, page: Any) -> bool:
+    """Whether a page fills a slot past those it is read by."""
+    if model.status.segment_group_size is None:
+        return False
+    own_slots_left = model.status.segment_group_size - len(page.segments)
+    return any(getattr(page, "unused", b"")[own_slots_left * _SECTION_SLOT :])
+
+
+def left_empty_by(model: Resolved, size: int, fields: Mapping[FieldKey, object]) -> bool:
+    """Whether the sections past the last page a lamp sending `size` has were all read, and as nothing."""
+    pages = -(-model.segments // size)
+    past = range(pages * model.status.page_size + 1, model.segments + 1)
+    return bool(past) and all(fields.get(("level", n)) == 0 and fields.get(("colour", n)) == BLACK for n in past)
 
 
 def _parts_reply(model: Resolved, mask: int) -> Reply:

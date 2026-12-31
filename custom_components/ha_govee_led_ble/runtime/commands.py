@@ -1,6 +1,7 @@
 """Serialise device commands, confirm writes and recover state after reconnecting."""
 
 import asyncio
+import logging
 import time
 from collections.abc import AsyncIterator, Callable, Hashable, Iterable, Mapping
 from contextlib import asynccontextmanager, suppress
@@ -57,7 +58,18 @@ __all__ = [
     "UnansweredError",
 ]
 
+_LOGGER = logging.getLogger(__name__)
 _CONFIRMATION_ATTEMPTS = 2
+
+
+@dataclass(frozen=True)
+class ExtraSections:
+    """A section page that held more than the lamp's folder states, and how the pages are read since."""
+
+    versions: str
+    expected: int
+    reading: int
+    message: str
 
 
 def _video_shown(fields: Mapping[FieldKey, object]) -> bool:
@@ -110,6 +122,7 @@ class Commands:
         self._power_refresh_requested = False
         self._output_reply: Reply | None = None
         self._session_sections: int | None = None
+        self.extra_sections: ExtraSections | None = None
         self._previous_total: int | None = None
         self._after_connect_link: int | None = None
         # Who made the last state-changing request, sent or not; reads never change it. None: Home Assistant.
@@ -618,7 +631,7 @@ class Commands:
                 for group in (pages if read == Read.SEGMENTS else (0,))
             ]
             if queries:
-                await self.read(queries, poll=poll)
+                await self.read(queries, poll=poll, settle=True)
             return
         if self.identity.current.scene_groups_enabled:
             await self._read_scene_layout(poll=poll)
@@ -630,7 +643,7 @@ class Commands:
         done: set[ReadName] = set()
         while (step := self._next_state_read(done)) is not None:
             done.add(step.read)
-            fresh |= await self.read(self._queries(self.identity.current, step.read), poll=poll)
+            fresh |= await self.read(self._queries(self.identity.current, step.read), poll=poll, settle=True)
         if self.identity.missing:
             return
         m = self.identity.current
@@ -787,7 +800,7 @@ class Commands:
         before = self.state.field("power").observed
         deadlines = self._next_state_poll, self._next_segment_poll
         try:
-            fresh = await self.read(self._due(), poll=poll)
+            fresh = await self.read(self._due(), poll=poll, settle=True)
         except _PollYieldError:
             self._next_state_poll, self._next_segment_poll = deadlines
             if self._power_changed(before, self.state.field("power").observed):
@@ -1276,14 +1289,22 @@ class Commands:
             raise _PollYieldError
 
     async def read(
-        self, queries: list[Query], *, once: bool = False, identity: bool = False, poll: bool = False
+        self,
+        queries: list[Query],
+        *,
+        once: bool = False,
+        identity: bool = False,
+        poll: bool = False,
+        settle: bool = False,
     ) -> dict[FieldKey, object]:
         """Send queries and return the fields their replies carried. An unanswered query is sent again until it is
         answered; too many misses in a row end the link, so setup or the next poll retries.
-        Sent `once`, or where the model may leave it unanswered, a query is asked only once."""
+        Sent `once`, or where the model may leave it unanswered, a query is asked only once.
+        Only a state read may `settle` how many sections a page holds: a command keeps the pages it was built for."""
         # Versions and the protocol ID are asked the same way on every lamp, so they need no chosen rules.
         sends = [(query, frame) for query in queries for frame in self._query_frames(query)]
         fresh: dict[FieldKey, object] = {}
+        extra: bytes | None = None
         for query, frame in sends:
             before_write: Callable[[], None] | None = self._yield_poll if poll else None
             wait = (self.model if self.identity.missing else self.identity.current).pacing.read
@@ -1324,8 +1345,36 @@ class Commands:
                     if self._output_reply is None:
                         self._previous_total = previous_total
                     self._output_reply = event
+                extra = extra or event.extra_section
                 fresh.update(event.fields)
+        if settle and extra is not None and self._reads_more_sections(extra, fresh):
+            fresh |= await self.read(self._queries(self.identity.current, Read.SEGMENTS), poll=poll)
         return fresh
+
+    def _reads_more_sections(self, frame: bytes, fresh: Mapping[FieldKey, object]) -> bool:
+        """Settle a page that held more sections than stated, once every page is in; True where it changed the size."""
+        m, identity = self.identity.current, self.identity
+        versions = f"protocol {identity.protocol_id}, hardware {identity.hardware}, firmware {identity.firmware}"
+        if any(("level", n) not in fresh for n in range(1, m.segments + 1)):
+            return False
+        if self.extra_sections is not None and self.extra_sections.versions == versions:
+            return False  # settled already
+        expected, more = m.status.page_size, m.status.segment_group_grows_to
+        grows = more is not None and status.left_empty_by(m, more, fresh)
+        if grows:
+            identity.saw_more_sections()
+        reading = identity.current.status.page_size
+        self.extra_sections = ExtraSections(versions, expected, reading, frame.hex())
+        _LOGGER.warning(
+            "%s (%s) sent more than %d sections in a message. %s reading %d. Please report this. Message: %s",
+            m.sku,
+            versions,
+            expected,
+            "Now" if grows else "Still",
+            reading,
+            frame.hex(),
+        )
+        return grows
 
     async def _read_retained_edges(
         self, m: Resolved, query: bytes, *, before_write: Callable[[], None] | None = None

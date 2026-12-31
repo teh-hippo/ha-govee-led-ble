@@ -22,6 +22,8 @@ How to represent behaviour already [proven from the reference](evidence.md).  Th
   values the reference never reads, or where a read costs too much.
 - **Section colour temperature** is confirmed by section pages, or by a mode reply that carries each section's colour and Kelvin.
   With `StaticColour.white_bars`, read the mode first: its nonzero Kelvin values override the page colours.
+- **Sections in each message:** `read.sections(size)` states it.  `UntilMoreArrive(size, more)` starts at `size` and moves to
+  `more` once the lamp's own pages prove it.  Only a lamp in [anomalies](anomalies.md) uses it.
 - **Section colour policy:** `StandardStatus.section_colour` says what a temperature in the mode reply does to section pages.
   Without one, pages are always right.  `steady_reply_fills_sections_white` sets every section to the temperature's RGB
   until its page arrives.  `sections_show_white_rgb` keeps showing that RGB over the page's.  Any other lamp supplies its own.

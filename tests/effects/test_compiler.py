@@ -120,6 +120,7 @@ def _music_product(
             white_reach=as_picked,
             brightness_reach=as_picked,
             lowest_brightness=None,
+            unlit=(0, 0, 0),
         )
         yield spec.layer_limits(
             effects=LayerCounts(layers=5, colours=6, brightness_patterns=3),

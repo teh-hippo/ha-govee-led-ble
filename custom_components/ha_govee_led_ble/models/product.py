@@ -94,6 +94,7 @@ from .video import Video as VideoOptions
 from .video_routes import bind_video
 from .vocab import (
     ACK,
+    BLACK,
     VIDEO_SETTING_READS,
     Control,
     ControlName,
@@ -262,8 +263,16 @@ class Sections:
     confirm: ColourRead | Observation = field(kw_only=True)
     confirm_brightness: Read | Observation | None = field(kw_only=True)  # None without the control
     lowest_brightness: int | None = field(kw_only=True)  # the least a user may ask of a section; None without it
+    unlit: Rgb = field(kw_only=True)  # what a section picked black is sent as
     white_reach: Reach = field(kw_only=True)
     brightness_reach: Reach = field(kw_only=True)
+
+    def sent[Colour](self, colour: Colour) -> Colour | Rgb:
+        return self.unlit if colour == BLACK else colour
+
+    def shown[Colour](self, colour: Colour) -> Colour | Rgb:
+        """An unlit section is black, whether the lamp reports what it was sent or zeroes."""
+        return BLACK if colour == self.unlit else colour
 
     def __post_init__(self) -> None:
         if (self.brightness is None) != (self.lowest_brightness is None):
@@ -489,10 +498,19 @@ class BulkReport(Observation):
     partial: bool
 
 
+@dataclass(frozen=True, slots=True)
+class UntilMoreArrive:
+    """Sections in each page, until the lamp's own pages prove it sends more."""
+
+    size: int
+    more: int
+
+
 @dataclass(frozen=True, slots=True, kw_only=True)
 class SectionReport(Observation):
     name: str = "sections"
     size: int
+    grows_to: int | None  # the size to read by once the pages prove it; None where the size is known
     colour_only: bool
     colour: SectionColour | None  # None: the pages are always right
     shown: SectionsShown | None = None
@@ -515,6 +533,7 @@ class MusicReport(Observation):
 class Reports:
     physical: int | None
     configured: int | None
+    sends_more_sections: bool
     sections_show_white_rgb = section_colour.SECTIONS_SHOW_WHITE_RGB
     steady_reply_fills_sections_white = section_colour.STEADY_REPLY_FILLS_SECTIONS_WHITE
     ack = Observation("ack")
@@ -570,16 +589,20 @@ class Reports:
         """What one combined read asks for, in the lamp's order; `partial`: a reply missing records answers it."""
         return BulkReport(reads=reads, partial=partial)
 
-    @staticmethod
     def sections(
-        size: int,
+        self,
+        size: int | UntilMoreArrive,
         *,
         colour_only: bool,
         colour: SectionColour | None,
         shown: SectionsShown | None = None,
     ) -> SectionReport:
+        grows_to = None
+        if isinstance(size, UntilMoreArrive):
+            size, grows_to = (size.more, None) if self.sends_more_sections else (size.size, size.more)
         return SectionReport(
             size=size,
+            grows_to=grows_to,
             colour_only=colour_only,
             colour=colour,
             shown=shown,
@@ -1109,7 +1132,7 @@ class Product:
                         ReportedVersion(value, bounds) for value, bounds in zip(values, points, strict=True)
                     )
                     unit = Unit(self.sku, protocol, fw, hw, wifi_fw, wifi_hw, Menus(), dependencies)
-                    variant = self._describe(unit, Reports(None, None), ())
+                    variant = self._describe(unit, Reports(None, None, False), ())
                     if variant not in found:
                         found.append(variant)
         return tuple(found), frozenset(dependencies)
@@ -1124,6 +1147,7 @@ class Product:
         wifi_hardware: str | None = None,
         lights: int | None = None,
         configured_strings: int | None = None,
+        sends_more_sections: bool = False,
         scene_groups: SceneGroupLayout = (),
     ) -> Resolved:
         unit = Unit(
@@ -1135,7 +1159,7 @@ class Product:
             ReportedVersion(wifi_hardware),
             Menus(),
         )
-        return self._describe(unit, Reports(lights, configured_strings), scene_groups)
+        return self._describe(unit, Reports(lights, configured_strings, sends_more_sections), scene_groups)
 
     def _rules(self, identified: Identified) -> str | None:
         """Admit only this product's own decision on the evidence it was made from."""

@@ -37,7 +37,8 @@ RED, ORANGE, YELLOW, GREEN, BLUE, CYAN, VIOLET = (
     (0x8B, 0x00, 0xFF),
 )
 NO_MUSIC = 0  # the code for a part that stays dark
-NO_COLOUR: Rgb = (0x01, 0x01, 0x01)  # how a music preset says a setting carries no colour
+BLACK: Rgb = (0x00, 0x00, 0x00)
+NO_COLOUR: Rgb = (0x01, 0x01, 0x01)  # how a section or a music preset says it carries no colour
 _CHANNEL_MAX = 0xFF
 _COUNT_MAX = 0xFF  # a palette's colour count travels as one byte
 _RGB_CHANNELS = 3

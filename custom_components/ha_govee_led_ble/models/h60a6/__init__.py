@@ -8,6 +8,8 @@ from ..product import Declaration, Operations, Reports, Specification, Unit, as_
 from ..scenes import EVERY_SCENE_OPERATION, SceneColours
 from ..status import EVERY_SECTION, Addresses, Connection, Pacing, PartStatus, Read, ReadName
 from ..vocab import (
+    BLACK,
+    NO_COLOUR,
     READ_BY_NAME,
     RED,
     RGB_WHITE,
@@ -132,6 +134,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             white=white,
             brightness=via.set_section_levels,
             lowest_brightness=1,
+            unlit=BLACK if pair == "1/2" else NO_COLOUR,
             white_reach=white_reach if white else as_picked,
             brightness_reach=brightness_reach if white else as_picked,
             confirm=Read.SEGMENTS,

@@ -1,5 +1,6 @@
 """Diagnostics: the entry, device identity, resolved features and per-field state, address redacted."""
 
+from dataclasses import asdict
 from typing import Any
 
 from homeassistant.components.diagnostics import async_redact_data
@@ -62,6 +63,7 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: GoveeCo
                     {"message": found.message, "reason": found.reason, "count": seen.count}
                     for found, seen in device.unexpected.seen.items()
                 ],
+                "extra_sections": asdict(extra) if (extra := device.commands.extra_sections) else None,
                 "runtime_trace": device.link.trace.snapshot(),
                 "firmware": device.identity.firmware,
                 "hardware": device.identity.hardware,

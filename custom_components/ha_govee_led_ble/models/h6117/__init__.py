@@ -38,6 +38,7 @@ from ..status import (
     Read,
 )
 from ..vocab import (
+    NO_COLOUR,
     RED,
     RGB_WHITE,
     KelvinRange,
@@ -207,6 +208,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             rgb=colour,
             brightness=via.set_section_levels if dimmed else None,
             lowest_brightness=1 if dimmed else None,
+            unlit=NO_COLOUR,
             confirm=trusted_section,
             confirm_brightness=(trusted_section if shared_reader else read.ack) if dimmed else None,
             white_reach=as_picked,

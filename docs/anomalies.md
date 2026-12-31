@@ -36,7 +36,7 @@ The reference reads H618A as three in each message.  However, this H618A sends f
 | Lamp | H618A, protocol 3/1, hardware 3.08.01, firmware 1.00.11 |
 | Reference | Reads three sections from each page, on every version of this lamp |
 | Lamp sends | Four sections on each page |
-| What we do | Read four on this version only, and three on every other H618A |
+| What we do | Read four on this version.  Any other H618A starts at three and switches by itself, as below |
 | Proof | Packets captured on 2026-12-31, in `test_h618a_reads_the_four_sections_a_real_lamp_sent_per_page` |
 | Explanation | Unknown.  Best thought: the reference does not yet list this version among the lamps that send four |
 
@@ -46,7 +46,17 @@ The reference reads H618A as three in each message.  However, this H618A sends f
 - sections 4, 8, 12 and every fourth one after are missing;
 - the last sections read back as black or off.
 
-The lamp itself should still look right, because only the reading is wrong.
+The lamp looks right until something writes those colours back to it.  **Effect Off** does.
+
+**How another H618A switches.**  It is read as three until a message carries a fourth section.  If the fifth message
+is then empty, the lamp sends four: we read the sections again as four, until Home Assistant restarts or its versions
+change.  If the fifth message has colours, we keep reading three.  Only a routine read decides this, never a command.
+
+**What gets reported.**  Every lamp that is a strip of lights and is read as three logs a warning when a fourth section
+arrives, and adds the message to its diagnostics.  Only H618A ever switches.  For example:
+
+> H618A (protocol 3/1, hardware 3.08.02, firmware 1.00.12) sent more than 3 sections in a message.  Now reading 4.
+> Please report this.  Message: aaa501…
 
 **To confirm it,** set every section to a different colour and capture the raw `AA A5` replies.
 Each section takes four bytes, starting at the fourth byte of the reply: its brightness, red, green and blue.

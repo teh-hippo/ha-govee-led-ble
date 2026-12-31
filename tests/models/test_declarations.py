@@ -22,6 +22,8 @@ SHARED_FACTS: dict[tuple[str, str, str], str] = {
     ("layered_presets", "LayeredMovementSpec", "unknown_middle"): "0",
     ("layered_presets", "LayeredLayerSpec", "unknown_type_high"): "0",
     ("layered_presets", "LayeredLayerSpec", "unknown_type_low"): "0",
+    # Nothing has been seen from the lamp yet.
+    ("product", "Product.resolve", "sends_more_sections"): "False",
     # The name every reply of that kind goes by.
     ("product", "BulkReport", "name"): "'bulk'",
     ("product", "CameraReport", "name"): "'camera_status'",
@@ -53,6 +55,7 @@ RUNTIME_NUMBERS = {
     "_RESEND_INTERVAL",
     "_STALE_CODES",
     # How a message is laid out.
+    "_SECTION_SLOT",
     "_STATUS_BYTES",
     "_VERSION_TRIM",
 }

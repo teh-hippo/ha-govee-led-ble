@@ -10,7 +10,14 @@ from ..layered_presets import LayerCounts
 from ..product import Declaration, Operations, Reports, Specification, Unit, as_picked
 from ..scenes import EVERY_SCENE_OPERATION, SceneColours
 from ..status import EVERY_SECTION, REREAD_EVERYTHING, Addresses, Clock, Connection, Pacing, PartStatus, Read
-from ..vocab import RED, RGB_WHITE, BarColours, PolledRead, Span
+from ..vocab import (
+    NO_COLOUR,
+    RED,
+    RGB_WHITE,
+    BarColours,
+    PolledRead,
+    Span,
+)
 from .bar_power import BAR_POWER
 from .blank_layer import BLANK_LAYER, FILL_PATTERNS, MOVE_DISTANCE
 from .colour import colour_of
@@ -106,6 +113,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         rgb=colour,
         brightness=via.set_section_levels,
         lowest_brightness=1,
+        unlit=NO_COLOUR,
         white=white.together(bars),
         confirm=Read.SEGMENTS,
         confirm_brightness=Read.SEGMENTS,

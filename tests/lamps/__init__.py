@@ -72,6 +72,7 @@ def _strip(unit: Unit, spec: Specification, via: Operations, read: Reports) -> I
         white=white,
         brightness=via.set_section_levels,
         lowest_brightness=1,
+        unlit=(0, 0, 0),
         confirm=Read.SEGMENTS,
         confirm_brightness=Read.SEGMENTS,
         white_reach=as_picked,

@@ -63,6 +63,7 @@ def describe(
         white=white,
         brightness=via.set_section_levels,
         lowest_brightness=1,
+        unlit=(0, 0, 0),
         confirm=Read.SEGMENTS,
         confirm_brightness=Read.SEGMENTS,
         white_reach=as_picked,
@@ -126,6 +127,7 @@ def _indexed(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         white_reach=as_picked,
         brightness_reach=as_picked,
         lowest_brightness=None,
+        unlit=(0, 0, 0),
     )
     for index, name in enumerate(("bottom", "middle", "top")):
         yield spec.part(name, index, title=name, sections=(index + 1,), power=via.indexed_switch)
