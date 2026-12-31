@@ -270,3 +270,16 @@ def test_a_switch_notice_leaves_power_to_the_poll(flags: int) -> None:
     assert isinstance(ignored, Reply) and not ignored.fields
     reply = decode(resolve_for(MODELS["H6099"]), notice)
     assert isinstance(reply, Reply) and reply.fields["power"] is bool(flags)
+
+
+@pytest.mark.parametrize(("sku", "puts_white_back"), [("H6099", False), ("H66A0", False), ("H6097", True)])
+def test_section_pages_under_a_white_show_as_this_page_reports_them(sku: str, puts_white_back: bool) -> None:
+    model = resolve_for(MODELS[sku], protocol="1/1")
+    state = DeviceState(lambda: model, model.product.connection.section_pages_report_static_appearance_in_any_mode)
+    white = decode(model, frame(QUERY_PREFIX, Domain.colour_mode, 0x15, 1, 0x0F, 0xA0))
+    page = decode(model, frame(QUERY_PREFIX, Domain.segments, 1, 100, 255, 0, 0, 100, 0, 255, 0, 100, 0, 0, 255))
+    assert isinstance(white, Reply) and isinstance(page, Reply)
+    state.observe(white.fields, source=Read.COLOUR_MODE)
+    state.observe(page.fields, source=Read.SEGMENTS)
+    shown = [state.value(("colour", number)) for number in (1, 2, 3)]
+    assert shown == ([(255, 213, 161)] * 3 if puts_white_back else [(255, 0, 0), (0, 255, 0), (0, 0, 255)])
