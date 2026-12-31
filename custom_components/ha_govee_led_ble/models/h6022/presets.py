@@ -19,8 +19,8 @@ def _stored(upload: Upload) -> Upload:
 
 
 PRESETS = separate_presets(
-    colours=6,
-    scenes=8,
+    colours=8,
+    scenes=6,
     operations=SHARED_OPERATIONS,
     music_code_bytes=SCENE_CODE_BYTES,
     stored=_stored,

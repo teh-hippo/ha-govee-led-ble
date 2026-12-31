@@ -6,6 +6,7 @@ import pytest
 from kaitaistruct import ValidationFailedError
 
 from custom_components.ha_govee_led_ble.models.catalogue import SceneType
+from custom_components.ha_govee_led_ble.models.editing import RefusedValueError
 from custom_components.ha_govee_led_ble.models.lamp_presets import LampPreset, PresetEdit, SegmentColours
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import Read
@@ -205,10 +206,10 @@ def test_resolving_a_lamp_twice_gives_the_same_presets(sku: str) -> None:
 
 
 SEPARATE = {
-    "H6022": (6, 8, "72 02 05", "73 01", "74 01 16000700 17000000 18000000 19000000", "74 02 1a000000"),
-    "H60B0": (6, 8, "72 02 05", "73 01", "74 01 16000700 17000000 18000000 19000000", "74 02 1a000000"),
-    "H607C": (6, 0, "72 02 00", "73 01"),
-    "H6093": (0, 8, "24 06", None, "26 01 160007 170000 180000 190000 1a0000", "26 02 1b0000"),
+    "H6022": (8, 6, "72 02 05", "73 01", "74 01 16000700 17000000 18000000 19000000", "74 02 1a000000"),
+    "H60B0": (8, 6, "72 02 05", "73 01", "74 01 16000700 17000000 18000000 19000000", "74 02 1a000000"),
+    "H607C": (8, 0, "72 02 00", "73 01"),
+    "H6093": (0, 6, "24 06", None, "26 01 160007 170000 180000 190000 1a0000", "26 02 1b0000"),
 }
 
 
@@ -237,7 +238,7 @@ def test_separate_lists_are_read_page_by_page(sku: str) -> None:
     ]
 
 
-@pytest.mark.parametrize("sku", ["H6022", "H60B0", "H607C"])
+@pytest.mark.parametrize("sku", ["H6022", "H607C"])
 def test_separate_colours_are_always_sent_as_a_whole_list(sku: str) -> None:
     model = resolve_for(MODELS[sku], protocol="1/1")
     presets = model.device_presets
@@ -250,12 +251,33 @@ def test_separate_colours_are_always_sent_as_a_whole_list(sku: str) -> None:
     assert presets.reorder(two, two[::-1]) == fragment_byte_indexed(11, bytes.fromhex("02 02 010a8c00 00010203"))
     assert guard(model.schema, [*added, *presets.delete(one, 0)], frozenset({Transfer.BYTE_INDEX}))
     full = one
-    for blue in range(4, 9):
+    for blue in range(4, 11):
         full, _ = presets.add(full, (1, 2, blue))
     with pytest.raises(ValueError, match="inventory is full"):
         presets.add(full, (9, 9, 9))
     with pytest.raises(ValueError, match="no presets of this kind"):
         presets.add((), STRIP)
+
+
+def test_the_h60b0_button_keeps_only_whites_from_2700_to_6500() -> None:
+    model = resolve_for(MODELS["H60B0"])
+    presets = model.device_presets
+    assert presets is not None
+
+    def add(current: tuple[LampPreset, ...], colour: int | tuple[int, int, int]) -> tuple[LampPreset, ...]:
+        edit = PresetEdit(colour=colour)
+        return edit.prepare(presets, current, model.commands.whites, None, 0, partial(preset_scene, model))[0]
+
+    with pytest.raises(RefusedValueError, match="only white"):
+        add((), (255, 0, 0))
+    for outside in (2699, 6501):
+        with pytest.raises(RefusedValueError, match="White temperature"):
+            add((), outside)
+    full: tuple[LampPreset, ...] = ()
+    for kelvin in (2700, 3000, 3500, 4000, 4500, 5000, 5500, 6500):
+        full = add(full, kelvin)
+    with pytest.raises(ValueError, match="inventory is full"):
+        add(full, 6000)
 
 
 @pytest.mark.parametrize(
@@ -268,17 +290,17 @@ def test_separate_scenes_are_added_moved_and_deleted_one_command_at_a_time(sku: 
     sent: list[bytes] = []
     records: tuple[LampPreset, ...] = ()
     names = [name for name, scene in model.scenes.by_name.items() if model.scenes.accepts(scene)]
-    for name in names[:8]:
+    for name in names[:6]:
         records, frames = presets.add(records, preset_scene(model, name))
         sent += frames
     first, second, *rest = (record.payload[:2] for record in records)
     swapped = (records[1], records[0], *records[2:])
     assert presets.delete(records, 0) == [frame(0x33, delete, first)]
-    assert presets.reorder(records, swapped) == [frame(0x33, order, 8, second, first, *rest)]
+    assert presets.reorder(records, swapped) == [frame(0x33, order, 6, second, first, *rest)]
     sent += [*presets.delete(records, 0), *presets.reorder(records, swapped)]
     assert guard(model.schema, sent, frozenset({Transfer.BYTE_INDEX})) == sent
     with pytest.raises(ValueError, match="inventory is full"):
-        presets.add(records, preset_scene(model, names[8]))
+        presets.add(records, preset_scene(model, names[6]))
 
 
 @pytest.mark.parametrize(

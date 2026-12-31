@@ -5,7 +5,7 @@ from ..separate_presets import SCENE_CODE_BYTES, SHARED_OPERATIONS, as_uploaded,
 from ..upload_terms import UploadTerms
 
 PRESETS = separate_presets(
-    colours=6,
+    colours=8,
     scenes=0,
     operations=SHARED_OPERATIONS,
     music_code_bytes=SCENE_CODE_BYTES,
