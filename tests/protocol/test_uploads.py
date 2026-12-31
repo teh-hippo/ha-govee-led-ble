@@ -200,10 +200,11 @@ def test_a_batched_upload_numbers_each_batch_and_repeats_its_check(size: int, fr
         sent = fragment_batched(0x5C, body)
     batches = list(uploads(sent))
     assert [end for end, _ in batches] == [sum(frames[: index + 1]) - 1 for index in range(len(frames))]
+    assert {envelope[0] for _, envelope in batches} == {2}
     heads = [envelope[2:5] for _, envelope in batches]
     assert heads == [bytes([0x5C, len(frames), number]) for number in range(1, len(frames) + 1)]
     checks = {envelope[5:13] for _, envelope in batches}
-    assert len(checks) == 1 and checks.pop()[:6] == bytes.fromhex("030405060708")
+    assert len(checks) == 1 and checks.pop()[:6] == bytes.fromhex("080706050403")
     joined = b"".join(envelope[13:] for _, envelope in batches)
     assert joined[:size] == body and not joined[size:].strip(b"\0")
 

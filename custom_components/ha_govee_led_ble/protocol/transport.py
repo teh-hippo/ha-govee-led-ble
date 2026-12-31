@@ -34,6 +34,7 @@ _COUNTED_CHUNK_SIZE = FRAME_SIZE - _COUNTED_HEADER_SIZE - 1
 _FRAME_HEAD = 2  # a header, then an opcode, domain or upload index
 BODY_SIZE = FRAME_SIZE - _FRAME_HEAD - 1  # what remains before the checksum
 _ENVELOPE_MARKER = load_generated_class("upload", "Upload").Header.marker[0]
+_BATCH_MARKER = load_generated_class("upload", "Upload").Envelope.batch.value
 _ENVELOPE_HEAD = 2  # marker and frame count
 _BATCH_FRAMES = 97
 _BATCH_CHECK_SIZE = 8
@@ -66,10 +67,13 @@ def _byte_indexed_frame(index: int, chunk: bytes) -> bytes:
 def fragment_byte_indexed(type_byte: int, body: bytes) -> list[bytes]:
     """Fragment one A3 body using the data-frame and terminator rules.  The frame count and each frame index keep only
     their low byte, so an upload of more than 255 frames passes indices 0xff and 0 before its final frame."""
-    data = bytes([type_byte]) + body
+    return _byte_indexed_frames(_ENVELOPE_MARKER, bytes([type_byte]) + body)
+
+
+def _byte_indexed_frames(marker: int, data: bytes) -> list[bytes]:
     chunk_count = math.ceil((len(data) + _ENVELOPE_HEAD) / BODY_SIZE)
     trailing_terminator = chunk_count == 1
-    payload = bytes([_ENVELOPE_MARKER, (chunk_count + (1 if trailing_terminator else 0)) & 0xFF]) + data
+    payload = bytes([marker, (chunk_count + (1 if trailing_terminator else 0)) & 0xFF]) + data
     chunks = [payload[index : index + BODY_SIZE] for index in range(0, len(payload), BODY_SIZE)]
     last = len(chunks) - 1
     packets = [
@@ -85,13 +89,13 @@ def fragment_batched(type_byte: int, body: bytes) -> list[bytes]:
     """Split a large body into numbered batches of at most 97 frames, each its own A3 upload that opens with the
     batch count, its number from 1 and eight check bytes every batch repeats: six of the time, then two of those."""
     clock = time.time_ns() // 1_000_000 % (1 << (8 * _BATCH_STAMP_SIZE))
-    check = clock.to_bytes(_BATCH_STAMP_SIZE, "big")
+    check = clock.to_bytes(_BATCH_STAMP_SIZE, "little")
     check += bytes(secrets.choice(check) for _ in range(_BATCH_CHECK_SIZE - _BATCH_STAMP_SIZE))
     batches = [body[index : index + _BATCH_SIZE] for index in range(0, len(body), _BATCH_SIZE)]
     return [
         frame
         for number, batch in enumerate(batches, 1)
-        for frame in fragment_byte_indexed(type_byte, bytes([len(batches), number]) + check + batch)
+        for frame in _byte_indexed_frames(_BATCH_MARKER, bytes([type_byte, len(batches), number]) + check + batch)
     ]
 
 

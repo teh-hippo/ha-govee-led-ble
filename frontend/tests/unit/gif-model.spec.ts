@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { cropFrames, decodeGif, DEFAULT_CROP, fitFrames, pngFrame } from "../../src/gif-model";
 
-const curtain = { width: 20, height: 26, budget: 4908, bits: [5, 6, 5] as [number, number, number] };
+const curtain = { width: 20, height: 26, budget: 4907, frame_head: 4, bits: [5, 6, 5] as [number, number, number] };
 const pixels = (gif: ReturnType<typeof decodeGif>, crop = DEFAULT_CROP) =>
   cropFrames(gif, curtain, crop).map(frame => Array.from(frame.pixels, value => value.toString(16).padStart(2, "0")).join(""));
 const bytes = (base64: string) => Uint8Array.from(atob(base64), character => character.charCodeAt(0));
@@ -66,20 +66,25 @@ describe("GIF import", () => {
 
   it("keeps every frame that fits one upload and spreads fewer once a byte over", () => {
     const frames = Array.from({ length: 7 }, (_, index) => ({ image: new Uint8Array(index ? 696 : 697), duration: 100 }));
-    expect(fitFrames(frames, { budget: 7 * 696 + 1 })).toHaveLength(7);
-    const fitted = fitFrames(frames, { budget: 7 * 696 });
+    expect(fitFrames(frames, { budget: 7 * 700 + 1, frame_head: 4 })).toHaveLength(7);
+    const fitted = fitFrames(frames, { budget: 7 * 700, frame_head: 4 });
     expect(fitted.map(frame => frame.duration)).toStrictEqual([100, 100, 100, 100, 100, 200]);
   });
 
   it("gives the first of two frames both delays and the last none, like the reference", () => {
     const frames = [{ image: new Uint8Array(96), duration: 100 }, { image: new Uint8Array(96), duration: 200 }];
-    expect(fitFrames(frames, { budget: 192 }).map(frame => frame.duration)).toStrictEqual([300, 0]);
-    expect(fitFrames(frames, { budget: 191 }).map(frame => frame.duration)).toStrictEqual([300]);
+    expect(fitFrames(frames, { budget: 200, frame_head: 4 }).map(frame => frame.duration)).toStrictEqual([300, 0]);
+    expect(fitFrames(frames, { budget: 199, frame_head: 4 }).map(frame => frame.duration)).toStrictEqual([300]);
   });
 
   it("adds up delays already added when retrying fewer frames, like the reference", () => {
     const frames = Array.from({ length: 7 }, (_, index) => ({ image: new Uint8Array(index === 6 ? 196 : 96), duration: 10 * (index + 1) }));
-    expect(fitFrames(frames, { budget: 422 }).map(frame => frame.duration)).toStrictEqual([120, 210, 70]);
+    expect(fitFrames(frames, { budget: 450, frame_head: 4 }).map(frame => frame.duration)).toStrictEqual([120, 210, 70]);
+  });
+
+  it("counts each frame's head against the allowance", () => {
+    const frames = Array.from({ length: 45 }, () => ({ image: new Uint8Array(106), duration: 100 }));
+    expect(fitFrames(frames, curtain)).toHaveLength(44);
   });
 
   it("refuses a file that is not a GIF", () => {

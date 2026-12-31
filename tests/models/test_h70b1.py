@@ -17,6 +17,7 @@ from custom_components.ha_govee_led_ble.effects.content import PALETTE_KIND, con
 from custom_components.ha_govee_led_ble.models import h70b1
 from custom_components.ha_govee_led_ble.models.editing import EffectError
 from custom_components.ha_govee_led_ble.models.h70b1.scenes import upload
+from custom_components.ha_govee_led_ble.models.h70b1 import gif
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.protocol.transport import uploads
 from custom_components.ha_govee_led_ble.protocol.writers.drawing import png
@@ -302,9 +303,19 @@ def test_a_gif_too_large_for_the_curtain_keeps_evenly_spread_frames_for_its_whol
     assert sum(duration for duration, _ in pictures) == 90
 
 
+def test_each_frame_head_counts_so_a_gif_never_takes_a_fourth_batch(monkeypatch) -> None:
+    monkeypatch.setattr(gif, "png", lambda *_: bytes(106))  # 45 of these fit three batches only without their heads
+    model = resolve_for(MODELS["H70B1"], firmware="1.00.28", hardware="3.04.01", protocol="1/1")
+    content = {"kind": "gif", "frames": [{"image": _png(*[(0, 0, 0)] * 520), "duration": 100}] * 45}
+    batches = [envelope for _, envelope in uploads(frames(model, compile_content(model, content, diy_code=37).intent))]
+    assert len(batches) == 3
+    assert [envelope[0] for envelope in batches] == [2, 2, 2]
+    assert batches[0][13] == 44
+
+
 def test_the_most_frames_that_fit_one_upload_all_play_and_save_within_the_document_limit() -> None:
     black = _png(*[(0, 0, 0)] * 520)
-    fitting = 4908 // len(base64.b64decode(black))
+    fitting = 4907 // (len(base64.b64decode(black)) + 4)
     content = content_document({"kind": "gif", "frames": [{"image": black, "duration": 100}] * fitting})
     assert len(_gif_upload(*((frame["image"], frame["duration"]) for frame in content["frames"]))[1]) == fitting
     assert len(_gif_upload(*[(black, 100)] * (fitting + 1))[1]) < fitting + 1

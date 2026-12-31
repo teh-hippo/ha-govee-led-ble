@@ -14,7 +14,7 @@ from ..editing import Editor, EffectError, integer
 
 _WIRE = schema_root("h70b1")
 _COLUMNS, _ROWS = 20, 26
-_BUDGET = 4908  # the frames' images together, without their heads, as the reference counts them
+_BUDGET = 4907  # every frame's image and its head; the frame count makes the whole upload three batches
 _BITS = (5, 6, 5)  # of red, green and blue that the curtain keeps
 _FRAME_HEAD = 4  # duration and image length
 _MAX_FRAMES = 255
@@ -90,12 +90,12 @@ def _thinned(images: list[bytes], delays: list[int], count: int) -> list[_Frame]
     kept: list[int] = []
     used = 0
     for start in range(0, spread, step):
-        used += len(images[start])
+        used += len(images[start]) + _FRAME_HEAD
         if used > _BUDGET:
             return _thinned(images, delays, len(kept))
         delays[start] = sum(delays[start : start + step])
         kept.append(start)
-    if used + len(images[-1]) > _BUDGET:
+    if used + len(images[-1]) + _FRAME_HEAD > _BUDGET:
         return _thinned(images, delays, count - 1)
     delays[-1] = sum(delays[spread:])
     return [(images[index], delays[index]) for index in (*kept, len(images) - 1)]
@@ -116,7 +116,7 @@ def encode(raw: Mapping[str, Any]) -> bytes:
 
 
 def studio() -> dict[str, Any]:
-    return {"gif": {"width": _COLUMNS, "height": _ROWS, "budget": _BUDGET, "bits": list(_BITS)}}
+    return {"gif": {"width": _COLUMNS, "height": _ROWS, "budget": _BUDGET, "frame_head": _FRAME_HEAD, "bits": list(_BITS)}}
 
 
 GIF = Editor(studio, encode, Subtype.curtain_gif)
