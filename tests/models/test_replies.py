@@ -262,16 +262,26 @@ def test_h618a_recovery_places_three_sections_per_page(protocol: str, firmware: 
             assert reply.fields["colour", section] == (1, 2, 3)
 
 
-def test_h618a_observed_revision_places_four_sections_per_page() -> None:
+def test_h618a_reads_the_four_sections_a_real_lamp_sent_per_page() -> None:
+    # Received on 2026-12-31 after setting section n to (15n, 255 - 15n, 200 when n is even).
+    received = (
+        "aaa501640ff000641ee1c8012dd200013cc3c80e",
+        "aaa502644bb400645aa5c864699600647887c80d",
+        "aaa50364877800009669c800a55a0000b44bc868",
+        "aaa50400c33c0000d22dc800e11e00000000003c",
+    )
+    levels = (100, 100, 1, 1, 100, 100, 100, 100, 100, 0, 0, 0, 0, 0, 0)
     model = resolve_for(MODELS["H618A"], protocol="3/1", firmware="1.00.11", hardware="3.08.01")
     assert segment_pages(model, range(1, 16)) == [1, 2, 3, 4]
     seen: dict[object, object] = {}
-    for page in range(1, 5):
-        records = b"".join(bytes((n, n, 0, 0)) if n <= 15 else bytes(4) for n in range(4 * page - 3, 4 * page + 1))
-        reply = decode(model, frame(0xAA, 0xA5, page, records))
+    for packet in received:
+        reply = decode(model, bytes.fromhex(packet))
         assert isinstance(reply, Reply)
         seen |= reply.fields
-    assert seen == {key: value for n in range(1, 16) for key, value in ((("colour", n), (n, 0, 0)), (("level", n), n))}
+    assert seen == {
+        **{("colour", n): (15 * n, 255 - 15 * n, 0 if n % 2 else 200) for n in range(1, 16)},
+        **{("level", n): level for n, level in enumerate(levels, 1)},
+    }
 
 
 def test_a_page_query_takes_the_next_page_reply_and_reads_the_page_it_carries() -> None:
