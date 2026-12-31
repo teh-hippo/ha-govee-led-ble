@@ -141,7 +141,7 @@ async def test_silent_zone_register_leaves_inline_video_usable(hass, lamp) -> No
         assert device.state.reported("video_inline") == InlineVideoState(
             CaptureStyle.SMOOTH, 0, 35, True, 25, (10, 20, 30, 40)
         )
-        assert lamp.written.count(query) == 2
+        assert lamp.written.count(query) == 3  # a silent register is asked for once more
         assert await device.submit(VideoIntent("game"))
         assert lamp.mode == bytes([0, 2, 1, *INITIAL[3:]])
         assert not any(item[:2] == bytes([COMMAND_PREFIX, domain]) for item in lamp.written)

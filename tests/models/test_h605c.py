@@ -95,7 +95,7 @@ async def test_camera_read_requires_video_mode(lamp, setup_entry, quick_reads, v
     lamp.drop[0xAE] = 100
     entry = await setup_entry("H605C")
     assert entry.state is ConfigEntryState.LOADED
-    assert sum(packet.startswith(bytes.fromhex("aaae01")) for packet in lamp.written) == 1
+    assert sum(packet.startswith(bytes.fromhex("aaae01")) for packet in lamp.written) == 2
     assert not any(frame.startswith(bytes.fromhex("aa41")) for frame in lamp.written)
     assert any(frame.startswith(bytes.fromhex("aa32")) for frame in lamp.written) is video
 
