@@ -21,8 +21,8 @@ After confirming a fault, check every identity and model that makes the same cho
   Follow the reference unless the anomaly is listed in [anomalies](docs/anomalies.md), which defines hard proof.
   Only the owner approves an entry: show them the proof and stop.
 - The reference may not offer everything its own messages can do.  We may offer more, within the limits below.
-- Every reachable route matches the reference and is traced on both sides.
-  An untraced route is unfinished: report the missing link; never mark it matching.
+- Every route a user can reach is traced on both sides, ours and the reference's, and matches.
+  If you cannot follow one all the way, it is unfinished: say where it stops, and never mark it matching.
 - Match everything the reference offers.  Anything we lack is a defect: implement it, unless it is a
   [repository non-goal](CONTRIBUTING.md#repository-non-goals).
 - The reference decides which messages an identity takes.  An identity is the model, protocol ID, firmware and
@@ -53,8 +53,9 @@ After confirming a fault, check every identity and model that makes the same cho
 - Follow the [naming rules](docs/models.md#names).
 - Before calling any change finished, [review it yourself](docs/review.md) and report the result.
 
-Batch related work and give agents distinct tasks.  Reuse a finding only when it shows what was compared on both sides.
-Respect read-only requests and stop at the [requested stage](CONTRIBUTING.md#from-a-local-change-to-a-release-candidate).
+Do related work together and give each agent a different task.
+Reuse an earlier finding only when it shows what was compared on both sides.
+If asked only to look, change nothing.  Stop at the [requested stage](CONTRIBUTING.md#from-a-local-change-to-a-release-candidate).
 
 ## Testing
 
@@ -78,9 +79,9 @@ Get approval before pushing and for the exact text of issues, PRs and comments b
 
 ## Devices
 
-Before a trial, identify the instance, lamp, actions, Bluetooth route and other devices it could interrupt.
-Get approval for each lamp controlled and any collateral interruption.  Never test DreamView clear-members or delete.
+Before testing on a lamp, say which Home Assistant, which lamp, what you will do, which Bluetooth proxy it uses and
+what else could be interrupted.  Get approval for each lamp and each interruption.  Never test DreamView clear-members or delete.
 
 ## Git
 
-Keep local rebase recovery refs outside `refs/heads/` and use `--no-update-refs` from the first invocation.
+Before a rebase, save the old commit under `refs/recovery/`, never as a branch, and always rebase with `--no-update-refs`.
