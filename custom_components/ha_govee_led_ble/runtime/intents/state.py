@@ -5,7 +5,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import replace
 from typing import Any, cast
 
-from ...models.appearance import SettingEdit, SourceEdit
+from ...models.appearance import PlayLook, SettingEdit, SourceEdit
 from ...models.effects import WAIT_AS_SCENES
 from ...models.product import Resolved
 from ...models.scenes import SceneRoute
@@ -139,7 +139,7 @@ def upload_terms(m: Resolved, intent: Intent) -> UploadTerms | None:
         case RunAction(name):
             action = m.action(name)
             return action.upload if action is not None else None
-        case SourceEdit() | SettingEdit():
+        case SourceEdit() | SettingEdit() | PlayLook():
             return m.appearance.upload if m.appearance is not None else None
     route = _route(m, intent)
     if route is None:
@@ -160,7 +160,7 @@ def confirms_start(m: Resolved, intent: Intent) -> bool:
         case RunAction(name):
             action = m.action(name)
             return action is not None and action.confirm_start
-        case SourceEdit() | SettingEdit():
+        case SourceEdit() | SettingEdit() | PlayLook():
             return m.appearance is not None and m.appearance.confirm_start
     route = _route(m, intent)
     return route is not None and route.confirm_start

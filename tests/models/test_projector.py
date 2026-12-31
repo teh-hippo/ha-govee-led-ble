@@ -232,10 +232,13 @@ async def test_source_edits_use_only_fresh_appearance_and_preserve_sibling(
     assert hass.states.get("number.govee_h6093_blink_speed").state == STATE_UNAVAILABLE  # the stars are off
     await call(hass, "number.govee_h6093_aurora_flow_rate", "set_value", domain="number", value=0)
     assert current == bytes.fromhex("00 20 01 32 00 32 01 00 28 04 00 01 04 05 06 bb cc")
-    gappy = bytes.fromhex("01 20 01 32 00 32 01 05 28 04 00 02 00 00 00 04 05 06")
+    gappy = bytes.fromhex("01 20 01 32 00 32 01 05 28 04 00 03 00 00 00 04 05 06 07 08 09")
     assert projector.edit(gappy, SettingEdit("flicker_speed", 7)) == bytes.fromhex(
+        "01 20 01 07 00 32 01 05 28 04 00 03 04 05 06 07 08 09 00 00 00"
+    )  # black colours go last
+    assert projector.edit(gappy[:-1], SettingEdit("flicker_speed", 7)) == bytes.fromhex(
         "01 20 01 07 00 32 01 05 28 04 00 01 04 05 06"
-    )  # black is an empty slot
+    )  # a report cut short keeps its whole lit colours
     current = b""
     lamp.written.clear()
     with pytest.raises(UnansweredError, match="live appearance"):
@@ -243,8 +246,56 @@ async def test_source_edits_use_only_fresh_appearance_and_preserve_sibling(
     assert not any(packet[0] in (0x33, 0xA3) for packet in lamp.written)
     state = entry.runtime_data.device.state
     assert state.reported(Read.APPEARANCE.value) is not None
+    held = state.reported(Read.APPEARANCE.value)
     await entry.runtime_data.submit(Scene("emerald aurora"))
-    assert state.reported(Read.APPEARANCE.value) is None
+    assert state.reported(Read.APPEARANCE.value) == held
+    lamp.written.clear()  # the lamp gives no look while the scene runs: the one held is edited and started
+    assert hass.states.get("light.govee_h6093_stars").state == "off"
+    assert await entry.runtime_data.submit(SourceEdit("stars", True))
+    assert list(uploads(lamp.written))[-1][1][3:20] == b"\x01" + held[1:]
+    assert frame(0x33, 5, 12) in lamp.written
+
+
+@pytest.mark.parametrize("protocol", ["1/1", "1/2", "2/1"])
+async def test_look_controls_work_during_a_scene_and_effect_off_starts_the_look(
+    hass, lamp, setup_entry, monkeypatch, protocol
+) -> None:
+    current = bytes.fromhex("01 20 01 32 00 32 01 00 55 04 00 01 04 08 0f")
+    original = lamp.handle
+
+    def respond(client, packet):
+        nonlocal current
+        original(client, packet)
+        if packet.startswith(b"\xac\x03"):
+            client.notify(frame(0xAC, 0, 2, 0, len(current) - 12, 3, 5, current[:12]))
+            client.notify(frame(0xAC, 255, current[12:]))
+        if protocol == "1/1" and packet == frame(0x33, 5, 12):
+            current = list(uploads(lamp.written))[-1][1][3:18]
+
+    lamp.model = resolve_for(PRODUCT, protocol=protocol)
+    lamp.advertised = {0x8803: bytes([0xEC, 0, *map(int, protocol.split("/"))])}
+    monkeypatch.setattr(lamp, "handle", respond)
+    lamp.power, lamp.mode = True, b"\x04\x00\x00"
+    entry = await setup_entry(LAMP_SKU)
+    entry.runtime_data.async_update_listeners()  # a later controller's copy is loaded with the lights
+    await hass.async_block_till_done()
+    for entity in ("light.govee_h6093_stars", "switch.govee_h6093_blink", "number.govee_h6093_aurora_flow_rate"):
+        assert hass.states.get(entity).state != STATE_UNAVAILABLE
+    lamp.written.clear()
+    await call(hass, "light.govee_h6093", "turn_on", domain="light", effect="off")
+    ((_, envelope),) = uploads(lamp.written)
+    if protocol == "1/1":
+        assert envelope[3:18] == current
+    else:
+        assert envelope[3:].rstrip(b"\x00") == bytes.fromhex("01 64 01 5a 01 5a 01 0a 64 01 32 00 02 00ff00 0000ff")
+    assert frame(0x33, 5, 12) in lamp.written
+    assert entry.runtime_data.device.state.reported("mode") == ("appearance", None)
+
+    await entry.runtime_data.submit(Scene("emerald aurora"))
+    lamp.written.clear()
+    await call(hass, "number.govee_h6093_aurora_flow_rate", "set_value", domain="number", value=20)
+    ((_, envelope),) = uploads(lamp.written)
+    assert envelope[3 + 7] == 20 and frame(0x33, 5, 12) in lamp.written
 
 
 async def test_later_projectors_edit_each_setting_and_keep_both_colour_layouts(hass, lamp, setup_entry) -> None:
@@ -535,8 +586,12 @@ def test_projector_observes_source_flags_independently_of_levels_and_palette(pal
     assert observed["aurora_rgb"] == rgb
     assert observed["appearance"] == appearance
     assert not projector.observed(b"\xff" + appearance[1:])["stars"]
-    with pytest.raises(ValueError, match="invalid projector appearance"):
-        projector.edit(bytes.fromhex("0132 0032 0032 0100640400") + palette, SourceEdit("stars", False))
+    reported = bytes.fromhex("0132 0032 0032 0100640400") + palette
+    if rgb:  # cut short after a whole colour, which is kept
+        assert projector.edit(reported, SourceEdit("stars", False)) == bytes.fromhex("0032 0032 0032 0100640400 01040506")
+    else:
+        with pytest.raises(ValueError, match="invalid projector appearance"):
+            projector.edit(reported, SourceEdit("stars", False))
 
 
 @pytest.mark.parametrize("protocol", ["1/1", "1/2", "2/1"])
