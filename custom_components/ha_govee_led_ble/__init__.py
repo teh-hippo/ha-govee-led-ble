@@ -88,12 +88,12 @@ async def async_setup_entry(hass: HomeAssistant, entry: GoveeConfigEntry) -> boo
     coordinator.device.on_unexpected = lambda: _flag_unexpected(hass, entry, coordinator)
     entry.async_on_unload(lambda: _clear_unexpected(hass, entry))
     await async_update_panel(hass, studio=get_studio(hass) is not None)
-    await coordinator.async_config_entry_first_refresh()
 
     async def disconnect(_event: Event) -> None:
         await coordinator.async_shutdown()  # stopping Home Assistant does not unload its entries
 
     entry.async_on_unload(hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, disconnect))
+    await coordinator.async_config_entry_first_refresh()
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     _link_studio(hass, entry)
     return True

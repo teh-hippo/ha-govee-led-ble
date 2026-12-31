@@ -2,6 +2,7 @@
 
 import json
 import logging
+from datetime import timedelta
 from typing import Any
 from unittest.mock import patch
 
@@ -16,11 +17,15 @@ from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import device_registry as dr
 from homeassistant.helpers import entity_registry as er
 from homeassistant.helpers import issue_registry as ir
+from homeassistant.util.dt import utcnow
+from pytest_homeassistant.common import async_fire_time_changed
+from pytest_homeassistant.components.bluetooth import inject_bluetooth_service_info
 from pytest_homeassistant.components.diagnostics import get_diagnostics_for_config_entry
 
 from custom_components.ha_govee_led_ble.const import DOMAIN
 from custom_components.ha_govee_led_ble.models.catalogue import scenes
 from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX
+from custom_components.ha_govee_led_ble.runtime.intents import Power
 from tests.conftest import govee_entry
 from tests.fake_lamp import ADDRESS, WHITE, Domain
 from tests.identified import resolve_for
@@ -200,20 +205,53 @@ async def test_a_link_reconnects_when_the_lamp_ends_it(hass, setup_entry, lamp) 
     assert lamp.clients[-1] is not client and entry.runtime_data.device.link.connected
 
 
-async def test_a_lamp_that_will_not_connect_is_tried_less_often(hass, setup_entry, lamp) -> None:
+async def _attempts(hass, lamp, seconds: int) -> int:
+    """How many connections are opened by what is due within this many seconds from now."""
+    before = len(lamp.clients)
+    async_fire_time_changed(hass, utcnow() + timedelta(seconds=seconds))
+    await hass.async_block_till_done(wait_background_tasks=True)
+    return len(lamp.clients) - before
+
+
+@pytest.fixture
+async def failing(hass, setup_entry, lamp):
+    """A light whose lamp connects and then fails, long enough to be tried only now and then."""
     coordinator = (await setup_entry(MODEL.sku)).runtime_data
     lamp.fail["notify"] = BleakError("no route")
-    await coordinator.device.link.release()
+    lamp.clients[-1].lost(lamp.clients[-1])
+    for _ in range(6):
+        await _attempts(hass, lamp, 31)
+    return coordinator
 
-    waits = []
-    for _ in range(5):
-        await coordinator.async_refresh()
-        waits.append(coordinator.update_interval.total_seconds())
-    assert waits == [4, 8, 16, 30, 30]
+
+async def test_a_lamp_that_keeps_failing_is_tried_less_often(hass, failing, lamp) -> None:
+    for _ in range(2):
+        assert await _attempts(hass, lamp, 28) == 0
+        assert await _attempts(hass, lamp, 31) == 1
 
     lamp.fail.clear()
-    await coordinator.async_refresh()
-    assert coordinator.update_interval.total_seconds() == MODEL.pacing.poll
+    await _attempts(hass, lamp, 31)
+    assert failing.device.link.connected
+    assert failing.update_interval.total_seconds() == MODEL.pacing.poll
+
+
+async def test_a_command_that_reconnects_restores_the_poll(hass, failing, lamp) -> None:
+    lamp.fail.clear()
+    await failing.submit(Power(True))
+    assert failing.device.link.connected
+    assert failing.update_interval.total_seconds() == MODEL.pacing.poll
+
+
+async def test_a_lamp_back_in_range_is_checked_at_once(hass, failing, lamp) -> None:
+    lamp.fail.clear()
+    with patch("homeassistant.components.bluetooth.async_address_present", return_value=False):
+        await failing.async_refresh()
+    assert not failing.available
+    speaks, uuids = lamp.speaks, ["0000180f-0000-1000-8000-00805f9b34fb"]  # HA passes on only a changed advertisement
+    info = bluetooth.BluetoothServiceInfo(speaks.name, ADDRESS, -55, speaks.advertised, {}, uuids, "local")
+    inject_bluetooth_service_info(hass, info)
+    await hass.async_block_till_done()
+    assert failing.device.link.connected
 
 
 async def test_stopping_home_assistant_disconnects_the_lamp(hass, setup_entry, lamp) -> None:
