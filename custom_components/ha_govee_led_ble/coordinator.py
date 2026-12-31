@@ -224,6 +224,8 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
             raise DeviceCommandError("The light advertises no supported protocol identity") from err
         finally:
             self._sync_resolved(reload_changed=not hold)
+            if self.device.link.connected:
+                self._resume_polling()
             self.async_update_listeners()
 
     async def lamp_presets(self, edit: PresetEdit | None = None) -> list[Mapping[str, object]]:
@@ -233,6 +235,8 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
             raise DeviceCommandError("Could not read lamp presets") from err
         finally:
             self._sync_resolved(reload_changed=True)
+            if self.device.link.connected:
+                self._resume_polling()
             self.async_update_listeners()
 
     async def async_shutdown(self) -> None:
@@ -275,8 +279,16 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
 
     @callback
     def _lost(self) -> None:
-        """Reconnect through the routine refresh, which also catches up on state."""
-        self.hass.async_create_task(self.async_request_refresh(), "govee reconnect")
+        """Reconnect through the routine refresh, which also catches up on state; a lamp that keeps failing waits."""
+        if self.update_interval == self._poll:
+            self.hass.async_create_task(self.async_request_refresh(), "govee reconnect")
+
+    @callback
+    def _resume_polling(self) -> None:
+        """Return to the lamp's own pace once it can be reached again."""
+        if self.update_interval != self._poll:
+            self.update_interval = self._poll
+            self.hass.async_create_task(self.async_request_refresh(), "govee resume polling")
 
     @callback
     def _seen(self, info: bluetooth.BluetoothServiceInfoBleak, _change: bluetooth.BluetoothChange) -> None:
@@ -298,5 +310,7 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
         if present == self._present:
             return
         self._present = present
+        if present:
+            self._resume_polling()
         _LOGGER.info("%s is %s", self.address, "seen again" if present else "not seen by any connectable scanner")
         self.async_update_listeners()
