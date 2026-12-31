@@ -35,13 +35,13 @@ async def test_calibration_diagnostic_silence_preserves_last_report(
     device = entry.runtime_data.device
     assert device.state.reported(DIAGNOSTIC) is None
     query = frame(0xAA, 0xA9, 0x13)
-    assert lamp.written.count(query) == 1
+    assert lamp.written.count(query) == 2  # silence is asked about once more
     for value, expected in ((0, False), (None, False), (1, True), (None, True)):
         reply = None if value is None else frame(0xAA, 0xA9, 0x13, 0, value)
         await device.link.release()
         lamp.written.clear()
         await device.refresh()
-        assert lamp.written.count(query) == 1
+        assert lamp.written.count(query) == (2 if reply is None else 1)
         assert device.state.reported(DIAGNOSTIC) is expected
     await device.link.release()
     lamp.drop[Domain.power] = 100

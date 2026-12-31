@@ -2301,15 +2301,19 @@ async def test_a_poll_asks_again_for_identity_missing_on_an_open_link(device, la
     assert queries(lamp, Domain.colour_mode) == 1
 
 
-async def test_a_command_refused_on_a_new_link_still_reads_the_state(hass, device, lamp) -> None:
+async def test_a_command_refused_on_a_new_link_still_reads_the_state(hass, device, lamp, monkeypatch) -> None:
     await device.refresh()
     await device.link.release()
     lamp.written.clear()
+    write = device.link.write
 
-    with (
-        patch.object(device.commands, "_execute", side_effect=RejectedError("refused")),
-        pytest.raises(RejectedError),
-    ):
+    async def refuse(data: bytes, **kwargs) -> None:
+        if data[0] == COMMAND_PREFIX:
+            raise IdentityChangedError("rules changed")
+        await write(data, **kwargs)
+
+    monkeypatch.setattr(device.link, "write", refuse)
+    with pytest.raises(IdentityChangedError):
         await device.submit(Power(True))
     await hass.async_block_till_done()
 

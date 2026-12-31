@@ -149,9 +149,9 @@ async def test_refuses_segments_remapped_on_reconnect(hass, setup_entry, lamp, e
     layout = replace(PARTS, describe=partial(describe, remap=True))
     with patch.dict(MODELS, {PARTS.sku: layout}):
         lamp.power = True
-        await setup_loaded(setup_entry, PARTS)
+        entry = await setup_entry(PARTS.sku)
         lamp.versions[Domain.firmware] = b"1.01.00"
-        lamp.clients[-1].lost(lamp.clients[-1])
+        await entry.runtime_data.device.link.release()  # so the command is what reconnects
         before = len(lamp.written)
         with pytest.raises(ServiceValidationError) as error:
             await call(hass, entity, service, domain=domain, **data)
