@@ -27,7 +27,12 @@ class SettingEdit:
     value: int
 
 
-type AppearanceEdit = SourceEdit | SettingEdit
+@dataclass(frozen=True)
+class PlayLook:
+    """Start the look as it is, to leave an effect."""
+
+
+type AppearanceEdit = SourceEdit | SettingEdit | PlayLook
 
 
 @dataclass(frozen=True, slots=True)
@@ -52,6 +57,7 @@ class LightSource:
 class Appearance:
     sources: tuple[LightSource, ...]
     editable: Mapping[Any, object]  # what the lamp must report for an edit
+    mode: tuple[str, int | None]  # reported while the look plays
     reads: tuple[ReadName, ...]  # these say so
     query: Callable[[], bytes]
     observe: Callable[[bytes], Mapping[str, object]]

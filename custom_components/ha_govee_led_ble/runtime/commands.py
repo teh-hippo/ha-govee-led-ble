@@ -12,7 +12,7 @@ from bleak.exc import BleakError
 from kaitaistruct import KaitaiStructError
 
 from ..models.actions import Action
-from ..models.appearance import AppearanceEdit, SettingEdit, SourceEdit
+from ..models.appearance import AppearanceEdit, PlayLook, SettingEdit, SourceEdit
 from ..models.lamp_presets import LampPreset, PresetEdit
 from ..models.product import Product, Resolved
 from ..models.status import EVERY_SECTION, REREAD_EVERYTHING, SCHEMA_READS
@@ -141,7 +141,6 @@ class Commands:
 
     def reset(self) -> None:
         """The subscription ended: complete every pending wait without a reply."""
-        self.state.fields.pop(Read.APPEARANCE.value, None)
         self._exchange.reset()
         self._finish_outputs(success=False)
         self._session_sections = None
@@ -486,7 +485,7 @@ class Commands:
                 retained := self.state.reported("music_retained"), int
             ):
                 step = replace(step, retained=retained)
-            if isinstance(step, SourceEdit | SettingEdit):
+            if isinstance(step, SourceEdit | SettingEdit | PlayLook):
                 if m.appearance is None:
                     raise ValueError("independent edits require a stored appearance")
                 built.append(operations.Operation(step, upload=None, confirm_start=False))
@@ -881,7 +880,7 @@ class Commands:
         try:
             for op in steps:
                 step = op.intent
-                if isinstance(step, SourceEdit | SettingEdit):
+                if isinstance(step, SourceEdit | SettingEdit | PlayLook):
                     await self._edit_appearance(m, step)
                     continue
                 # Don't confirm a value that a later step replaces.
@@ -924,11 +923,15 @@ class Commands:
     async def _edit_appearance(self, m: Resolved, intent: AppearanceEdit) -> None:
         appearance = m.appearance
         assert appearance is not None
-        kept = appearance.remembered
-        queries = [Query(read) for read in (*appearance.reads, *(() if kept else (Read.APPEARANCE,)))]
+        kept, required = appearance.remembered, appearance.editable
+        queries = [Query(read) for read in appearance.reads]
         fresh = await self.read(queries, once=True)
-        current = self.state.reported(Read.APPEARANCE.value) if kept else fresh.get(Read.APPEARANCE.value)
-        required = appearance.editable
+        current = self.state.reported(Read.APPEARANCE.value)
+        if not kept:
+            look = Query(Read.APPEARANCE)
+            queries.append(look)
+            if fresh.get("mode") == appearance.mode or current is None:
+                current = (await self.read([look], once=True)).get(Read.APPEARANCE.value)
         if not isinstance(current, bytes) or not required.items() <= fresh.items() or self.identity.current is not m:
             raise UnansweredError("a live appearance is required for editing")
         changed = appearance.edit(current, intent)
@@ -940,7 +943,8 @@ class Commands:
             self.state.remembered[APPEARANCE_EDITS] = (edits if isinstance(edits, int) else 0) + 1
         observed = await self.read(queries, once=True)
         shown = changed if kept else observed.get(Read.APPEARANCE.value)
-        if not required.items() <= observed.items() or shown != changed:
+        playing = {**required, "mode": appearance.mode}
+        if not playing.items() <= observed.items() or shown != changed:
             raise UnansweredError("the lamp did not confirm the edit")
 
     async def _run_action(self, m: Resolved, intent: intents.RunAction, op: operations.Operation) -> None:
@@ -1204,7 +1208,6 @@ class Commands:
     ) -> list[Ack | Reply | None]:
         intent, frames = op.intent, list(op.frames)
         if op.confirm_start:
-            self.state.fields.pop(Read.APPEARANCE.value, None)
             generation = self.link.generation
             events = await self._exchange.send(
                 frames[:-1],

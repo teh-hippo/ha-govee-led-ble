@@ -181,22 +181,32 @@ def _edit_setting(body: Any, request: SettingEdit) -> None:
     setattr(body, _FIELDS[request.name], request.value)
 
 
+def _black_last(data: bytes) -> bytes:
+    """The reported look as it is sent back: black colours last, or left out where the report was cut short."""
+    body = parse(Wire.ReportedAppearance, data, root=Wire())
+    lit = [rgb for rgb in body.colours if rgb.red or rgb.green or rgb.blue]
+    black = [rgb for rgb in body.colours if rgb not in lit]
+    before = len(body.colours) * _RGB_SIZE + len(body.opaque_tail)
+    if len(body.colours) < body.num_colours:
+        black, body.opaque_tail = [], b""
+        body.num_colours = len(lit)
+    body.colours = [*lit, *black]
+    return serialize(body, len(data) - before + len(body.colours) * _RGB_SIZE + len(body.opaque_tail))
+
+
 def edit(data: bytes, request: AppearanceEdit, *, kept: bool = False) -> bytes:
-    """Protocol 1/1 reports a complete, freshly editable body; 1/2 and 2/1 edit the copy last edited."""
+    """Protocol 1/1 edits the look the lamp reported; 1/2 and 2/1 edit the copy last edited."""
+    if not kept:
+        data = _black_last(data)
     body, error = parse_partly(Wire.Appearance, data, kept, kept, root=Wire())
     if error:
         raise ValueError("invalid projector appearance for editing") from error
     if not 1 <= body.unified.num_colours <= _MAX_COLOURS or (body.stars and body.star_brightness > PERCENT_MAX):
         raise ValueError("invalid projector appearance for editing")
     length = len(data)
-    if not kept:
-        # The lamp's black entries are empty slots, which the reference does not send back.
-        lit = [rgb for rgb in body.unified.colours if rgb.red or rgb.green or rgb.blue]
-        length -= (body.unified.num_colours - len(lit)) * _RGB_SIZE
-        body.unified.num_colours, body.unified.colours = len(lit), lit
     if isinstance(request, SettingEdit):
         _edit_setting(body, request)
-    else:
+    elif isinstance(request, SourceEdit):
         length += _edit_source(body, request)
     return serialize(body, length)
 
@@ -304,7 +314,8 @@ SWITCHES = {
 }
 APPEARANCE = Appearance(
     (STARS, AURORA),
-    editable={"power": True, ("part", PROJECTION): True, "mode": ("appearance", None)},
+    editable={"power": True, ("part", PROJECTION): True},
+    mode=("appearance", None),
     reads=(Read.POWER, Read.PARTS, Read.COLOUR_MODE),
     query=appearance_query,
     observe=observed,

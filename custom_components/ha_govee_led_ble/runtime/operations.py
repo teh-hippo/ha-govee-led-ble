@@ -3,7 +3,7 @@
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 
-from ..models.appearance import SettingEdit, SourceEdit
+from ..models.appearance import PlayLook, SettingEdit, SourceEdit
 from ..models.product import Resolved
 from ..models.upload_terms import UploadTerms
 from ..models.vocab import (
@@ -169,7 +169,7 @@ def fresh_video_control(intent: intents.VideoIntent) -> tuple[object, ...]:
 def control(m: Resolved, intent: Intent) -> tuple[object, ...]:
     """Requests for the same control coalesce; RGB and Kelvin are one colour control."""
     match intent:
-        case SourceEdit() | SettingEdit() | intents.RunAction():
+        case SourceEdit() | SettingEdit() | PlayLook() | intents.RunAction():
             return (object(),)  # Actions and partial edits must run in submission order.
         case intents.ColourTemp():
             return (intents.Colour,)

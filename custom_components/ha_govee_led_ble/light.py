@@ -29,7 +29,7 @@ from .coordinator import GoveeCoordinator
 from .effect_names import Entry, resolve, supported_categories
 from .effects.compiler import content_route
 from .entity import GoveeAppearanceEntity, GoveeEntity, command_error
-from .models.appearance import Appearance, LightSource, SourceEdit
+from .models.appearance import Appearance, LightSource, PlayLook, SourceEdit
 from .models.editing import EffectError, RefusedValueError
 from .models.lamp_presets import PresetEdit, SegmentColours
 from .models.product import Part
@@ -102,7 +102,7 @@ class _Whites:
 
 
 class GoveeSourceLight(GoveeAppearanceEntity, RestoreEntity, LightEntity):
-    """An independently editable source of a currently active native appearance."""
+    """An independently editable source of the lamp's stored look."""
 
     def __init__(self, coordinator: GoveeCoordinator, main: GoveeLight, source: LightSource) -> None:
         super().__init__(coordinator)
@@ -228,7 +228,8 @@ class GoveeLight(_Whites, GoveeEntity, RestoreEntity, LightEntity):
 
     @property
     def _effect_active(self) -> bool:
-        return (mode := self._mode) is not None and not is_static_mode(mode)
+        mode, look = self._mode, self.coordinator.resolved.appearance
+        return mode is not None and not is_static_mode(mode) and not (look and mode == look.mode)
 
     def _colours(self) -> list[object]:
         return [self._value(("colour", n)) for n in self._segments]
@@ -466,7 +467,9 @@ class GoveeLight(_Whites, GoveeEntity, RestoreEntity, LightEntity):
         return entry
 
     def _put_back(self) -> Intent:
-        """Leave an effect by writing back the last complete static appearance."""
+        """Leave an effect by starting the lamp's stored look, or writing back the last complete static appearance."""
+        if self.coordinator.resolved.appearance:
+            return PlayLook()
         if (snapshot := self.coordinator.device.static_snapshot()) is None:
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="recovery_not_ready")
         return intents.PutBack(snapshot)
