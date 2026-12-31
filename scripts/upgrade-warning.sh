@@ -11,6 +11,6 @@ echo
 echo '**Take a full Home Assistant backup and record important effects before installing this update.**'
 echo 'Requires Home Assistant 2026.11 or newer.'
 echo 'Keep existing config entries. Saved effects migrate on a best-effort basis; some may need recreating.'
-echo 'Check automations for removed H6099, DreamView and H1AB2 actions.'
-echo "Read the [upgrade guide](https://github.com/${GITHUB_REPOSITORY:-teh-hippo/ha-govee-led-ble}/blob/$tag/docs/compatibility.md#open-upgrade-gaps)."
+echo 'Check automations for renamed effects and removed actions.'
+echo "Read the [upgrade steps](https://github.com/${GITHUB_REPOSITORY:-teh-hippo/ha-govee-led-ble}/blob/$tag/README.md#upgrading)."
 echo

@@ -25,7 +25,6 @@ cannot yet represent, not a new name or byte layout.
 | Change of scope | Ask first |
 
 Ask about the change in behaviour, not the name or number of fields.
-The [byte baseline](../tools/rebuild_baseline/README.md#grading-and-retention) still governs `UNGRADED` changes.
 
 A refactor preserves observable behaviour; it does not prove the old behaviour was correct.
 
@@ -76,28 +75,9 @@ Use small typed declarations.  See [H6008](../custom_components/ha_govee_led_ble
 In `describe(unit, spec, via, read)`, use `unit` for identity, `spec` for what the lamp offers, `via` for how it is sent
 and `read` for what it reports.
 
-- The type checker refuses a missing limit or starting value.  Never add a shared default, or an entry in
-  `test_declarations.py`, to make it pass.
-- State `spec.layer_limits(...)` when Studio can edit the lamp's layered effects or scenes.  `effects` limits the user's own
-  effects and `scenes` limits edited scenes, to the most the lamp's own scenes hold.
-- State which reported values mean on, with `read.exactly_one` or `read.not_zero`, for power, for power in a combined reply
-  and for every other switch the lamp reports.  One lamp can read the same switch differently in different messages.
-- State `palette_colours` with each scene upload: the fewest and most colours the lamp's own palette scenes hold.
-- State both ends of every palette speed, and the slot a counted upload names in its body where it repeats none.
-- State `confirm_start` on each scene and effect upload route, on each action and on each appearance edit: whether the
-  start waits for the upload's answer.
-- State `unlit` on sections: what a section picked black is sent as.  It is always shown as black.
-- State what confirms each video setting, the lowest section brightness on sections with that control, and the scene kinds
-  a scene group takes as an upload.
-- State what your own paint or palette body travels as (`own_subtype`), and the sound a preset keeps with a scene.
-- State every setting a layer template offers in the lamp's `TemplateEditor`, with the key saved in effects and the title
-  Studio shows.  A title may change; a key stays.
-- State the title of every light part and dropdown.  Lamps that share a key can show different titles.
-- State the name of everything Studio shows for the lamp, such as scene speeds, music and video settings, drawing choices
-  and motion controls.  A missing name is refused, never made up.
-- State `odd_count` on a lamp that reports a light count: what zero, too many or an unreadable count becomes.
-  State `None` where its page never reads one.
-- State the `fewest` sections a lamp keeps when it reports no lights.
+- State every limit, starting value and title.  The type checker and model tests refuse most omissions.  Never add a shared default, or an entry in `test_declarations.py`, to make them pass.
+- Studio may edit a scene up to the most layers and colours the lamp's own scenes hold.
+- A title may change; the key saved in effects stays.
 - Pair each editor with its apply operation.  Declaration order is not command order.
 - Select operations with ordinary conditions on [identity](architecture.md#31-identity-and-rules).
 
@@ -110,13 +90,6 @@ What a lamp supplies must compare equal to itself: use module functions and froz
 |---|---|
 | Steady colour | `StaticColour(write, read, agrees)`: how it is sent, what a reply says and when they agree |
 | Music effects, their start command or reply | `spec.music(effects, start)` and `read.music(reader)` |
-| Wait before each write of a music request | `spec.music(..., before_write_interval=seconds)` |
-| Wait before each write of one editor's or the scenes' requests, the first and the start included | `via.<upload or scene route>(..., before_write_interval=seconds)` |
-| The same wait for layers drawn in Studio, required with a layers editor | `via.upload_then_start_as_scene(..., authored_before_write_interval=seconds)` |
-| Reply and wait of an action, lamp presets or an appearance edit that uploads | `upload=UploadTerms(reply, before_write_interval=seconds)` |
-| How long an upload's answer may take; every lamp states one | `spec.upload_answered_after_last_packet(seconds, packets)` or `spec.upload_answered_from_first_packet(seconds, packets)` |
-| Reads answered in another time on some identities | `spec.reads_answered(seconds)`; the others keep `Pacing.read` |
-| Brightness algorithm in every layer of an authored layered effect | `via.<upload>.with_authored_brightness_algorithm(n)` |
 | One-value setting | `Setting(name, writer=..., spec=...)`; the name is the lamp's to choose |
 | Setting with several values | `OwnProtocol(settings=...)`, sent as `SetOwn` |
 | Command for any other request, or its own reading of a reply | `OwnProtocol(commands=..., replies=...)` |

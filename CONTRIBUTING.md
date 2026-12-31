@@ -13,7 +13,7 @@ Link the earlier threads and update feedback links.
 ## Adding a model
 
 Every listed model has the same standing; there is no support tier or promotion step.
-Document [known limits](docs/known-problems.md).
+State a model's limits in its folder, not in the docs.
 [Models](docs/models.md) explains how to write one.  New models ship through operator-published master candidates.
 With [approval for the named request](.github/skills/govee-resolve/SKILL.md), close it on merge.  Later faults are bugs.
 An unlisted protocol ID on a listed model is a separate support request.
@@ -68,16 +68,14 @@ Prefer Home Assistant fixtures.  Use pytest workers for parallelism.
 
 Exercise these paths on upgrade, not just on a clean install:
 
-1. **Entity unique IDs:** keep the lower-case Bluetooth address without colons and the translation keys used for
-   number IDs. A part's light uses `{addr}_{key}` and retains its hidden `{addr}_{key}_enabled` switch.
-   H7020 and H705A retain the `{addr}_configured_strings` select; H7029 adds `{addr}_bulb_count`.  H705A retains `{addr}_refresh_installation`
-   on protocol 1/1. Unexpected ID changes create `_2` entities and break automations.
+1. **Entity unique IDs:** keep the lower-case Bluetooth address without colons and the translation keys.
+   A part's light uses `{addr}_{key}` and retains its hidden `{addr}_{key}_enabled` switch.
+   Unexpected ID changes create `_2` entities and break automations.
 2. **Effect names:** the `effect_list` labels, scene and music aliases and reserved names that automations call.
 3. **Storage versions:** check exact versions, UUID and entry-ID keying.  Unsupported stores must remain untouched.
-4. **DreamView claims:** members the earlier release disabled stay disabled; nothing touches private HA stores.
-5. **Config-entry semantics:** the entry version, explicit model, H6102's identity keys and refusal of conflicting advertisements.
-6. **Restore state:** brightness, colour and segments must restore on the first boot after upgrade.
-7. **Panel path:** `ha-govee-led-ble/editor/<entry_id>` for bookmarks and the device page link.
+4. **Config entries:** the entry version, explicit model, any identity entered by hand and refusal of conflicting advertisements.
+5. **Restored state:** brightness, colour and segments must restore on the first boot after upgrade.
+6. **Panel path:** `ha-govee-led-ble/editor/<entry_id>` for bookmarks and the device page link.
 
 Start with [contract tests](tests/contract/).  Record any untested upgrade scenario as a gap.
 
