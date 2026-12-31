@@ -4,6 +4,8 @@ import pytest
 
 from custom_components.ha_govee_led_ble.models.h7046.drawing import DRAWING
 from custom_components.ha_govee_led_ble.models.h7046.grouped import grouped_body, rewrite_scene
+from custom_components.ha_govee_led_ble.models.registry import MODELS
+from custom_components.ha_govee_led_ble.runtime.intents import SegmentColour, frames
 
 
 def test_grouped_scene_merges_identical_effects_and_clears_the_unused_field() -> None:
@@ -28,3 +30,12 @@ def test_drawing_layers_take_the_last_movement_at_speed_zero() -> None:
     assert isinstance(body, bytes)
     # speed, layer brightness, movement, priority, two-byte duration, reserved
     assert body.endswith(bytes.fromhex("00 64 08 01 d007 00000000"))
+
+
+def test_an_unlit_part_of_a_bulb_is_sent_as_no_colour() -> None:
+    model = next(iter(MODELS["H7046"].variants))
+    black, red = (0, 0, 0), (255, 0, 0)
+    (mixed,) = frames(model, SegmentColour((((1,), (black, red, black)),)))
+    assert mixed.startswith(bytes.fromhex("33051505 010101 ff0000 010101 01"))
+    (dark,) = frames(model, SegmentColour((((1,), (black, black, black)),)))
+    assert dark.startswith(bytes.fromhex("33051505 010101 010101 010101 01"))

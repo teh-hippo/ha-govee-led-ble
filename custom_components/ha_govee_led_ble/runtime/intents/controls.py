@@ -3,7 +3,7 @@
 from collections.abc import Iterable, Sequence
 
 from ...models.own_protocol import OwnSetting, Recall
-from ...models.product import Part, Resolved
+from ...models.product import Part, Resolved, Sections
 from ...models.vocab import (
     DISPLAY_SETTING_READS,
     NO_COLOUR,
@@ -120,9 +120,15 @@ def _one_colour(m: Resolved, colour: Rgb | BulbColours) -> Rgb:
 
 
 def as_sent(m: Resolved, intent: SegmentColour) -> SegmentColour:
-    """A section picked black is sent as the lamp's own unlit colour."""
+    """A section, or one part of a bulb, picked black is sent as the lamp's own unlit colour."""
     assert m.sections is not None  # the capability needs them
-    return SegmentColour(tuple((segments, m.sections.sent(colour)) for segments, colour in intent.groups))
+    return SegmentColour(tuple((segments, _sent(m.sections, colour)) for segments, colour in intent.groups))
+
+
+def _sent(sections: Sections, colour: Rgb | BulbColours) -> Rgb | BulbColours:
+    if isinstance(colour[0], tuple):
+        return tuple(sections.sent(part) for part in colour)
+    return sections.sent(colour)
 
 
 def _segment_colour(m: Resolved, segments: Iterable[int], colour: Rgb | BulbColours) -> bytes:
