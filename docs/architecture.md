@@ -217,7 +217,7 @@ A timer never confirms a write.
 **Settings** change only by command, such as white balance or blank screen.  Each has a query, reply and write in the
 lamp's `.ksy`, a reading named after the reply field and an intent.
 
-- Read them when a link opens and after power changes outside the integration, not on a poll of a held link.
+- Read them when a link opens and after power changes outside the integration, not on every poll.
 - A write changes only what it names.  Fill the rest from the last reported value.  The lamp's starting value applies only
   to one never reported.
 - The lamp accepting a setting confirms it.  A mode that carries settings is confirmed by its mode reply.
