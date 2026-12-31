@@ -85,6 +85,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     levels = pair in ("1/2", "1/3", "1/4")
     whites = via.kelvin(2700, 6500, direct_rgb=RGB_WHITE, palette_aliases=False)
     white = whites if pair != "1/2" else None
+    part_level = via.set_section_levels if levels else None
     part_rgb = via.fill_sections if levels else None
     part_white = white if levels else None
     one_colour = white_swatch_sent_with_kelvin(
@@ -113,7 +114,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         title="main_light",
         sections=(PANEL,) if levels else (),
         power=via.part_switch,
-        brightness=via.part_level,
+        brightness=part_level,
         rgb=part_rgb,
         white=part_white,
     )
@@ -123,6 +124,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         title="back_light",
         sections=RING if levels else (),
         power=via.part_switch,
+        brightness=part_level,
         rgb=part_rgb,
         white=part_white,
     )

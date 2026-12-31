@@ -11,7 +11,7 @@ from custom_components.ha_govee_led_ble.const import DOMAIN
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.protocol.transport import QUERY_PREFIX
 from tests.conftest import call, setup_loaded
-from tests.fake_lamp import ADDRESS, Domain, Speaks, frame, lamp_for
+from tests.fake_lamp import ADDRESS, Domain, Speaks, advertisement, frame, lamp_for
 from tests.identified import resolve_for
 
 _ADDR = ADDRESS.replace(":", "").lower()
@@ -52,6 +52,77 @@ async def test_white_bar_rejects_the_whole_level_selection_but_not_master_dimmin
     assert left
     await call(hass, left, rgb_color=(255, 0, 0), brightness=102)
     assert lamp.segments[0][1] == (255, 0, 0)
+    assert [level for level, _ in lamp.segments] == [40] * (other // 2) + [100] * (other // 2 - 1) + [30]
+    assert lamp.brightness == 50
+    lamp.written.clear()
+    with pytest.raises(ServiceValidationError) as error:
+        await call(hass, left, color_temp_kelvin=4000, brightness=102)
+    assert error.value.translation_key == "white_bar_brightness"
+    assert not lamp.written
+    white = await call(hass, left, color_temp_kelvin=4000, brightness=255)
+    assert (white.state, white.attributes["brightness"]) == (STATE_ON, 255)
+    assert lamp.segments[0][0] == 40  # full brightness is what a white bar shows, not something it is sent
+    with pytest.raises(ServiceValidationError):
+        await call(hass, left, brightness_step_pct=-10)
+    assert hass.states.get(left).state == STATE_ON
+
+
+@pytest.mark.parametrize("lamp", ["H6046"], indirect=True)
+async def test_a_white_picked_as_a_colour_takes_no_level_on_a_bar(hass, setup_entry, lamp) -> None:
+    lamp.power = True
+    await setup_loaded(setup_entry, lamp.speaks.model.product)
+    left = er.async_get(hass).async_get_entity_id("light", DOMAIN, f"{_ADDR}_left_bar")
+    assert left
+    lamp.written.clear()
+    with pytest.raises(ServiceValidationError) as error:
+        await call(hass, left, rgb_color=(255, 213, 161), brightness=102)
+    assert error.value.translation_key == "white_bar_brightness"
+    assert not lamp.written
+
+
+@pytest.mark.parametrize("lamp", [_flow_bars("1.00.11")], indirect=True)
+async def test_bars_without_their_own_brightness_refuse_it(hass, setup_entry, lamp) -> None:
+    lamp.power = True
+    await setup_loaded(setup_entry, lamp.speaks.model.product)
+    left = er.async_get(hass).async_get_entity_id("light", DOMAIN, f"{_ADDR}_left_bar")
+    assert left
+    lamp.written.clear()
+    with pytest.raises(ServiceValidationError) as error:
+        await call(hass, left, brightness=102)
+    assert error.value.translation_key == "part_has_no_brightness"
+    assert not lamp.written
+
+
+def _ceiling(protocol: str) -> Speaks:
+    lamp = lamp_for("H60A6")
+    model = resolve_for(
+        MODELS["H60A6"], firmware=lamp.firmware.decode(), hardware=lamp.hardware.decode(), protocol=protocol
+    )
+    return replace(lamp, model=model, advertised=advertisement(protocol), section_count=model.segments)
+
+
+@pytest.mark.parametrize("lamp", [_ceiling("1/2"), _ceiling("1/3")], ids=["1/2", "1/3"], indirect=True)
+async def test_each_ceiling_light_dims_only_its_own_sections(hass, setup_entry, lamp) -> None:
+    lamp.power = True
+    await setup_loaded(setup_entry, lamp.speaks.model.product)
+    registry = er.async_get(hass)
+    panel, ring = (registry.async_get_entity_id("light", DOMAIN, f"{_ADDR}_{part}") for part in ("panel", "ring"))
+    assert panel and ring
+    await call(hass, ring, brightness=102)
+    assert [level for level, _ in lamp.segments] == [40] * 12 + [100]
+    await call(hass, panel, brightness=51)
+    assert [level for level, _ in lamp.segments] == [40] * 12 + [20]
+    assert lamp.brightness == 100
+
+
+@pytest.mark.parametrize("lamp", [_ceiling("1/1")], indirect=True)
+async def test_a_ceiling_lamp_without_sections_only_switches_its_lights(hass, setup_entry, lamp) -> None:
+    lamp.power = True
+    await setup_loaded(setup_entry, lamp.speaks.model.product)
+    for part in ("panel", "ring"):
+        entity = er.async_get(hass).async_get_entity_id("light", DOMAIN, f"{_ADDR}_{part}")
+        assert entity
+        assert hass.states.get(entity).attributes["supported_color_modes"] == ["onoff"]
 
 
 @BAR_LAMP

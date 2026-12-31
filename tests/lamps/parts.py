@@ -94,7 +94,7 @@ def describe(
         title="main_light",
         sections=panel,
         power=via.part_switch,
-        brightness=via.part_level,
+        brightness=via.set_section_levels,
         rgb=via.fill_sections,
         white=white,
     )

@@ -149,7 +149,6 @@ class PartSwitch:
 
 @dataclass(frozen=True, slots=True)
 class Levels:
-    whole: bool  # one level for all of a part, not one for each section
     groups: tuple[tuple[int, ...], ...] = ()
 
     def together(self, *groups: tuple[int, ...]) -> Levels:
@@ -304,11 +303,8 @@ class Part:
             found.add(Capability.RGB)
         if self.controls.white:
             found.add(Capability.COLOUR_TEMP)
-        if level := self.controls.brightness:
-            if level.whole:
-                found.add(Capability.BRIGHTNESS)
-            if not level.whole or len(self.segments) > 1:
-                found.add(Capability.SEGMENT_BRIGHTNESS)
+        if self.controls.brightness:
+            found.add(Capability.SEGMENT_BRIGHTNESS)
         return frozenset(found)
 
 
@@ -321,7 +317,7 @@ class Parts:
         *,
         titles: Mapping[str, str],
         power: PartSwitch,
-        brightness: Levels,
+        brightness: Levels | None,
         rgb: Operation,
         white: White | None = None,
     ) -> tuple[Part, ...]:
@@ -719,7 +715,6 @@ class Operations(SceneRoutes):
     music_group = MUSIC_GROUP
     separate_group = SEPARATE_GROUP
     video_group = VIDEO_GROUP
-    part_level = Levels(whole=True)
     part_switch = PartSwitch(parts.enable, combined=False)
 
     @staticmethod
@@ -739,7 +734,7 @@ class Operations(SceneRoutes):
     def scaled(low: int, high: int, *, confirm: Observation) -> Brightness:
         return Brightness(BrightnessRegister(low, high), register_brightness_commands.brightness, confirm)
 
-    set_section_levels = Levels(whole=False)
+    set_section_levels = Levels()
     single_music = staticmethod(whole_music.single_music_selector)
     styled_music = staticmethod(whole_music.music_selector)
 
