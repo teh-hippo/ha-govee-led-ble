@@ -31,6 +31,7 @@ from .runtime.intents import Intent
 from .studio import get_studio
 
 _LOGGER = logging.getLogger(__name__)
+_LONGEST_RETRY = timedelta(seconds=30)  # between checks of a lamp that will not connect
 ENCRYPTION_LATCHES: HassKey[dict[str, EncryptionLatch]] = HassKey(f"{DOMAIN}_encryption")
 
 
@@ -45,6 +46,7 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
             # A lamp reports few outside changes itself, so the poll is how HA sees them; it also keeps the link busy.
             update_interval=timedelta(seconds=model.pacing.poll),
         )
+        self._poll = timedelta(seconds=model.pacing.poll)
         assert entry.unique_id is not None
         self.address = entry.unique_id
         self.model = model
@@ -122,7 +124,10 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
             if self._resolved is None:
                 raise self._setup_failure(err) from err
             _LOGGER.debug("%s: check skipped: %s", self.address, type(err).__name__)
+            if not self.device.link.connected:  # leave commands and other devices room to connect
+                self.update_interval = min((self.update_interval or self._poll) * 2, _LONGEST_RETRY)
             return
+        self.update_interval = self._poll
 
     def _adopt_identity(self, *, reload_changed: bool) -> None:
         identity = self.device.identity

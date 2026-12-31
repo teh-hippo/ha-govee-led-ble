@@ -209,7 +209,8 @@ async def test_video_modes_are_the_default_effects_and_run(hass, setup_entry, la
     assert not any(packet[:2] == bytes([QUERY_PREFIX, Domain.camera_status]) for packet in lamp.written)
     (entry,) = hass.config_entries.async_entries(DOMAIN)
     await entry.runtime_data.device.link.release()
-    await entry.runtime_data.async_refresh()
+    await call(hass, ENTITY, effect="Movie")  # opens the link itself, so everything is read after it
+    await hass.async_block_till_done()
     assert any(packet[:2] == bytes([QUERY_PREFIX, Domain.camera_status]) for packet in lamp.written)
 
 
@@ -457,6 +458,7 @@ async def _failed_scene_service(hass, lamp: Lamp, fault: str) -> None:
         task.cancel()
         with pytest.raises(asyncio.CancelledError):
             await task
+        gate.set()  # the lamp reconnects at once
     else:
         client = lamp.clients[-1]
         client.lost(client)

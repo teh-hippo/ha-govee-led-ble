@@ -7,9 +7,10 @@ from unittest.mock import patch
 
 import probatio as vol
 import pytest
+from bleak.exc import BleakError
 from homeassistant.components import bluetooth
 from homeassistant.config_entries import ConfigEntryState
-from homeassistant.const import STATE_UNAVAILABLE
+from homeassistant.const import EVENT_HOMEASSISTANT_STOP, STATE_UNAVAILABLE
 from homeassistant.data_entry_flow import FlowResultType
 from homeassistant.exceptions import ServiceValidationError
 from homeassistant.helpers import device_registry as dr
@@ -39,7 +40,7 @@ def _lamp_in_range(lamp) -> None:
 
 async def test_current_entry_and_registry_rows_load_unchanged(hass, setup_entry) -> None:
     """An entry from an earlier release and the light row it created keep their ids; nothing else is created."""
-    entry = govee_entry(MODEL.sku, options={"register_effect_studio": True})
+    entry = govee_entry(MODEL.sku, options={"register_effect_studio": True, "connection_mode": "release"})
     entry.add_to_hass(hass)
     registry = er.async_get(hass)
     registry.async_get_or_create(
@@ -51,7 +52,7 @@ async def test_current_entry_and_registry_rows_load_unchanged(hass, setup_entry)
     assert entry.state is ConfigEntryState.LOADED
     assert (entry.version, entry.minor_version, entry.title) == (8, 1, "Govee HRGBIC")
     assert entry.data == {"model": "HRGBIC"}
-    assert entry.options == {"register_effect_studio": True}
+    assert entry.options == {"register_effect_studio": True, "connection_mode": "release"}
     rows = er.async_entries_for_config_entry(registry, entry.entry_id)
     assert [
         (r.entity_id, r.domain, r.unique_id, r.translation_key, r.entity_category, r.disabled_by, r.hidden_by)
@@ -197,6 +198,32 @@ async def test_a_link_reconnects_when_the_lamp_ends_it(hass, setup_entry, lamp) 
     await hass.async_block_till_done()
 
     assert lamp.clients[-1] is not client and entry.runtime_data.device.link.connected
+
+
+async def test_a_lamp_that_will_not_connect_is_tried_less_often(hass, setup_entry, lamp) -> None:
+    coordinator = (await setup_entry(MODEL.sku)).runtime_data
+    lamp.fail["notify"] = BleakError("no route")
+    await coordinator.device.link.release()
+
+    waits = []
+    for _ in range(5):
+        await coordinator.async_refresh()
+        waits.append(coordinator.update_interval.total_seconds())
+    assert waits == [4, 8, 16, 30, 30]
+
+    lamp.fail.clear()
+    await coordinator.async_refresh()
+    assert coordinator.update_interval.total_seconds() == MODEL.pacing.poll
+
+
+async def test_stopping_home_assistant_disconnects_the_lamp(hass, setup_entry, lamp) -> None:
+    await setup_entry(MODEL.sku)
+    assert lamp.clients[-1].connected
+
+    hass.bus.async_fire(EVENT_HOMEASSISTANT_STOP)
+    await hass.async_block_till_done(wait_background_tasks=True)
+
+    assert not lamp.clients[-1].connected
 
 
 async def test_setup_leaves_existing_registry_rows_alone(hass, setup_entry) -> None:
@@ -401,7 +428,6 @@ async def test_lamp_without_effects_skips_studio(hass, lamp) -> None:
     assert result["type"] is FlowResultType.CREATE_ENTRY
     entry = result["result"]
     assert entry.options == {}
-    assert not entry.supports_options
     await hass.config_entries.async_unload(entry.entry_id)
 
 

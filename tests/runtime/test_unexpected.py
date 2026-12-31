@@ -29,11 +29,11 @@ def test_explain(sent: bytes, found: Unexpected | None) -> None:
 def test_reading_a_message_clears_it_and_out_of_scope_messages_never_count() -> None:
     messages = UnexpectedMessages()
     page, timer = frame(0xAA, 0xA5, 0xFE), frame(0xAA, 0x23, 1)
-    for connection in (1, 2):
+    for _ in range(2):
         for sent in (page, timer):
             found = explain(MODEL, sent)
             assert found is not None
-            messages.add(found, connection)
+            messages.add(found)
     assert {item.message for item in messages.reportable} == {"reply 0xa5"}
     messages.clear({kind(frame(0xAA, 0xA5, 1))})
     assert not messages.reportable
@@ -42,8 +42,9 @@ def test_reading_a_message_clears_it_and_out_of_scope_messages_never_count() -> 
 def test_only_the_same_mode_clears_a_mode() -> None:
     messages = UnexpectedMessages()
     mode = Unexpected("mode 0x15", "not described", reportable=True)
-    for connection in (1, 2):
-        messages.add(mode, connection)
+    messages.add(mode)
+    assert not messages.reportable
+    messages.add(mode)
     messages.clear({kind(frame(0xAA, 0x04, 0x15)), kind(frame(0xAA, 0x05, 0x04))})
     assert messages.reportable == {mode}
     messages.clear({kind(frame(0xAA, 0x05, 0x15))})
@@ -53,5 +54,5 @@ def test_only_the_same_mode_clears_a_mode() -> None:
 def test_a_light_that_keeps_inventing_modes_stays_bounded() -> None:
     messages = UnexpectedMessages()
     for number in range(256):
-        messages.add(Unexpected(f"mode {number}", "not described", reportable=True), 1)
+        messages.add(Unexpected(f"mode {number}", "not described", reportable=True))
     assert len(messages.seen) == 32

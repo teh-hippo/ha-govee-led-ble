@@ -4,8 +4,8 @@ from urllib.parse import urlencode
 
 from homeassistant.components import bluetooth
 from homeassistant.config_entries import ConfigEntry
-from homeassistant.const import Platform
-from homeassistant.core import HomeAssistant
+from homeassistant.const import EVENT_HOMEASSISTANT_STOP, Platform
+from homeassistant.core import Event, HomeAssistant
 from homeassistant.exceptions import ConfigEntryError
 from homeassistant.helpers import config_validation as cv
 from homeassistant.helpers import device_registry as dr
@@ -89,6 +89,11 @@ async def async_setup_entry(hass: HomeAssistant, entry: GoveeConfigEntry) -> boo
     entry.async_on_unload(lambda: _clear_unexpected(hass, entry))
     await async_update_panel(hass, studio=get_studio(hass) is not None)
     await coordinator.async_config_entry_first_refresh()
+
+    async def disconnect(_event: Event) -> None:
+        await coordinator.async_shutdown()  # stopping Home Assistant does not unload its entries
+
+    entry.async_on_unload(hass.bus.async_listen_once(EVENT_HOMEASSISTANT_STOP, disconnect))
     await hass.config_entries.async_forward_entry_setups(entry, PLATFORMS)
     _link_studio(hass, entry)
     return True

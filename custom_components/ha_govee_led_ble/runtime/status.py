@@ -86,10 +86,16 @@ def unlit_as_black(model: Resolved, fields: Mapping[FieldKey, object]) -> dict[F
     """An unlit section is black, whether the lamp reports the colour it was sent or zeroes."""
     if (sections := model.sections) is None:
         return dict(fields)
-    return {
-        key: sections.shown(value) if isinstance(key, tuple) and key[0] == "colour" else value
-        for key, value in fields.items()
-    }
+
+    def shown(key: FieldKey, value: object) -> object:
+        match key, value:
+            case ("colour", _), _:
+                return sections.shown(value)
+            case ("gradient", _), tuple():  # one colour for each part of a bulb
+                return tuple(map(sections.shown, value))
+        return value
+
+    return {key: shown(key, value) for key, value in fields.items()}
 
 
 def decode(

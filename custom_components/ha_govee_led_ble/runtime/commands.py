@@ -567,13 +567,12 @@ class Commands:
         outside the integration. Queued requests go ahead of the state reads unless the caller needs all of them."""
         _ = self.identity.current
         async with self._lock:
-            new = await self.link.connect()
-            if new:
+            if await self.link.connect() or self.identity.missing:
                 await self._read_identity()
                 if not await self._recover_unless_queued(bulk_read=True, poll=give_way):
                     self._schedule_recovery()
                     return
-            elif not self.identity.missing:
+            else:
                 try:
                     due = (
                         self._full_refresh_requested
@@ -618,6 +617,7 @@ class Commands:
         """Read the model's connect state in order after identity is known."""
         self.link.trace.stage("state_recovery")
         if self.identity.missing:
+            self._full_refresh_requested = True
             return
         power_only = self._power_refresh_requested and not (bulk_read or self._full_refresh_requested)
         self._power_refresh_requested = False
@@ -646,6 +646,7 @@ class Commands:
             done.add(step.read)
             fresh |= await self.read(self._queries(self.identity.current, step.read), poll=poll, settle=True)
         if self.identity.missing:
+            self._full_refresh_requested = True
             return
         m = self.identity.current
         await self._recover_settings(m, done, fresh, poll=poll)

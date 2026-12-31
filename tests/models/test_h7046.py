@@ -5,7 +5,9 @@ import pytest
 from custom_components.ha_govee_led_ble.models.h7046.drawing import DRAWING
 from custom_components.ha_govee_led_ble.models.h7046.grouped import grouped_body, rewrite_scene
 from custom_components.ha_govee_led_ble.models.registry import MODELS
+from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.intents import SegmentColour, frames
+from tests.fake_lamp import ADDRESS, heard
 
 
 def test_grouped_scene_merges_identical_effects_and_clears_the_unused_field() -> None:
@@ -39,3 +41,15 @@ def test_an_unlit_part_of_a_bulb_is_sent_as_no_colour() -> None:
     assert mixed.startswith(bytes.fromhex("33051505 010101 ff0000 010101 01"))
     (dark,) = frames(model, SegmentColour((((1,), (black, black, black)),)))
     assert dark.startswith(bytes.fromhex("33051505 010101 010101 010101 01"))
+
+
+@pytest.mark.parametrize("lamp", ["H7046"], indirect=True)
+async def test_a_partly_unlit_bulb_is_confirmed_and_shown_as_black(hass, lamp) -> None:
+    device = heard(Device(hass, ADDRESS, MODELS["H7046"]))
+    black, red = (0, 0, 0), (255, 0, 0)
+    await device.refresh()
+    try:
+        assert await device.submit(SegmentColour((((1,), (black, red, black)),)))
+        assert device.state.value(("gradient", 1)) == (black, red, black)
+    finally:
+        await device.link.release()

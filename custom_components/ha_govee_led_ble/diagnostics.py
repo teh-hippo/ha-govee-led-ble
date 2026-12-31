@@ -60,8 +60,8 @@ async def async_get_config_entry_diagnostics(hass: HomeAssistant, entry: GoveeCo
                 "decision": str(device.identity.decision),
                 "connection_evidence": device.connection_evidence(),
                 "unexpected": [
-                    {"message": found.message, "reason": found.reason, "count": seen.count}
-                    for found, seen in device.unexpected.seen.items()
+                    {"message": found.message, "reason": found.reason, "count": count}
+                    for found, count in device.unexpected.seen.items()
                 ],
                 "extra_sections": asdict(extra) if (extra := device.commands.extra_sections) else None,
                 "runtime_trace": device.link.trace.snapshot(),

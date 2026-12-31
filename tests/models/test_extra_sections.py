@@ -194,7 +194,7 @@ def test_every_section_colour_a_lamp_reports_or_is_asked_for_shows_unlit_as_blac
             shown = unlit_as_black(
                 model, {("colour", 1): unlit, ("colour", 2): lit, ("gradient", 1): (unlit, lit, lit)}
             )
-            assert shown == {("colour", 1): (0, 0, 0), ("colour", 2): lit, ("gradient", 1): (unlit, lit, lit)}
+            assert shown == {("colour", 1): (0, 0, 0), ("colour", 2): lit, ("gradient", 1): ((0, 0, 0), lit, lit)}
 
 
 def test_h6053_and_h60b0_expect_what_their_replies_show() -> None:

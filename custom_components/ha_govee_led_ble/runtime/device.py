@@ -168,7 +168,7 @@ class Device:
     def _note_unexpected(self, model: Resolved, frame: bytes, *, decoded: bool) -> None:
         before = self.unexpected.reportable
         # A mode can be read by name while the rest of it is not.
-        found = self.unexpected.note(model, frame, self._bulk.take(), self.link.generation, decoded=decoded)
+        found = self.unexpected.note(model, frame, self._bulk.take(), decoded=decoded)
         if found is not None or not decoded:
             self.link.trace.record(
                 self.link.generation,
