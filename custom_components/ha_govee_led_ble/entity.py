@@ -1,6 +1,6 @@
 """Shared base entity: availability, device info and command error translation."""
 
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterable, Iterator, Mapping
 from dataclasses import replace
 
 from homeassistant.const import EntityCategory
@@ -54,15 +54,24 @@ class GoveeEntity(CoordinatorEntity[GoveeCoordinator]):
     async def _submit_segments(self, *intents: Intent | None) -> None:
         """Bind part numbering across reconnects, but let installed lengths resolve live."""
         resolved = self.coordinator.resolved
-        if resolved.white_bars and not any(isinstance(step, SegmentColour | SegmentColourTemp) for step in intents):
-            for step in intents:
-                if isinstance(step, SegmentBrightness) and any(
-                    not set(step.segments).isdisjoint(bar) for bar, _ in self.coordinator.device.state.white_bars()
-                ):
-                    raise ServiceValidationError(translation_domain=DOMAIN, translation_key="white_bar_brightness")
+        colour = next((step for step in intents if isinstance(step, SegmentColour | SegmentColourTemp)), None)
+        if any(isinstance(step, SegmentBrightness) and self._white_bar(step.segments, colour) for step in intents):
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="white_bar_brightness")
         submission = CompiledSubmission(resolved) if resolved.parts else None
         reached = [self._reach(step) for step in intents]
         await self._submit(*reached, invalid="invalid_segments", submission=submission)
+
+    def _white_bar(self, segments: Iterable[int], colour: Intent | None = None) -> bool:
+        """Whether any of these sections is on a bar that is white once `colour` is sent, so has no level."""
+        model = self.coordinator.resolved
+        if model.white_bars and isinstance(colour, SegmentColourTemp):
+            return True
+        if model.white_bars and isinstance(colour, SegmentColour):
+            return any(
+                not isinstance(rgb[0], tuple) and model.settable_colour.white_of(rgb, len(painted)) is not None
+                for painted, rgb in colour.groups
+            )
+        return any(not set(segments).isdisjoint(bar) for bar, _ in self.coordinator.device.state.white_bars())
 
     def _reach(self, step: Intent | None) -> Intent | None:
         """Address every section the lamp's own controls would; putting an appearance back names them exactly."""

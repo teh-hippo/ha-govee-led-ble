@@ -47,23 +47,14 @@ from .studio.store import LimitError
 PARALLEL_UPDATES = 0
 _HA_BRIGHTNESS_MAX = 255
 _COLOUR_MODES = {Capability.RGB: ColorMode.RGB, Capability.COLOUR_TEMP: ColorMode.COLOR_TEMP}
-# What dims a light: the whole lamp's brightness for the main light; a part also dims through its segments.
-_MAIN_DIMMING = frozenset({Capability.BRIGHTNESS})
-_PART_DIMMING = frozenset({Capability.BRIGHTNESS, Capability.SEGMENT_BRIGHTNESS})
 
 
-def _colour_modes(capabilities: frozenset[Capability], dimming: frozenset[Capability]) -> set[ColorMode]:
+def _colour_modes(capabilities: frozenset[Capability], dimming: Capability) -> set[ColorMode]:
     """Each colour mode the light takes; one that dims without colour is a dimmer, else on and off."""
     modes = {mode for capability, mode in _COLOUR_MODES.items() if capability in capabilities}
-    return modes or {ColorMode.BRIGHTNESS if capabilities & dimming else ColorMode.ONOFF}
+    return modes or {ColorMode.BRIGHTNESS if dimming in capabilities else ColorMode.ONOFF}
 
 
-# What a part must take for each turn-on field; checked before anything is sent.
-_PART_TAKES = {
-    ATTR_RGB_COLOR: {Capability.RGB},
-    ATTR_COLOR_TEMP_KELVIN: {Capability.COLOUR_TEMP},
-    ATTR_BRIGHTNESS: {Capability.BRIGHTNESS, Capability.SEGMENT_BRIGHTNESS},
-}
 _UNCONFIRMED_NAMES = {
     "power": "is_on",
     "brightness": "brightness_pct",
@@ -217,7 +208,7 @@ class GoveeLight(_Whites, GoveeEntity, RestoreEntity, LightEntity):
         if (whites := model.commands.whites) is not None:
             self._attr_min_color_temp_kelvin, self._attr_max_color_temp_kelvin = whites.display_bounds
         self._dims = Capability.BRIGHTNESS in model.capabilities
-        self._attr_supported_color_modes = _colour_modes(model.capabilities, _MAIN_DIMMING)
+        self._attr_supported_color_modes = _colour_modes(model.capabilities, Capability.BRIGHTNESS)
         self._kelvin_hint: int | None = None  # Kelvin intent whose rendering a uniform RGB readback shows
 
     @property
@@ -665,8 +656,7 @@ def _scaled(rgb: Rgb, percent: int) -> Rgb:
 
 
 class GoveePartLight(_Whites, GoveeEntity, LightEntity):
-    """One part of the lamp: on while the lamp and the part are both on; its colour and brightness are its segments'
-    (or, where the part says so, the lamp's brightness)."""
+    """One part of the lamp: on while the lamp and the part are both on; its colour and brightness are its segments'."""
 
     def __init__(self, coordinator: GoveeCoordinator, part: Part, main: GoveeLight) -> None:
         super().__init__(coordinator)
@@ -676,7 +666,7 @@ class GoveePartLight(_Whites, GoveeEntity, LightEntity):
         self._attr_unique_id = f"{self.addr}_{part.key}"
         if (whites := coordinator.resolved.commands.whites) is not None:
             self._attr_min_color_temp_kelvin, self._attr_max_color_temp_kelvin = whites.display_bounds
-        self._attr_supported_color_modes = _colour_modes(part.capabilities, _PART_DIMMING)
+        self._attr_supported_color_modes = _colour_modes(part.capabilities, Capability.SEGMENT_BRIGHTNESS)
 
     @property
     def available(self) -> bool:
@@ -686,9 +676,8 @@ class GoveePartLight(_Whites, GoveeEntity, LightEntity):
     def _keys(self) -> list[Any]:
         part = self._part
         level = [("level", n) for n in part.segments] if Capability.SEGMENT_BRIGHTNESS in part.capabilities else []
-        lamp = ["brightness"] if Capability.BRIGHTNESS in part.capabilities else []
         own = [(name, part.enable) for name in (part.level_setting, part.white_setting) if name]
-        return ["power", ("part", part.enable), *own, *(("colour", n) for n in part.segments), *level, *lamp]
+        return ["power", ("part", part.enable), *own, *(("colour", n) for n in part.segments), *level]
 
     @property
     def assumed_state(self) -> bool:
@@ -712,12 +701,9 @@ class GoveePartLight(_Whites, GoveeEntity, LightEntity):
 
     @property
     def brightness(self) -> int | None:
-        if Capability.BRIGHTNESS in self._part.capabilities:
-            value = self._value("brightness")
-        elif Capability.SEGMENT_BRIGHTNESS in self._part.capabilities:
-            value = self._uniform("level")
-        else:
+        if Capability.SEGMENT_BRIGHTNESS not in self._part.capabilities:
             return None
+        value = PERCENT_MAX if self._white_bar(self._part.segments) else self._uniform("level")
         return round(value * _HA_BRIGHTNESS_MAX / PERCENT_MAX) if isinstance(value, int) else None
 
     @property
@@ -748,8 +734,8 @@ class GoveePartLight(_Whites, GoveeEntity, LightEntity):
 
     async def async_turn_on(self, **kwargs: Any) -> None:
         part, segments = self._part, self._part.segments
-        if any(name in kwargs and not part.capabilities & allowed for name, allowed in _PART_TAKES.items()):
-            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="invalid_segments")
+        if ATTR_BRIGHTNESS in kwargs and Capability.SEGMENT_BRIGHTNESS not in part.capabilities:
+            raise ServiceValidationError(translation_domain=DOMAIN, translation_key="part_has_no_brightness")
         indexed = self.coordinator.resolved.status.part_status.individual
         off = self._value("power") is not True
         power = intents.Power(True) if off and not indexed else None
@@ -771,8 +757,8 @@ class GoveePartLight(_Whites, GoveeEntity, LightEntity):
         level: Intent | None = None
         if ATTR_BRIGHTNESS in kwargs:
             percent = max(1, round(brightness_to_value((1, PERCENT_MAX), kwargs[ATTR_BRIGHTNESS])))
-            whole = Capability.BRIGHTNESS in part.capabilities
-            level = intents.Brightness(percent) if whole else intents.SegmentBrightness(segments, percent)
+            if percent < PERCENT_MAX or not self._white_bar(segments, colour):
+                level = intents.SegmentBrightness(segments, percent)
             if part.level_setting:
                 level = intents.SetOwn(part.level_setting, {"value": percent})
         await self._submit_segments(power, enable, colour, level)

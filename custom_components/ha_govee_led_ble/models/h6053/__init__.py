@@ -116,7 +116,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         titles={"left_bar": "left_bar", "right_bar": "right_bar"},
         power=via.bar_switch(left_bar=0, right_bar=4),
         rgb=via.fill_sections,
-        brightness=via.part_level,
+        brightness=via.set_section_levels if split else None,
         white=white,
     )
     if split:

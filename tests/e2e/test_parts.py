@@ -130,7 +130,8 @@ async def test_a_part_switches_and_paints_only_itself(hass, setup_entry, lamp) -
 
     await call(hass, PANEL, color_temp_kelvin=3000, brightness=64)
     assert lamp.parts == [True, True]
-    assert lamp.brightness == 25  # the panel dims with the lamp
+    assert lamp.segments[-1][0] == 25
+    assert lamp.brightness == 100  # nor does the panel
     state = hass.states.get(PANEL)
     assert (state.state, state.attributes["color_temp_kelvin"]) == (STATE_ON, 3000)
 

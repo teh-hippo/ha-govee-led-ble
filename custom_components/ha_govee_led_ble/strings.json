@@ -82,6 +82,9 @@
     "unknown_effect": {
       "message": "Unknown effect \"{effect}\"."
     },
+    "part_has_no_brightness": {
+      "message": "This light cannot be dimmed on its own. Change the brightness of the whole lamp instead."
+    },
     "white_bar_brightness": {
       "message": "Use the main brightness control or change the selected bar to RGB before adjusting segment brightness."
     },

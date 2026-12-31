@@ -86,7 +86,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         title="main_light",
         sections=(13,) if split else (),
         power=via.part_switch,
-        brightness=via.part_level if whole or split else None,
+        brightness=via.set_section_levels if levels else None,
         rgb=part_rgb,
         white=part_white,
     )
@@ -96,6 +96,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         title="back_light",
         sections=tuple(range(1, 13)) if split else (),
         power=via.part_switch,
+        brightness=via.set_section_levels if levels else None,
         rgb=part_rgb,
         white=part_white,
     )
