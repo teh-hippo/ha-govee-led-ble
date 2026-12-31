@@ -49,10 +49,8 @@ Build-only runs leave numbers available.
 PR preview numbering is independent of stable version calculation.
 Download build-only artefacts with `gh run download <run id>`.
 
-The Marketplace lists both master and PR candidates when prerelease updates are enabled.
-The version numbers do not separate the two into different update channels.
+The Marketplace lists master and PR candidates together when prerelease updates are enabled.
 
-The prerelease workflow verifies branch membership, installs the repository-pinned Kaitai compiler and stamps the packaged manifest.
 Use the public tag (`<version>-pr-<PR number>.<candidate number>`) to install it.
 The running integration reports `<version>rc<candidate number>+pr<PR number>`; the source SHA in the release metadata identifies its commit.
 Source versions remain unchanged.
@@ -112,4 +110,3 @@ For a failed master publication:
    ```
 
 Use the configured Node/Kaitai tools and authenticated GitHub CLI for recovery.
-Recovery resumes asset publication with the saved versioning result.

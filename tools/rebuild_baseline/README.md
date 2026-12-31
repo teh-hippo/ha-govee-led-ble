@@ -45,7 +45,7 @@ Output is deterministic (sorted keys, one line per intent or frame), so a plain 
   `revisions` resolves `device_profile` for each identity in `identities.py` and stores only the intents that `changed` or were `removed` from the declared result.
   An identity is a protocol ID, firmware, hardware, the Wi-Fi chip's versions and, where master reads them, the name-chosen controller qualification (`name`, or `versions` with the plaintext marker where the profile needs one; the capture resolves it as the coordinator does) and which of firmware and hardware were entered by hand.
   Each SKU has `unidentified` plus one identity on each side of every boundary in master's own revision logic for it, and identities that move one input at a time; labels name the values.
-  A SKU whose revision logic reads nothing has `unidentified` only. H617A, H618A and H6199 keep their earlier labels for the identities they had.
+  A SKU whose revision logic reads nothing has `unidentified` only.
 - `decoding`: AA/EE status literals found in `tests/`, decoded for H617A, H618A, H6199 and their identities by `decode_status_frame_result`. The grader reads only `full`, never `decoding`.
   Results include `status_is_authorized`, plus `parse_color_mode` for colour or mode replies (the coordinator gates this with `supports_color_mode_readback`) or the Kaitai fields for other domains.
   Short literals are zero-padded to 19 bytes and given an XOR checksum. Frames that no decoded profile would authorise with a known domain are dropped.

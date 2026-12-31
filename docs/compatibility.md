@@ -58,7 +58,7 @@ Studio's palette effects and styles also carry the reference's names, such as Tw
 
 Every lamp needs a listed protocol ID in its advertisement or scan response, unless its Bluetooth name chooses the
 controller (H6102, H6117, H6125, H6127, H6138, H6139, H6159, H6181 and H6182).
-Lamps advertising no ID or an unlisted one, such as the recorded H60A6 on 2/1, no longer set up.
+Lamps advertising no ID or an unlisted one, such as H60A6 on 2/1, no longer set up.
 Existing entries keep their settings but stay unavailable until the lamp advertises a listed ID.
 H613B, H613C, H613D and H613E require a complete Bluetooth advertisement with controller ID 10/1, 10/2 or 65535/255.
 If an existing strip is unavailable, check that the adapter or proxy receives the manufacturer data, not just the name.
@@ -66,15 +66,13 @@ If an existing strip is unavailable, check that the adapter or proxy receives th
 A lamp reporting a version that is not a number now finishes setup, reading it as 0.
 H61E5, H61F5, H1A42, H1A43, H1AB2, H612A, H7046, H705A and H705F keep their known light count when they report 0x1000 or more; other lamps read the count as reported.
 H605C, H6097, H6099, H612A, H61F5, H66A0, H7046, H705A and H705F no longer cap a reported light count.
-H1A42, H1A43, H1AB2, H61E5, H61F5, H7046, H705A and H705F have no sections or Paint when they report zero or fewer lights.  Below 4
-lights on H705A and H705F, or 55 on H7046, there are no sections.
+H1A42, H1A43, H1AB2, H61E5, H61F5, H7046, H705A and H705F have no sections or Paint when they report zero or fewer lights.  Below 55
+lights, H7046 has no sections.
 H6097, and an H6127 recognised only by its name, lose Paint at zero or fewer lights.  H612A does so only below zero, and keeps one section.
-A music setting worked out from more lights than one byte can hold is sent as its remainder after 256.
-A lamp that takes only confirmed Bluetooth writes is now sent those.
 An upload's acknowledgement may arrive up to 6 s after the last packet, and 6 s longer for every 100 packets in the whole request.
 H6102 below firmware 1.03.01 has 3 s for every four packets, counted from the first.
+A lamp has 6 s to answer each question, or 3 s on H6102 once it is known to run firmware below 1.03.01.
 After an upload is left unanswered, the next request reconnects instead of failing.
-A segment read accepts whichever page the lamp returns.
 A lamp following a day-sync schedule no longer raises an unexpected-message notice.
 
 Search scripts and automations for these removed `ha_govee_led_ble` actions:
@@ -160,8 +158,8 @@ A partial video change while another mode runs now starts from the last shown or
 H66A0 starts a partial video change from another mode with the last video settings it showed.
 Use a saved profile to recall specific settings.
 
-The [v7.41.0 device table](https://github.com/teh-hippo/ha-govee-led-ble/blob/v7.41.0/README.md#device-support)
-lists 29 models.  All are registered.
+Every model in the [v7.41.0 device table](https://github.com/teh-hippo/ha-govee-led-ble/blob/v7.41.0/README.md#device-support)
+is still supported.
 
 H7025 reads its state in one combined request.  A new setting chooses one or two strings of 15 bulbs, and colour and section controls follow the count the lamp reports.
 All 114 scene ID pairs remain, including Rainbow (15683, 25512).  For duplicate labels, select Christmas-A/B,
@@ -208,9 +206,6 @@ control that always activates 800.  Remove any explicit palette slot from H607C 
 H601C pairs recognised RGB swatches with their white temperature from 2700 to 6500 K.
 Other RGB colours remain unpaired.
 
-H600A, H600B and H601C now match H6006 and H6008.  Colour and white changes are confirmed by reading the light's mode.
-H6006, H6008, H600A, H600B, H601C, H6020 and H6022 wait 120 ms before each scene upload packet only on hardware 1.x and 2.01, and never before palette packets.
-H6020, H60A6 and H7046 pause 15 ms before each packet of a large upload.
 H7020 music Rhythm starts in its soft style.
 H6020 built-in drawn and painted scenes have a speed setting.
 H6020 Romantic, Soothing, Stacking and Smudge scenes have a direction setting.
@@ -223,10 +218,6 @@ H60A1, H60A4, H60A6, H60B0, H60B2, H6199, H66A0, H7020, H7025, H7029, H7046, H70
 Layered effects now move the way the menu says: **Backward** and **Forward and Backward** were swapped on every lamp that offers
 them.  Saved effects keep the movement they already had, so an effect made with one of these two now shows the other name.
 The other layered choices also carry the reference's names, such as **Unified Color** and **Moving Interval**.
-Scene uploads on these lamps, except H70B1, wait 120 ms before each packet on hardware 1.x and 2.01; most layered and painted uploads wait on 1.x.
-Layered effects built from scratch on H7020 and H7029 do not wait; their templates do on 1.x.
-Layered uploads on H6042, H6046, H6053, H6072, H6076 and H607C wait on 1.x and 2.01.
-Painted uploads on H607C, H705A and H705F wait on 1.x and 2.01.
 H1771's two-section editor starts with both sections on, each breathing at 1700 K.
 H605C, H6097 and H6099 no longer offer a camera position setting, which the reference does not offer for them.
 H6199, H605C and H8604 music effects start with the style last used, and on H605C and H8604 the colour too.
@@ -234,11 +225,8 @@ H6046 and H6053 start Vivid, Rhythm, Strike and Vibrate in the fixed colour the 
 H6042 has updated speeds for seven scenes: Cornfield, Ripple, Christmas, Halloween, Easter, Warm and Falling in Love.
 H6022 plays 29 scenes, such as Aurora and Milky Way, at their listed default speed until you choose another; their layers used to keep their own speeds.
 H607C and H6022 have a `start_breathing` action with optional colours for each step, including the second hold of `balance`.
-H6053, H6117, H6125, H6127, H6138, H6139, H613B, H613C, H613D, H613E, H6144, H6159, H6179, H6181, H6182, H6195 and H6199 wait 120 ms before each A1 palette upload packet on every hardware version.
-H6138, H6139, H613B, H613C, H613D, H613E, H6159, H6179, H6181, H6182 and H6195 wait 120 ms before each scene upload packet only on hardware 1.x and 2.01.
 H612A sends a picked colour that matches a white from 2700 to 6500 K as that white, for the whole strip and for sections.
 H61F5, H1A42, H1A43 and H1AB2 do the same across their own white range, and H61E5 does so only for the whole strip.
-H61E5, H61F5, H1A42, H1A43 and H1AB2 wait 120 ms before each scene upload packet only on hardware 1.x and 2.01.
 A colour that matches a white in the lamp's range is now kept as that white in H1A42, H1A43, H1AB2, H6020, H61E5 and H61F5 button presets.
 Fountain on H61E5, H61F5 and H70C2, and Day and Night on H1A42, H1A43, H1AB2, H61E5, H61F5, H66A0 and H70C2, start with no pieces on lengths too short for one.  Day and Night then offers no piece choice.
 H70C2 Day and Night starts at speed 28 and offers speeds 1 to 40; its number of pieces is fixed.
@@ -247,12 +235,11 @@ H6179 names scene 8 **Twinkle** (was Blinking).
 H605C strip direction now uses the same register as the reference's settings page.
 H6199 palette music effects run at one fixed speed.  Change a saved speed other than 50 before applying.
 
-H1771 keeps its numbered switch IDs and labels them Night Light and Wall-washing Light.
+H1771 keeps its numbered switch IDs.
 Effect Off restores colour, relative brightness and source power.
 H1771 no longer offers Gradient, because the reference keeps that switch off for this lamp.
 All 81 catalogue scenes remain available.  The eight sleep scenes now upload before they start, as in the reference.
-Studio calls the two sections Night Light and Wall-washing Light, with four presets for the first and sixteen
-for the second.  Basic derives the Night Light from the Wall-washing Light's temperature or colours.  Advanced
+Studio offers four Night Light presets and sixteen Wall-washing Light presets.  Basic derives the Night Light from the Wall-washing Light's temperature or colours.  Advanced
 permits independent sections, including switching one off.
 Authored effects start at DIY code 254 only after upload acknowledgement.
 
@@ -266,13 +253,6 @@ H66A0, H8604 and H607C can now set each DreamView member's brightness and connec
 H1771, H1AB2, H6020, H6053, H6072, H6076, H60B0, H60B2, H61E5, H61F5, H705F and H70C2 can now control an existing
 music DreamView group: switch it, set each member's brightness and connection, or use one brightness for them all.
 
-A DreamView switch reported as anything but 0 or 1 now reads as off, except in a direct reply from H6053, H6072 or, on
-protocol 1/1, H6076, where only 0 is off.
-H70B1, and H6102 below firmware 1.03.01, now read any power reply but 0 as on.
-
-H1A42, H1A43, H1AB2, H61E5, H61F5, H6199, H705A, H705F, H70B1, H60A1, H60A4, H70C2, H7020, H7025, H7029 and H7046 take power from the low bit of every `EE 30` report, whatever its subtype.
-H60A6 takes whole power and both part switches from every `EE 30` report, whatever its subtype.
-H6006, H600A, H600B, H601C, H6042, H6102, H6117, H6125, H6127, H612A, H6144, H6159, H6179, H617A, H617C, H617E, H617F, H618A and H619A ignore `EE 30` reports.
 H70C2 Paint now always starts as number 800, as the lamp's own sketch control does.  Remove any explicit slot from H70C2 Paint automations.
 H70C2 with firmware 1.00.10 or later can play its sound wave and clap games with the new `start_game` action, and start or stop a clap round with `start_game_round` and `stop_game_round`.
 H70B1 Studio now builds the curtain's own effects: Smudge, Spin, Undulate, Flow, Random, Stacking and Linearity, with their variants.
@@ -302,7 +282,6 @@ H605C requires an advertised 1/1 or 1/2 pair.  Both pairs open the same controls
 options but cannot connect on an unknown pair or a missing ID.
 H605C, H6099, H66A0 and H8604 section brightness now sets the whole side holding each chosen section: sections 1–3, 4–7, 8–10 or 11–14.
 H605C and H6195 no longer offer power-on behaviour because the reference does not register that setting.
-H605C treats negative video saturation reports as 1 and limits signed softness reports to 0–99 before editing other settings.
 H605C, H6097, H6099 and H6199 blank screen now uses a five-minute same-tone delay when the lamp's current delay is unknown.
 If H605C, H6097, H6099, H6199 or H66A0 reports a delay outside 5 seconds to 5 minutes for low brightness,
 the next blank-screen command sends 10 seconds; one outside 2 to 30 minutes for same tone becomes 5 minutes.
@@ -334,7 +313,7 @@ switch and brightness settings without a video group identifier.
 H60B0 Hopping music now offers a base colour and its relative brightness from 0 to 50.  It starts with no base colour.
 
 H1A42, H1A43 and H1AB2 use the installed count for Paint and music, even above their nominal 12, 20 and 50 ICs respectively.
-The paint editor shows every reported light.  A colour count, position count or position past 255 is sent as its remainder after 256.
+The paint editor shows every reported light.
 Section reads and writes use the installed count up to 5, 15 and 10 sections respectively.
 
 On H1A42 (1/1 and 1/2), use editor variants 20–32 instead of selector 501 as a template ID.
@@ -386,13 +365,6 @@ H1AB2 Day and Night music starts at speed 50 and accepts 1 to 100.
 H6020, and H607C's pole and base choices, list music effects in the lamp's own order.
 H66A0 Crossing starts at speed 100 with red, green and blue.  Its own palette effects are named Padding, Battle1, Battle2, Flexing, Smudge1 and Smudge2.
 
-H6102, H6117, H6125, H6127 and H6144 share these waits and limits:
-
-- On hardware 1.x they wait 120 ms before each Paint and layered effect write, and 300 ms before each uploaded music write
-  on protocol 1/x.
-- Where they offer the full scene list, they wait 120 ms before each scene write on hardware 1.x or 2.01.
-- They send authored layered effects with brightness algorithm 1 where they offer section brightness.
-
 From firmware 1.03.01, a name-chosen H6102, H6125 or H6127 offers the device page's basic and mix palettes over A1 and no music,
 and a listed ID offers the editors that ID selects.  An unsolicited brightness report of zero then shows the lowest level.
 On earlier firmware, H6125 and H6127 show zero and H6102 ignores reports it sends unasked, reading its state only from replies.
@@ -400,7 +372,6 @@ On earlier firmware, H6125 and H6127 show zero and H6102 ignores reports it send
 H6102 from firmware 1.03.01 and H6144 use a 20–254 brightness register on 1.x hardware and percentages
 on other or unknown hardware.  Earlier H6102 firmware always uses 20–254.
 Below firmware 1.03.01, every H6102 controller offers only its own music, palettes and scenes, without Paint or layer templates.
-Its palette uploads then wait 300 ms before each packet on any hardware, and A1 palette uploads from firmware 1.03.01 wait 120 ms.
 A name-chosen H6102 no longer queries Gradient on connect.
 H6144 offers versioned layered scenes such as Green Reign only on controllers that support individual section brightness.
 H6144 offers Paint on every firmware.  Without section brightness it always starts as number 800.
@@ -411,8 +382,6 @@ hardware, regardless of protocol or firmware.
 H6102 below firmware 1.01.20 no longer offers the Snow Flake scene.
 H6125 on protocols 10/1 and 10/2 no longer offers section brightness below firmware 1.03.01.
 H6117 on protocols 2/1, 2/2 and 3/1 with hardware below 1.00.02 offers section brightness from firmware 1.03.18.  The lamp does not report it, so Home Assistant shows the last value it set.
-H6138, H6139, H613B, H613C, H613D, H613E and H6159 wait 300 ms before each music write on hardware 1.x where they offer Bloom and Shiny.
-H6195 on 1/1 or 1/2 waits 300 ms before each music write where it offers Bloom and Shiny.  On 2/1 it sends music writes without waiting.
 
 H6102, H6117, H6125 and H6127 read mode 0xF0 as day sync rather than music.
 
@@ -449,7 +418,6 @@ and each Basic effect on the side alone or alongside a top effect.
 Change saved fades that target `side` on protocols 1/1 and 1/2 to target `side_fade`.
 When switching H60B0 lights individually, leave at least one source on.  On protocols 1/2 and 1/3,
 turn one source off before enabling a third.  Protocol 1/1 allows switching directly between top and bottom.
-H6046 now requests the current mode with selector `01` instead of `00`.
 H6046 selects White Light directly without uploading an effect first.
 H605C and H6199 Video profiles accept blank-screen delays of 5–59 seconds or 1–5 minutes for low brightness, and
 2–30 whole minutes for same tone.  H8604 accepts 15 seconds, 30 seconds or 1–5 minutes.  Change other saved delays before applying.
@@ -467,8 +435,7 @@ H60A1 no longer offers a colour temperature.  Automations that set one must set 
 H6022, H6072 and H6076 now update power even when the lamp sends a different detail prefix.
 H6022 now offers the Gradient switch and sends `#FFF9FD` as RGB rather than white.
 
-H6020 and H60B0 now get both BLE versions in the combined connection reply rather than separate queries.
-H6020 still checks section changes with standalone page reads.  Only protocol 1/3 offers the touch-key switch.
+On H6020, only protocol 1/3 offers the touch-key switch.
 H6020 now offers **Bluetooth Speaker** and **Battery Saver** switches.  Pairing Status, Pairing sound, Pairing Lighting Effect,
 Silent power-up, Indicator light (firmware 1.00.25 or later), Wake-up function (firmware 1.00.39 or later) and shield mode
 are available but hidden.  **Disconnect speaker** is shown and works only while a phone is connected to the speaker.
@@ -497,7 +464,6 @@ On H6093 protocols 1/2 and 2/1, the **Stars** and **Aurora** lights now edit Hom
 H6093 scenes now start with the sound the reference links to them, such as Song of Insects with Forest, and a scene kept on its button keeps that sound.  Turn it off with the sound switches.
 H6093 local sounds now use the reference's names, such as Deep Sea and Drizzle; automations that select a sound need the new name.  The two aurora channels are now Aurora waves and Aurora flows, and the change types are Gradient, Breathe, Rainbow and Twinkle.  H6093 projection effects are now Gradient, Breathe, Twinkle, Alternate and Starry Sky.  Saved H6093 projection designs that use an old name no longer apply; choose the effect or change type again and save.
 H6093 volume starts at 1; pause the sound to silence it.
-H60A6 plain scenes and every H6093 scene wait 120 ms before each write on hardware 1.x and 2.01.
 H6093 adds live controls for Blink, Orbit, and the aurora's flow speed, change type and effect speed.
 On protocols 1/2 and 2/1, **Aurora channels** can be set to Advanced.  **Aurora waves** and **Aurora flows** then set the colours, and the Aurora light takes none.
 H6020 now reads its music sensitivity back from the lamp.
@@ -505,7 +471,7 @@ H1AB2's **Sparkle** template now moves through seven colours.  **Colorful meteor
 H6046 and H6053 now read back a music colour shared by both bars.
 H607C and H6022 add buttons for guided breathing: **Start relaxing**, **balance**, **focus** and **quick breathing**, and **Stop breathing**.
 Their duration, maximum brightness and light off at the end can be chosen before starting.
-H70B1 built-in scenes are now uploaded as scenes rather than as drawings.  Fifteen painted H6020 scenes now number their layers in order.
+H70B1 built-in scenes are now uploaded as scenes rather than as drawings.
 Scene defaults now keep only speed, direction and colour shift.  Save edited layers or colours as a new scene.  Defaults that already hold edited layers still play.
 H6053 no longer offers its own layered effects.  Its layered scenes can still be edited, and saved layered effects no longer apply.
 H6020 now updates the gradual transition switch from static colour replies as well as separate switch reads.
@@ -515,10 +481,7 @@ On H6020 protocols 1/1, 1/2 and 1/3, Light body and Base can switch independentl
 On H6076 from firmware 1.02.00, changing only sensitivity in Live no longer uploads the music preset again.
 H6042, H6046, H6076 and H607C now offer layered effects.  H6072 offers them only with section dimming from firmware 1.01.00.
 
-H612A, H617A, H617C, H617E, H617F, H618A and H619A no longer pause between palette upload packets.
-On hardware 1.x they wait 120 ms before each Paint and layered effect write.
-On hardware 1.x and 2.01 they wait 120 ms before each scene write.
-Their 13 layer templates, IDs 20–32, now appear under **Effects** with the lamp's own names and send the settings the
+On H612A, H617A, H617C, H617E, H617F, H618A and H619A, the 13 layer templates, IDs 20–32, now appear under **Effects** with the lamp's own names and send the settings the
 lamp expects.  Authored layered effects keep the brightness algorithm each layer was given.
 H1A42, H1A43, H6117 (with a listed ID from hardware 1.00.02, from firmware 1.04.00 on 1/1 and 1/2), H6102, H6125 and H6127 (with a listed ID from firmware 1.03.01, or 1.04.00 on 1/1), H6144, H61E5 and H61F5 offer the same 13 layer templates under **Effects**.
 On these lamps the templates are now named Brilliant1 and 2 (was Brilliant / Colorful), Colorful starry sky (was Colorful Sky),
@@ -528,7 +491,6 @@ The short scene list on H6102, H6117, H6125, H6127, H6144 and H6199 uses the nam
 H6053's short list uses Romantic, Snow Flake and Bloom (was Stream).
 H1A42 sends its own settings for Brilliant, Colorful meteor, Sparkle and Bloom.
 H66A0 names its layer templates the same way: Colorful meteor1 and 2, Colorful meteor shower1 and 2, Bloom1 to 3 and Stack1 and 2.
-On hardware 1.x, H1A42, H1A43, H1AB2, H61E5 and H61F5 also wait 120 ms before each Paint and layered effect write.
 H1AB2 names Shine as Sparkle, Meteor Shower as Colorful meteor shower and Accumulation and Accumulation Return as Stacking1 and Stacking2.
 H70C2 offers seven templates, IDs 21–27: Brilliant, Colorful starry sky, Colorful meteor, Colorful meteor shower, Sparkle,
 Bloom and Stack.  They start from the chosen DIY number.
@@ -538,8 +500,7 @@ Each colour setting takes up to 8 colours and some need at least 2 to 5.  Saved 
 On H1AB2, the first three meteors in Colorful meteor shower are now a fifth of the strip long.
 
 H6199 offers layered effects on protocol 4/1, or from firmware 1.06.01 on hardware 1.x and 1.07.02 on other known
-hardware.  On hardware 1.x and 2.01.xx it waits 120 ms before each write of a scene request.  Palette packets never wait except on protocol 1/1.
-On hardware 1.x it also waits 120 ms before each layered effect write.
+hardware.
 On protocol 3/1 below those firmware versions, H6199 no longer offers layered effects.
 
 On H6046 and split H6053 bars, a segment brightness adjustment is refused if any selected segment belongs
@@ -550,14 +511,11 @@ Recreate H60B2 palette effects saved from the previous editor; there is no migra
 Before firmware 1.03.01, H6102 and H6127, except on protocol 10/3, exclude Chasing, Rainbow and Crossing.  Mixed needs 1.01.20.
 Basic accepts up to eight colours, or four on H6102 before 1.01.20.
 
-On H6117, H6125, H6127 and H6195 the A1 palette upload prefix stays `FE` regardless of the effect's number.  A3 uploads omit that prefix.
 On H6127, protocol 10/1, 10/2 and 10/3 use the A3 upload for custom palettes on all firmware.
 These saved palettes appear by name in the light's effect picker.
 
 H6072 now displays 2200–6500 K in Home Assistant.  Automations requesting colour temperature use this
-range instead of the historical 2000–9000 K command range.  The wire range is unchanged.
-On H6072 without section dimming, whole-lamp white now sends `ff 00` instead of the RGB mask `00 ff`.
-RGB and partial section selections are unchanged.
+range instead of the historical 2000–9000 K command range.
 
 H1A42 and H605C refresh displayed section colours on white reports without treating them as confirmed section readings.
 H1A43, H1AB2 and H6042 show the reported white tint at full relative brightness until each section page supplies its own colours and levels.
@@ -576,14 +534,12 @@ hardware, installed light count and segment replies.  Missing replies can delay 
 For H1AB2, select Sparkle by editor ID 15 rather than `template:layered:shine`.
 H1AB2 no longer accepts Music, Crossing or the Subsection style of Twinkle in Basic or Mixed palettes.
 Shine and Meteor Shower (16) start scene 2002.  Spin (17) starts temporary DIY 254.
-Paint sends direction codes rather than the catalogue IDs 57–62 used by `master`.
 Paint lists its styles in each lamp's own order and under that lamp's own names.
 Paint brightness now starts at 1, except on H60A6.  Automations that send Paint brightness 0 must use 1 or more.
 H1AB2 Paint starts on a white background, as the lamp's own Paint page does.
 Saved Paint designs without a background colour no longer apply; open them, choose the background colour, and save.
 H66A0 Paint speed runs from 1 to 100.  Saved H66A0 Paint designs with speed 0 no longer apply; set speed 1 or higher.
 H60A6 Paint offers a background brightness from 1 to 100.  Saved H60A6 Paint designs without it no longer apply; open them, set the background brightness, and save.
-The black background and physical light addressing are unchanged.
 Short strips retain the editor's selection counts and implicit full width instead of fitting Shine to installed length.
 
 For H6117 (with a listed ID from hardware 1.00.02, from firmware 1.04.00 on 1/1 and 1/2), H6125, H6102 and H6127 (with a listed ID from firmware 1.03.01, or 1.04.00 on 1/1), H612A, H617A, H617C, H617E, H617F, H618A, H619A, H61E5 and H61F5, select an editor template by ID 20–32
@@ -610,7 +566,6 @@ Copies of the drawing preset saved on an earlier release candidate do not play o
 H60A6 Spatial flows turned up, down or left now send the flow the same way the reference does.
 H60A6 Gradient Block keeps its minimum blocks below its maximum.  Saved designs with the two equal no longer apply.
 H60A6 Flow, Diffuse and Gather call their switch **Reverse**.
-H60A6 Paint and drawing uploads now pause between packets.
 H607C's two-part effect can leave the pole without an effect.
 H7046 drawings offer all nine movements and speed 0.
 The H60A6 Valentine's Day scene shows its background where it showed black.
@@ -636,7 +591,7 @@ Below hardware 1.00.02, every H6117 controller offers only its own music, palett
 From hardware 1.00.02, a name-chosen H6117 offers the device page's basic and mix palettes over A1 and no music, and a listed ID offers the editors that ID selects.
 H6102, H6125, H6127 (from firmware 1.03.01) and H6117 (hardware 1.00.02 on) without a protocol ID now read power alone, every two seconds, and the mode after power changes.  Brightness, colour and section writes are confirmed by acknowledgement, and section colours are no longer read.
 Without a protocol ID, their scene, palette, Paint and music writes are confirmed by the lamp's acknowledgement, with no mode read-back.
-H6127 without a protocol ID from firmware 1.03.01 sizes Paint from any light count the lamp reports unasked.  A colour count, position count or position past 255 is sent as its remainder after 256.  Below firmware 1.03.01, Paint keeps 50 lights, since that page never reads the reported count.  A sketch that needs more than 255 Bluetooth frames is now sent instead of being refused.
+H6127 without a protocol ID from firmware 1.03.01 sizes Paint from any light count the lamp reports unasked.  Below firmware 1.03.01, Paint keeps 50 lights, since that page never reads the reported count.  A sketch that needs more than 255 Bluetooth frames is now sent instead of being refused.
 Colour, white and section writes are confirmed without reading the mode back.  When an effect was running, it shows as off once the write is confirmed.
 A colour temperature restored from a save made before the command temperature was stored separately is read as the displayed temperature, so a translated lamp such as H6072 may show a slightly different Kelvin after its first restart.
 H6006, H6008, H600A, H600B, H601C, H6138, H6139, H613B to H613E, H6181, H6182 and H6195 confirm colour and white writes by the lamp's acknowledgement.
@@ -658,14 +613,12 @@ Do not assume the following still work after an upgrade:
 - **Effect names:** older music effect names, and scene names ending in `[Scene, Built-in]` where nothing else shares the name.
 - **Scene names from other catalogues:** H617E users know some scenes by H617A's names.
 - **Saved Studio items** made for another model, those stored under model-named kinds (`h617a_painted`,
-  `h6179_single_diy`, …; the design names kinds for their shape), and stored effect names that collide with built-ins.
+  `h6179_single_diy`, …), and stored effect names that collide with built-ins.
 
 ### Current saved effects
 
-The [scene selection test](../tests/models/test_release_upgrade.py) uses a current H617A library.
-On the fake lamp `Sunrise`, `Scene: Sunrise`,
-`Sunrise [Scene]` and the saved copy `Morning [Scene, Saved]` produce the same writes.
-`Morning [Scene, Built-in]` selects a different effect.  Bare `Morning` fails in this collision;
+`Sunrise`, `Scene: Sunrise`, `Sunrise [Scene]` and a saved copy of it, `Morning [Scene, Saved]`, play the same.
+`Morning [Scene, Built-in]` is a different effect.  Where the two share a name, bare `Morning` fails;
 use the qualified name shown in the light's effect list.
 
 On protocol 10/1, Paint addresses 15, 30, 30 and 45 physical lights on H617A, H617C, H617E and H617F respectively.
@@ -675,7 +628,7 @@ H6099 Paint addresses 50 physical lights rather than 14 sections.
 ## The byte baseline
 
 The [historical replay](../tools/rebuild_baseline/README.md) covers recorded identities as part of `make check`.
-Before waiving a difference, settle that identity's [fundamentals](evidence.md#identity-fundamentals).  Fix implementation mistakes.  Document proven
+Before waiving a difference, settle that identity's [active page](evidence.md#find-the-active-page).  Fix implementation mistakes.  Document proven
 historical disagreements in [`KNOWN_FAILURES`](../tools/rebuild_baseline/expectations/) with a specific reason.
 Only one exception may match a graded record.  Use `=` for an exact label or command: `=brightness.1`
 does not also match `brightness.100`.  Split overlapping firmware ranges rather than relying on rule order.
@@ -689,8 +642,7 @@ Known baseline limits:
   A command and its reply need not have the same layout.
 - No historical identity retained its Bluetooth name, so replay cannot grade name-based selection; model tests
   cover each name form.
-- Where a complete recorded pair is supplied to the resolver but reference admission refuses it,
-  [`REFUSED_IDENTITIES`](../tools/rebuild_baseline/expectations/) grades the identity refusal before byte replay.
+- An identity the reference does not admit is [graded on that refusal](../tests/models/test_baseline.py), not on bytes.
   Keep the name-chosen controller's byte records and test the admissible names separately.
 
 - The baseline keeps its recorded labels (`baseline.json` "revisions": version labels such as `fw1.06.00-hw1.00.02`, and `pact…`);
@@ -700,10 +652,7 @@ Known baseline limits:
   Replay applies to registered historical models only.  For a genuinely new SKU, record release tag and branch
   history checks in [`NEW_MODELS`](../tests/models/test_baseline.py), with [independently reviewed](review.md)
   reference evidence, expected success frames and a specific refusal.  Never derive expectations from runtime output.
-- Recorded identities without a listed ID, such as H60A6 on 2/1, are expected to be refused.
-  Protocol-ID-only records still wait for firmware and hardware.
-- H6199 camera controls cover every identity whose command language is known; master offered them on one qualified
-  identity.
+- Protocol-ID-only records still wait for firmware and hardware.
 
 ## What an upgrade touches
 

@@ -109,7 +109,6 @@ data:
 ```
 
 In **Developer tools → Actions**, search for `ha_govee_led_ble` to see the [action fields](custom_components/ha_govee_led_ble/services.yaml).
-Available controls depend on the model and firmware.
 
 - `paint_segments` sets several colour groups together.  `set_segment_color_temp` sets kelvin and `set_segment_brightness` sets 1–100%.
   To turn a section off, set its colour to black: `color: [0, 0, 0]`.

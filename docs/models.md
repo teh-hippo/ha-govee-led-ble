@@ -20,7 +20,7 @@ cannot yet represent, not a new name or byte layout.
 | New preset or protocol ID using existing concepts | Proceed |
 | Refactoring, including fields that only represent an existing decision differently | Proceed |
 | Fixing a confirmed defect within the existing contract | Proceed |
-| New shared `Capability`, `Control`, `Register`, `Read` or `EffectKind` name | Another agent [reviews](review.md) it first |
+| New shared `Capability`, `Control`, `Register`, `Read` or `EffectKind` name | Proceed |
 | New geometry source, identity input or architectural responsibility | Ask first |
 | Change of scope | Ask first |
 
@@ -114,6 +114,7 @@ What a lamp supplies must compare equal to itself: use module functions and froz
 | The same wait for layers drawn in Studio, required with a layers editor | `via.upload_then_start_as_scene(..., authored_before_write_interval=seconds)` |
 | Reply and wait of an action, lamp presets or an appearance edit that uploads | `upload=UploadTerms(reply, before_write_interval=seconds)` |
 | How long an upload's answer may take; every lamp states one | `spec.upload_answered_after_last_packet(seconds, packets)` or `spec.upload_answered_from_first_packet(seconds, packets)` |
+| Reads answered in another time on some identities | `spec.reads_answered(seconds)`; the others keep `Pacing.read` |
 | Brightness algorithm in every layer of an authored layered effect | `via.<upload>.with_authored_brightness_algorithm(n)` |
 | One-value setting | `Setting(name, writer=..., spec=...)`; the name is the lamp's to choose |
 | Setting with several values | `OwnProtocol(settings=...)`, sent as `SetOwn` |
