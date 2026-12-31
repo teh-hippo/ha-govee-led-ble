@@ -28,6 +28,9 @@ A match is a reason to look, never a reason to copy the rule to another model or
 
 ### H618A sends four sections per page
 
+A strip of lights reports the colour and brightness of each section, three or four sections to a message.
+The reference reads H618A as three in each message.  However, this H618A sends four.
+
 | | |
 |---|---|
 | Lamp | H618A, protocol 3/1, hardware 3.08.01, firmware 1.00.11 |
