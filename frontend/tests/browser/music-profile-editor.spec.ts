@@ -246,3 +246,22 @@ test("retained-body edit emits only explicit intent and leaves fresh content int
     await expect(retained.getByRole("button", {name: "Apply retained-body edits"})).toBeDisabled();
   }
 });
+
+for (const choose of ["pointer", "keyboard"]) {
+  test(`a start above its slider is shown and the top step takes one ${choose} action`, async ({ page }) => {
+    await page.goto("/tests/browser/fixtures/music-profile-editor.html?outside-start");
+    const slider = page.getByRole("slider", { name: "Point" });
+    const point = () => page.locator("govee-music-profile-editor").evaluate(element =>
+      (element as GoveeMusicProfileEditor).content!.parameters.point);
+    await expect(slider).toHaveAttribute("aria-valuetext", "7");
+    expect(await point()).toBe(7);
+    if (choose === "keyboard") {
+      await slider.press("End");
+    } else {
+      const box = (await slider.boundingBox())!;
+      await slider.click({ position: { x: box.width - 2, y: box.height / 2 } });
+    }
+    expect(await point()).toBe(6);
+    await expect(slider).toHaveAttribute("aria-valuetext", "6");
+  });
+}

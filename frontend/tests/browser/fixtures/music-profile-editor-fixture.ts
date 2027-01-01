@@ -109,6 +109,12 @@ if (query.has("bar-colours")) {
     right_colour: { kind: "colour", label: "Right colour", default: [0, 255, 0], allow_none: false },
   };
 }
+if (query.has("outside-start")) {
+  catalogue.music!.settings.separation.parameters = {
+    point: { kind: "number", label: "Point", default: 7, min: 1, max: 6, options: [], counted: true },
+  };
+  editor.content = { ...editor.content, parameters: { point: 7 } };
+}
 const mode = query.get("mode");
 if (mode && catalogue.music!.modes.some(candidate => candidate.id === mode)) {
   editor.content = { ...editor.content, mode };
