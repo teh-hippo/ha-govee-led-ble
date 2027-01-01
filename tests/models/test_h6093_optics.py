@@ -6,6 +6,7 @@ from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.models.editing import EffectError
 from custom_components.ha_govee_led_ble.models.h6093.projection import defaults, encode
 from custom_components.ha_govee_led_ble.models.registry import MODELS
+from custom_components.ha_govee_led_ble.models.status import Read
 from custom_components.ha_govee_led_ble.runtime.commands import RejectedError
 from custom_components.ha_govee_led_ble.runtime.intents import frames
 from custom_components.ha_govee_led_ble.runtime.status import Ack, decode
@@ -132,3 +133,10 @@ def test_advanced_requires_positive_star_speed_and_active_channel() -> None:
         document["aurora"][channel]["enabled"] = False
     with pytest.raises(EffectError, match="channel"):
         encode(document)
+
+
+@pytest.mark.parametrize("protocol", ["1/1", "1/2"])
+def test_projector_reads_parts_on_connect_and_skips_routine_polls(protocol: str) -> None:
+    status = resolve_for(MODELS["H6093"], protocol=protocol).status
+    assert [step.read for step in status.connect].count(Read.PARTS) == 1
+    assert all(step.read != Read.PARTS for step in status.polled)
