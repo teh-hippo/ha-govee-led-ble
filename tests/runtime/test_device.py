@@ -364,6 +364,48 @@ async def test_independent_music_target_requests_survive_queueing(hass, lamp) ->
     await device.link.release()
 
 
+def _last_music(lamp) -> str:
+    return [packet for packet in lamp.written if packet[:2] == b"\x33\x05"][-1][:10].hex(" ")
+
+
+H6199_LAMP = pytest.mark.parametrize("lamp", ["H6199"], indirect=True)  # protocol 2/1
+WHOLE_MESSAGE = slice(2, 19)  # what the H6199 reports of a music command
+BLUE_RHYTHM = MusicIntent("rhythm", sensitivity=42, calm=False, colour=(0, 0, 255))
+
+
+@H6199_LAMP
+async def test_a_queued_music_pick_keeps_what_the_pick_before_it_sent(hass, lamp, monkeypatch) -> None:
+    monkeypatch.setattr("tests.fake_lamp._MODE_ECHO", WHOLE_MESSAGE)
+    device = heard(Device(hass, ADDRESS, MODELS["H6199"]))
+    lamp.write_started, lamp.write_gate = asyncio.Event(), asyncio.Event()
+    first = asyncio.create_task(device.submit(BLUE_RHYTHM))
+    await asyncio.wait_for(lamp.write_started.wait(), 1)
+    second = asyncio.create_task(device.submit(MusicIntent("spectrum")))
+    await asyncio.sleep(0)
+    lamp.write_gate.set()
+    await asyncio.gather(first, second)
+    assert _last_music(lamp) == "33 05 13 04 2a 00 01 00 00 ff"
+    await device.link.release()
+
+
+@H6199_LAMP
+async def test_a_queued_music_pick_ignores_a_pick_that_was_never_sent(hass, lamp, monkeypatch) -> None:
+    monkeypatch.setattr("tests.fake_lamp._MODE_ECHO", WHOLE_MESSAGE)
+    device = heard(Device(hass, ADDRESS, MODELS["H6199"]))
+    await device.submit(BLUE_RHYTHM)
+    lamp.write_started, lamp.write_gate = asyncio.Event(), asyncio.Event()
+    blocker = asyncio.create_task(device.submit(Power(True)))
+    await asyncio.wait_for(lamp.write_started.wait(), 1)
+    replaced = asyncio.create_task(device.submit(MusicIntent("rhythm", sensitivity=7, colour=(255, 0, 0))))
+    await asyncio.sleep(0)
+    second = asyncio.create_task(device.submit(MusicIntent("spectrum")))
+    await asyncio.sleep(0)
+    lamp.write_gate.set()
+    assert await asyncio.gather(blocker, replaced, second) == [True, False, True]
+    assert _last_music(lamp) == "33 05 13 04 2a 00 01 00 00 ff"
+    await device.link.release()
+
+
 @COMBINED_LAMP
 @pytest.mark.parametrize(
     ("before", "key", "on", "after"),
