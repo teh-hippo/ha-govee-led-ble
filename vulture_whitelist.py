@@ -132,6 +132,9 @@ _.flow_speed  # source_fade.ksy writes the top flow speed
 _.backdrop  # h70b1.ksy text_line
 _.glyph_size  # h70b1.ksy text_line
 _.zero  # h8604.ksy sends it between the music style and the fixed-colour flag
+_.num_sections  # section_colours upload writer
+_.num_bulbs  # h7046.ksy bulb_record
+_.kelvin_again  # h7046.ksy sends a white's temperature twice
 
 overwrite_confirmed  # existing automations still pass it to apply_custom_effect
 
