@@ -343,10 +343,25 @@ export class PanelEditorController {
     const current = this.model.content;
     if (current.kind !== "music" || current.mode === mode) return;
     const content = this.musicTemplateContent(mode);
-    if (content) {
-      this.installEditedContent({ ...content, sensitivity: current.sensitivity,
-        colour: current.colour ? [...current.colour] : null });
+    if (content) this.installEditedContent(this.carriedMusicContent(current, content));
+  }
+
+  private carriedMusicContent(current: MusicProfileContent, content: MusicProfileContent): MusicProfileContent {
+    const music = this.model.modelCatalogue!.music!;
+    const settings = music.settings[content.mode];
+    const passes = (modes: string[]) => modes.includes(current.mode) && modes.includes(content.mode);
+    const carried = { ...content };
+    if (music.carry.sensitivity) carried.sensitivity = current.sensitivity;
+    if (passes(music.carry.style) && current.calm != null && content.calm != null) carried.calm = current.calm;
+    const automatic = current.colour === null && passes(music.carry.colour_mode);
+    if (settings.colour && automatic && !settings.colour_fixed) carried.colour = null;
+    if (settings.colour && current.colour && passes(music.carry.colour)) {
+      carried.colour = [...current.colour];
+      if (settings.colour_targets?.some(target => target.id === current.colour_target)) {
+        carried.colour_target = current.colour_target;
+      }
     }
+    return carried;
   }
   public paintColourChanged(colour: RGB): void {
     if (this.model.paintBlendActive) {

@@ -54,6 +54,8 @@ export function testCatalogue(): ModelEffectCatalogue {
       sensitivity_min: 0,
       sensitivity_max: 100,
       sensitivity_start: 100,
+      carry: { sensitivity: true, style: ["energetic", "rhythm"], colour_mode: ["energetic", "rhythm"],
+        colour: ["energetic", "rhythm"] },
     },
     video: {
       modes: [{ id: "movie", label: "Movie" }, { id: "game", label: "Game" }],

@@ -425,7 +425,13 @@ function decodeMusicCatalogue(value: unknown, name: string): NonNullable<DeviceC
   const music = record(value, name);
   const settings = record(music.settings, `${name}.settings`);
   for (const [mode, value] of Object.entries(settings)) decodeMusicSettings(value, `${name}.settings.${mode}`);
+  const carry = record(music.carry, `${name}.carry`);
+  boolean(carry.sensitivity, `${name}.carry.sensitivity`);
+  for (const key of ["style", "colour_mode", "colour"]) {
+    array(carry[key], `${name}.carry.${key}`).forEach(mode => string(mode, `${name}.carry.${key}`));
+  }
   return {
+    carry: carry as NonNullable<DeviceCatalogue["music"]>["carry"],
     modes: decodeModeOptions(music.modes, `${name}.modes`),
     start_mode: string(music.start_mode, `${name}.start_mode`),
     settings: settings as NonNullable<DeviceCatalogue["music"]>["settings"],

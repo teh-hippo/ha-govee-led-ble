@@ -920,6 +920,31 @@ test("Reactive mode changes preserve common fields, identity, and generated name
   });
 });
 
+test.each([
+  { passing: [] as string[], colour: null, calm: false },
+  { passing: ["energetic", "rhythm"], colour: [1, 2, 3], calm: true },
+])("Reactive mode changes keep what passes between $passing", ({ passing, colour, calm }) => {
+  const model = new PanelModel(() => undefined);
+  model.isAdmin = true;
+  model.customEffectCategory = "music";
+  const selected = device("entry-a", "TEST-DEST");
+  model.devices = [selected];
+  model.selectedDeviceId = selected.config_entry_id;
+  installTestCatalogue(model);
+  const music = model.modelCatalogue!.music!;
+  music.carry = { sensitivity: true, style: passing, colour_mode: passing, colour: passing };
+  music.settings.energetic.style_labels = ["Dynamic", "Soft"];
+  music.settings.rhythm.style_labels = ["Dynamic", "Soft"];
+  const controller = editor(model);
+
+  controller.newCustomEffect("music");
+  controller.musicContentChanged({
+    kind: "music", mode: "energetic", sensitivity: 42, colour: [1, 2, 3], calm: true, parameters: {},
+  });
+  controller.musicModeChanged("rhythm");
+  expect(model.content).toMatchObject({ mode: "rhythm", sensitivity: 42, colour, calm });
+});
+
 test("Reset restores a new effect name and blank content", () => {
   const model = new PanelModel(() => undefined);
   model.isAdmin = true;
