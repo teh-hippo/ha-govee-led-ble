@@ -162,8 +162,14 @@ def colour_preset(colour: Rgb | int) -> LampPreset:
 
 
 def _add(
-    scene_sound: Callable[[int], int], section_colours: int, current: tuple[LampPreset, ...], value: PresetValue
+    scene_sound: Callable[[int], int],
+    limit: int,
+    section_colours: int,
+    current: tuple[LampPreset, ...],
+    value: PresetValue,
 ) -> tuple[tuple[LampPreset, ...], list[bytes]]:
+    if len(current) >= limit:
+        raise ValueError("Lamp preset inventory is full")
     if isinstance(value, SegmentColours) and sum(item.kind == _SEGMENTS for item in current) >= section_colours:
         raise ValueError(f"The lamp keeps at most {section_colours} section colour presets")
     scene = value if isinstance(value, StoredScene) else None
@@ -199,22 +205,22 @@ def _delete(current: tuple[LampPreset, ...], position: int) -> list[bytes]:
 
 
 def _add_whole(
-    scene_sound: Callable[[int], int], current: tuple[LampPreset, ...], value: PresetValue
+    scene_sound: Callable[[int], int], limit: int, current: tuple[LampPreset, ...], value: PresetValue
 ) -> tuple[tuple[LampPreset, ...], list[bytes]]:
     if isinstance(value, SegmentColours):
         raise ValueError("The lamp keeps no section colours")
-    return _add(scene_sound, 0, current, value)
+    return _add(scene_sound, limit, 0, current, value)
 
 
 def preset_list(
     *, limit: int, section_colours: int, scene_sound: Callable[[int], int], upload: UploadTerms
 ) -> DevicePresets:
     """Read in one combined reply; it can also hold up to `section_colours` sets of section colours."""
-    add = _bound(_add, scene_sound, section_colours)
-    return DevicePresets(limit, _whole_list, _decode, add, _reorder, _delete, upload=upload, combined=True)
+    add = _bound(_add, scene_sound, limit, section_colours)
+    return DevicePresets(_whole_list, _decode, add, _reorder, _delete, upload=upload, combined=True)
 
 
 def paged_presets(*, limit: int, scene_sound: Callable[[int], int], upload: UploadTerms) -> DevicePresets:
     """Read as a count and then pages of colours and scenes."""
-    add = _bound(_add_whole, scene_sound)
-    return DevicePresets(limit, _next_page, _decode_pages, add, _reorder, _delete, upload=upload, combined=False)
+    add = _bound(_add_whole, scene_sound, limit)
+    return DevicePresets(_next_page, _decode_pages, add, _reorder, _delete, upload=upload, combined=False)

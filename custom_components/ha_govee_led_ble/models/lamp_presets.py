@@ -33,7 +33,6 @@ class LampPreset:
 
 @dataclass(frozen=True, slots=True)
 class DevicePresets:
-    limit: int
     request: Callable[[tuple[Any, ...]], bytes | None]  # the next query after these replies; None once complete
     decode: Callable[[str, tuple[Any, ...]], tuple[LampPreset, ...]]  # from the lamp's own schema
     add: Callable[[tuple[LampPreset, ...], PresetValue], tuple[tuple[LampPreset, ...], list[bytes]]]
@@ -67,8 +66,6 @@ class PresetEdit:
         if swatches and isinstance(self.colour, tuple) and (swatch := swatches.kelvin_of(self.colour)):
             value = swatch
         if value is not None:
-            if len(current) >= presets.limit:
-                raise ValueError("Lamp preset inventory is full")
             if isinstance(self.colour, int) and white is None:
                 raise RefusedValueError("The lamp has no white control")
             if isinstance(self.colour, int) and white and not white.low <= self.colour <= white.high:

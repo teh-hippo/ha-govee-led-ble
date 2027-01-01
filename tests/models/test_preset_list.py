@@ -8,6 +8,7 @@ from kaitaistruct import ValidationFailedError
 from custom_components.ha_govee_led_ble.models.catalogue import SceneType
 from custom_components.ha_govee_led_ble.models.editing import RefusedValueError
 from custom_components.ha_govee_led_ble.models.lamp_presets import LampPreset, PresetEdit, SegmentColours
+from custom_components.ha_govee_led_ble.models.preset_list import scene_preset
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import Read
 from custom_components.ha_govee_led_ble.protocol.converters import KelvinRange
@@ -21,6 +22,7 @@ from tests.identified import resolve_for
 
 NO_SCENE_PRESETS = frozenset({"H607C"})
 WHITE_ONLY_PRESETS = frozenset({"H60B0"})
+OVER_LIMIT_PRESETS = [("H6093", 0, 7), ("H6093", 0, 8), ("H6022", 8, 8), ("H60B0", 8, 8)]  # colours, scenes
 
 MODEL = resolve_for(MODELS["H61F5"])
 assert MODEL.device_presets is not None
@@ -150,7 +152,7 @@ def test_a_fourth_section_colour_entry_is_refused(sku: str) -> None:
 def test_lamps_with_the_mixed_list_accept_every_message(sku: str) -> None:
     model = resolve_for(MODELS[sku])
     presets = model.device_presets
-    assert presets is not None and presets.limit == 6 and model.scenes is not None
+    assert presets is not None and model.scenes is not None
     scene = next(scene for scene in model.scenes.by_name.values() if scene.scene_type is SceneType.PLAIN)
     records: tuple[LampPreset, ...] = ()
     sent = [presets.request(())]
@@ -159,6 +161,10 @@ def test_lamps_with_the_mixed_list_accept_every_message(sku: str) -> None:
         sent += [*frames, *presets.delete(records, len(records) - 1)]
     sent += presets.reorder(records, records[::-1])
     assert guard(model.schema, sent, frozenset({Transfer.BYTE_INDEX})) == sent
+    for value in (3000, 4000):
+        records, _ = presets.add(records, value)
+    with pytest.raises(ValueError, match="inventory is full"):
+        presets.add(records, 5000)
     reply = frame(0xAC, 0, 1, 0, len(COLOUR), 4, 0, COLOUR)
     event = decode(model, reply, BulkAssembly())
     assert isinstance(event, Reply) and event.fields == {"lamp_presets": COLOUR}
@@ -171,7 +177,7 @@ def test_lamps_with_the_mixed_list_accept_every_message(sku: str) -> None:
 def test_paged_list_reads_a_count_then_three_presets_a_page(sku: str, limit: int, kind: SceneType) -> None:
     model = resolve_for(MODELS[sku])
     presets = model.device_presets
-    assert presets is not None and presets.limit == limit and model.scenes is not None
+    assert presets is not None and model.scenes is not None
     pages = ("00 04", "01 01 00 00010203 00 010a8c00 01 16000000", "01 02 00 00040506")
     queries: list[bytes] = []
     replies: tuple[object, ...] = ()
@@ -199,6 +205,11 @@ def test_paged_list_reads_a_count_then_three_presets_a_page(sku: str, limit: int
     assert guard(model.schema, sent, frozenset({Transfer.BYTE_INDEX})) == sent
     with pytest.raises(ValueError, match="no section colours"):
         presets.add((), STRIP)
+    full: tuple[LampPreset, ...] = ()
+    for blue in range(limit):
+        full, _ = presets.add(full, (0, 0, blue))
+    with pytest.raises(ValueError, match="inventory is full"):
+        presets.add(full, RGB)
     empty = decode(model, frame(0xAA, 0x7B, 0, 0))
     assert isinstance(empty, Reply) and presets.request((empty.fields["lamp_presets"],)) is None
 
@@ -222,7 +233,7 @@ def test_separate_lists_are_read_page_by_page(sku: str) -> None:
     presets = model.device_presets
     colours, scenes, count, colour_page, *scene_pages = SEPARATE[sku]
     assert isinstance(colours, int) and isinstance(scenes, int)
-    assert presets is not None and presets.limit == colours + scenes
+    assert presets is not None
     pages = [count, *([f"{colour_page} 00010203 010a8c00"] if colour_page else []), *scene_pages]
     replies: tuple[object, ...] = ()
     for page in map(bytes.fromhex, pages):
@@ -281,6 +292,22 @@ def test_the_h60b0_button_keeps_only_whites_from_2700_to_6500() -> None:
         full = add(full, kelvin)
     with pytest.raises(ValueError, match="inventory is full"):
         add(full, 6000)
+
+
+@pytest.mark.parametrize("sku", ["H6022", "H60B0"])
+def test_old_scenes_over_the_limit_leave_room_for_another_white(sku: str) -> None:
+    model = resolve_for(MODELS[sku], protocol="1/1")
+    presets = model.device_presets
+    assert presets is not None
+    names = [name for name, scene in model.scenes.by_name.items() if model.scenes.accepts(scene)]
+    current: tuple[LampPreset, ...] = ()
+    for name in names[:6]:
+        current, _ = presets.add(current, preset_scene(model, name))
+    current += tuple(scene_preset(preset_scene(model, name), 0) for name in names[6:8])
+    for kelvin in (2700, 3000, 3500, 4000, 4500, 5000):
+        current, _ = PresetEdit(colour=kelvin).prepare(presets, current, WHITE, None, 0, partial(preset_scene, model))
+    current, frames = PresetEdit(colour=5500).prepare(presets, current, WHITE, None, 0, partial(preset_scene, model))
+    assert len(current) == 15 and frames
 
 
 @pytest.mark.parametrize(

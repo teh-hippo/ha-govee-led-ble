@@ -474,7 +474,6 @@ def _stored(name: str) -> StoredScene:
 
 def test_a_white_preset_outside_the_lamps_range_is_refused() -> None:
     presets = DevicePresets(
-        limit=4,
         request=lambda _: None,
         decode=lambda *_: (),
         add=lambda current, _: (current, []),

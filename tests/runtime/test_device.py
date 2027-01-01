@@ -97,7 +97,7 @@ from tests.lamps.layered import BLANK_LAYER, FILL_PATTERNS, MOVE_DISTANCE, twink
 from tests.lamps.music import strip_music
 from tests.lamps.settings import CURRENT_LIMIT, LIGHT_COUNT
 from tests.lamps.speeds import SPEED_NAMES
-from tests.models.test_preset_list import NO_SCENE_PRESETS, WHITE_ONLY_PRESETS
+from tests.models.test_preset_list import NO_SCENE_PRESETS, OVER_LIMIT_PRESETS, WHITE_ONLY_PRESETS
 from tests.runtime.products import paced, pair
 
 
@@ -729,6 +729,28 @@ async def test_separate_presets_are_stored_moved_and_removed(hass, lamp) -> None
             assert await presets(PresetEdit(remove=1)) == [red, *expected]
             expected = [red, *expected]
         assert await presets(PresetEdit(remove=len(expected))) == expected[:-1]
+    await device.link.release()
+
+
+@pytest.mark.parametrize(("lamp", "colours", "scenes"), OVER_LIMIT_PRESETS, indirect=["lamp"])
+async def test_a_list_past_its_limit_is_shown_and_can_be_shortened(hass, lamp, colours, scenes) -> None:
+    model, stored = lamp.speaks.model, StoredPresets(lamp)
+    stored.colours = [bytes([1, 0x0A, 0x8C + index, 0]) for index in range(colours)]
+    stored.scenes = [(100 + index).to_bytes(2, "little").ljust(stored.scene_size, b"\0") for index in range(scenes)]
+    device = heard(Device(hass, ADDRESS, paced(model.product, FAST.pacing)))
+    device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
+    presets = device.commands.lamp_presets
+    name = next(name for name, scene in model.scenes.by_name.items() if model.scenes.accepts(scene))
+    with patch.object(lamp, "handle", stored.respond):
+        listed = await presets()
+        assert len(listed) == colours + scenes
+        written = len(lamp.written)
+        with pytest.raises(ValueError, match="inventory is full"):
+            await presets(PresetEdit(scene=name))
+        assert not [data for data in lamp.written[written:] if data[0] != QUERY_PREFIX]
+        assert await presets(PresetEdit(remove=len(listed))) == listed[:-1]
+        if colours:
+            assert await presets(PresetEdit(remove=1)) == listed[1:-1]
     await device.link.release()
 
 

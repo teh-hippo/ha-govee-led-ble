@@ -519,8 +519,6 @@ class Commands:
             records = presets.decode(model.schema, replies)
         except (KaitaiStructError, EOFError, ValueError) as err:
             raise UnansweredError("No complete lamp preset inventory") from err
-        if len(records) > presets.limit:
-            raise UnansweredError("No complete lamp preset inventory")
         return records
 
     async def lamp_presets(self, edit: PresetEdit | None = None) -> list[Mapping[str, object]]:
