@@ -232,7 +232,7 @@ def test_hdmi_profile_settings_and_readback() -> None:
             [12, 3, 1, 44, 1],
         ),
         (
-            {"hdmi_input": 4, "hdmi_connected": 5},
+            {"hdmi_input": 4, "hdmi_connected": 8},
             {"video_sensitivity": 25},
             {"colour_calibration": (10, 20, 30)},
             {"blank_screen": (True, BlankScreenPolicy(1, 300, 0))},
@@ -243,7 +243,7 @@ def test_hdmi_profile_settings_and_readback() -> None:
         read = intents.evidence(model, setting)
         assert read is not None and read != "ack"
         assert intents.frames(model, intents.Query(read)) == [frame(0xAA, 0xA9, body[0])]
-        response = [3, 2, 4, 0xF5] if body[0] == 3 else body
+        response = [3, 2, 4, 0x80] if body[0] == 3 else body
         reply = status.decode(model, frame(0xAA, 0xA9, *response))
         assert isinstance(reply, status.Reply)
         assert reply.fields == fields
