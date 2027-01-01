@@ -89,16 +89,13 @@ export class GoveeVideoProfileEditor extends LitElement {
     const zoneSettings = this.settings.filter(
       (setting): setting is VideoZonesSetting => setting.kind === "zones",
     );
-    const generalFields = scalarSettings.flatMap(setting =>
-      this.settingIncluded(setting)
-        ? setting.fields.filter(field => field.section === "general")
-        : [],
-    );
-    const imageFields = scalarSettings.flatMap(setting =>
-      this.settingIncluded(setting)
-        ? setting.fields.filter(field => field.section === "image")
-        : [],
-    );
+    const fieldsIn = (section: VideoScalarField["section"]) => scalarSettings.flatMap(setting => {
+      if (!this.settingIncluded(setting)) return [];
+      const off = setting.off_while && this.content?.[setting.off_while] ? setting.off_reason : undefined;
+      return setting.fields.filter(field => field.section === section).map(field => ({ field, off }));
+    });
+    const generalFields = fieldsIn("general");
+    const imageFields = fieldsIn("image");
 
     return html`
       <div class="editor-grid">
@@ -114,7 +111,7 @@ export class GoveeVideoProfileEditor extends LitElement {
         <section class="card" ?hidden=${!generalFields.length &&
           !scalarSettings.some(setting => this.settingIncluded(setting) && setting.blank_screen_policy !== null)}>
           <div class="parameter-stack">
-            ${generalFields.map(field => this.renderScalarField(field))}
+            ${generalFields.map(({ field, off }) => this.renderScalarField(field, off))}
             ${scalarSettings.filter(setting => this.settingIncluded(setting) && setting.blank_screen_policy !== null)
               .map(setting => this.renderBlankScreenPolicy(setting))}
           </div>
@@ -122,7 +119,7 @@ export class GoveeVideoProfileEditor extends LitElement {
         <section class="card" ?hidden=${!imageFields.length}>
           <h3 class="section-title">Image</h3>
           <div class="parameter-stack">
-            ${imageFields.map(field => this.renderScalarField(field))}
+            ${imageFields.map(({ field, off }) => this.renderScalarField(field, off))}
           </div>
         </section>
         ${zoneSettings.map(setting => this.renderZoneSetting(setting))}
@@ -145,7 +142,7 @@ export class GoveeVideoProfileEditor extends LitElement {
     this.updateContent(content => updateVideoSetting(content, setting, included));
   }
 
-  private renderScalarField(field: VideoScalarField) {
+  private renderScalarField(field: VideoScalarField, off?: string) {
     if (field.when_true && !Boolean(this.content?.[field.when_true])) return nothing;
     const value = this.content?.[field.key] ?? field.control.default;
     if (field.control.kind === "switch") {
@@ -199,6 +196,8 @@ export class GoveeVideoProfileEditor extends LitElement {
         next => this.updateContent(content => {
           content[field.key] = clampInteger(next, control.min, control.max);
         }),
+        undefined,
+        off,
       );
     }
     return this.renderEndpointRangeField(field, typeof value === "number" ? value : control.default);
@@ -364,6 +363,7 @@ export class GoveeVideoProfileEditor extends LitElement {
     maximum: number,
     changed: (value: number) => void,
     describedBy?: string,
+    off?: string,
   ) {
     return html`
       <govee-slider-control
@@ -371,11 +371,12 @@ export class GoveeVideoProfileEditor extends LitElement {
         .value=${value}
         .minimum=${minimum}
         .maximum=${maximum}
-        .describedBy=${describedBy}
-        .disabled=${this.disabled}
+        .describedBy=${off ? "off-reason" : describedBy}
+        .disabled=${this.disabled || off !== undefined}
         @value-changed=${(event: CustomEvent<SliderControlChange>) =>
           this.runInteraction(event.detail.interaction, () => changed(event.detail.value))}
       ></govee-slider-control>
+      ${off ? html`<p class="section-note muted" id="off-reason">${off}</p>` : nothing}
     `;
   }
 

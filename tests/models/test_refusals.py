@@ -8,9 +8,11 @@ from custom_components.ha_govee_led_ble.const import DOMAIN
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.runtime import intents
 from custom_components.ha_govee_led_ble.runtime.refusals import BlockedError, allow
+from custom_components.ha_govee_led_ble.studio.projection import catalogue
 from tests.conftest import call
 from tests.fake_lamp import ADDRESS
 from tests.identified import resolve_for
+from tests.studio_client import apply_custom_effect, saved
 
 _ADDR = ADDRESS.replace(":", "").lower()
 _WHITE = (255, 213, 161)  # 4000 K
@@ -137,6 +139,19 @@ def test_a_part_switched_on_by_the_same_action_takes_its_segments() -> None:
     allow(model, [intents.PartPower("base", True), paint], off)
 
 
+@pytest.mark.parametrize("lamp", ["H607C"], indirect=True)
+async def test_a_saved_effect_plays_whole_with_a_part_off(hass, setup_entry, lamp, hass_ws_client) -> None:
+    lamp.power, lamp.parts = True, [True, False]
+    await setup_entry("H607C")
+    main = er.async_get(hass).async_get_entity_id("light", DOMAIN, _ADDR)
+    assert main
+    content = {"kind": "static_rgb", "rgb_scale": 100, "segments": [list(_RED)] * 13}
+    item = await saved(await hass_ws_client(hass), "All red", content)
+    lamp.written.clear()
+    await apply_custom_effect(hass, main, effect_id=item["id"])
+    assert bytes.fromhex("33051501ff00000000000000ff1f00") in [bytes(sent)[:15] for sent in lamp.written]
+
+
 @pytest.mark.parametrize("setting", ["speaker_pairing", "shield_mode"])
 def test_speaker_settings_are_refused_while_the_speaker_is_off(setting) -> None:
     model = resolve_for(MODELS["H6020"])
@@ -146,35 +161,20 @@ def test_speaker_settings_are_refused_while_the_speaker_is_off(setting) -> None:
     allow(model, [intents.SetRegister("bluetooth_speaker", 1)], {"bluetooth_speaker": 0}.get)
 
 
-@pytest.mark.parametrize(
-    ("sound_now", "sound_asked", "level", "refused"),
-    [
-        (True, True, 25, True),
-        (True, None, 25, True),
-        (True, True, 50, False),  # the sensitivity the lamp already has
-        (True, False, 25, False),
-        (False, True, 25, False),
-    ],
-)
-def test_sensitivity_is_refused_while_sound_effects_is_on(sound_now, sound_asked, level, refused) -> None:
-    model = resolve_for(MODELS["H8604"])
-    shown = {"video_sound_effects": sound_now, "video_sensitivity": 50}.get
-    change = intents.VideoIntent(
-        "movie", sound_effects=sound_asked, settings=(intents.VideoRegister("video_sensitivity", level),)
-    )
-    if refused:
-        with pytest.raises(BlockedError, match=r"Turn off Sound Effects to change Sensitivity\."):
-            allow(model, [change], shown)
-    else:
-        allow(model, [change], shown)
+def test_the_editor_holds_sensitivity_while_sound_effects_is_on() -> None:
+    settings = catalogue(resolve_for(MODELS["H8604"]))["video"]["settings"]
+    held = {item["id"]: (item["off_while"], item["off_reason"]) for item in settings if "off_while" in item}
+    assert held == {"video_sensitivity": ("sound_effects", "Turn off Sound Effects to change Sensitivity.")}
 
 
 @pytest.mark.parametrize("lamp", ["H8604"], indirect=True)
-async def test_sensitivity_is_refused_from_what_the_lamp_reports(hass, setup_entry, lamp) -> None:
-    lamp.power, lamp.mode = True, bytes([0, 0, 9, 50, 1, 2, 50])  # video, with sound effects on
+async def test_a_look_with_sound_effects_and_sensitivity_is_sent_whole(hass, setup_entry, lamp) -> None:
+    lamp.power, lamp.mode = True, bytes([0, 0, 8, 50, 1, 2, 50])  # video, with sound effects on
     entry = await setup_entry("H8604")
-    change = intents.VideoIntent("movie", whole_screen=True, settings=(intents.VideoRegister("video_sensitivity", 25),))
+    change = intents.VideoIntent(
+        "movie", sound_effects=True, settings=(intents.VideoRegister("video_sensitivity", 25),)
+    )
     lamp.written.clear()
-    with pytest.raises(BlockedError):
-        await entry.runtime_data.submit(change)
-    assert not lamp.written
+    await entry.runtime_data.submit(change)
+    sent = [bytes(item).hex()[:6] for item in lamp.written]
+    assert sent.index("330500") < sent.index("33a901")

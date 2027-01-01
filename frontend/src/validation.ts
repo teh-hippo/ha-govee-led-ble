@@ -654,6 +654,10 @@ function decodeVideoSettingDescriptor(value: unknown, name: string): VideoSettin
       ? null
       : decodeVideoBlankScreenPolicy(setting.blank_screen_policy, `${name}.blank_screen_policy`),
     ...(setting.partial === undefined ? {} : { partial: boolean(setting.partial, `${name}.partial`) }),
+    ...(setting.off_while === undefined ? {} : {
+      off_while: string(setting.off_while, `${name}.off_while`),
+      off_reason: string(setting.off_reason, `${name}.off_reason`),
+    }),
   };
 }
 

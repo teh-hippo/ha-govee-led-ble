@@ -1,4 +1,4 @@
-"""Changes a lamp's present state refuses.  Each lamp states its own condition and what the user is told."""
+"""Controls a lamp's present state holds.  Each lamp states its own condition and what the user is told."""
 
 from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass
@@ -62,10 +62,10 @@ class SettingWhileOff:
 
 @dataclass(frozen=True, slots=True)
 class VideoSettingWhileOn:
-    """A video setting that cannot change while a video switch stays on."""
+    """A video setting the editor holds while a video switch is on; a look that carries both is sent whole."""
 
     message: str
-    setting: str  # the read that shows it
+    setting: str  # the video setting
     switch: str  # the video mode field
 
 

@@ -174,7 +174,6 @@ class Commands:
         trace = self.link.trace
         token = trace.begin(self.link.generation, type(intent).__name__)
         try:
-            self.allow(intent)
             confirmed = await self._submit(intent, owner, when, still_current, selector_when, submission)
         except BaseException as err:
             outcome = (
