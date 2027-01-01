@@ -1,11 +1,12 @@
 """Lamp-owned inventories are independent of the Home Assistant effect library."""
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
 from ..protocol.converters import KelvinRange, Rgb
 from ..protocol.transport import Upload
+from ..protocol.writers.effect_bodies import SpeedPage
 from .editing import RefusedValueError
 from .upload_terms import UploadTerms
 
@@ -32,6 +33,14 @@ class LampPreset:
 
 
 @dataclass(frozen=True, slots=True)
+class StoredSpeed:
+    """How a preset keeps a scene's speed, where that differs from playing it."""
+
+    unmoved: int  # the speed of a scene whose speed was never chosen
+    compose: Callable[[bytes, Sequence[SpeedPage], int | None], Upload]  # a composed scene's body at a speed
+
+
+@dataclass(frozen=True, slots=True)
 class DevicePresets:
     request: Callable[[tuple[Any, ...]], bytes | None]  # the next query after these replies; None once complete
     decode: Callable[[str, tuple[Any, ...]], tuple[LampPreset, ...]]  # from the lamp's own schema
@@ -40,6 +49,7 @@ class DevicePresets:
     delete: Callable[[tuple[LampPreset, ...], int], list[bytes]]
     upload: UploadTerms = field(kw_only=True)  # an edit's
     combined: bool = field(kw_only=True)  # answered in the frames that otherwise carry combined status
+    speed: StoredSpeed | None = None
 
 
 @dataclass(frozen=True, slots=True)

@@ -148,7 +148,9 @@ def _body(fill: Callable[[Any], int]) -> bytes:
     return serialize(root, fill(root))
 
 
-def _ripple(param: bytes, pages: Sequence[SpeedPage], option: int | None) -> bytes:
+def _ripple(
+    param: bytes, pages: Sequence[SpeedPage], option: int | None, ripple_page: Callable[[int, int], int]
+) -> bytes:
     source = parse_exact(EffectBodies.RippleCatalogue, param)
     upload = _WIRE.RippleUpload()
     upload.len_side, upload.len_top = len(source.side._raw_body), source.len_top
@@ -157,9 +159,9 @@ def _ripple(param: bytes, pages: Sequence[SpeedPage], option: int | None) -> byt
     upload.padding = []
     if option is not None:
         apply_speed([record.body for record in upload.side.records], pages, option)
-        # The reference reads the ripple speeds from the page numbered as the chosen speed, for every ripple.
-        if page := next((page for page in pages if page.page == option), None):
-            for record in upload.top.records:
+        for number, record in enumerate(upload.top.records):
+            wanted = ripple_page(number, option)
+            if page := next((page for page in pages if page.page == wanted), None):
                 if option < len(page.ripple_move):
                     record.body.movement_speed = page.ripple_move[option]
                 if option < len(page.ripple_colour):
@@ -171,14 +173,21 @@ def _is_ripple(param: bytes) -> bool:
     return param.startswith(EffectBodies.RippleCatalogue.marker)
 
 
-def _scene(param: bytes, pages: Sequence[SpeedPage], option: int | None) -> Upload:
+def _composed(
+    ripple_page: Callable[[int, int], int], param: bytes, pages: Sequence[SpeedPage], option: int | None
+) -> Upload:
     if _is_ripple(param):
         return Upload(
             Subtype.ripple_scene,
-            _ripple(param, pages, option),
+            _ripple(param, pages, option, ripple_page),
             Transfer.BYTE_INDEX,
         )
     return layered_scene(param, pages, option, compose=True)
+
+
+# Playing reads every ripple's speeds from the page numbered as the chosen speed; a preset keeps each ripple's own page.
+_play_scene = partial(_composed, lambda _number, option: option)
+stored_scene = partial(_composed, lambda number, _option: number)
 
 
 def scene_route(before_write_interval: float) -> SceneRoute:
@@ -190,7 +199,7 @@ def scene_route(before_write_interval: float) -> SceneRoute:
         confirm_start=False,
         upload_reply="status",
         operations=frozenset({SceneOperation.PLAIN, SceneOperation.COMPOSE}),
-        compose=_scene,
+        compose=_play_scene,
         recolouring=SceneColours(
             offsets=range(0, 331, 30),
             start=0,
