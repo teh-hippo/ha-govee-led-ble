@@ -19,7 +19,7 @@ def test_section_swatches_keep_the_picked_companion_and_mask(protocol: str) -> N
 
     sections = SegmentColour((((1, 6), warm), ((3,), outside)))
     assert frames(model, sections) == [
-        frame(bytes.fromhex("33051501ffffff0a8cffa95721")),
         frame(bytes.fromhex("33051501fff9fd000000000004")),
+        frame(bytes.fromhex("33051501ffffff0a8cffa95721")),
     ]
     assert requested_fields(model, sections) == {("colour", 1): 2700, ("colour", 6): 2700, ("colour", 3): outside}

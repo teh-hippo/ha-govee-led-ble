@@ -703,6 +703,10 @@ def _mismatches(model: Resolved, sku: str, label: str) -> dict[str, str]:
         expected = REFERENCE_FRAMES.get((sku, name), expected)
         if "music." in name and expected[:1] == [MASTER_MUSIC_POWER_ON]:
             expected = expected[1:]
+        # Master sent a message for each group as given. The reference orders them by colour, green before blue;
+        # a lamp of two sections keeps section order.
+        if name.endswith("segment.color.two_groups") and model.segments > 2:
+            expected = expected[::-1]
         if sent != expected:
             found[name] = f"sent {sent}; master sent {expected}"
     for name, record in _absent(sku, label).items():

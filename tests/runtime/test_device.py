@@ -2181,17 +2181,17 @@ async def test_the_link_survives_a_late_or_missing_acknowledgement(hass, lamp, a
 async def test_painting_stops_at_the_first_message_the_lamp_does_not_take(device, lamp, answer, error) -> None:
     await device.refresh()
     before = len(lamp.written)
-    blue = bytes((0, 0, 255))
-    lamp.declines = lambda data: answer if data[4:7] == blue else None
+    green, red = bytes((0, 255, 0)), bytes((255, 0, 0))
+    lamp.declines = lambda data: answer if data[4:7] == red else None
     painted = SegmentColour((((1,), (255, 0, 0)), ((2,), (0, 0, 255)), ((3,), (0, 255, 0))))
 
     with pytest.raises(error):
         await device.submit(painted)
 
     written = lamp.written[before:]
-    assert [data[4:7] for data in written if data[0] == COMMAND_PREFIX] == [bytes((255, 0, 0)), blue]
+    assert [data[4:7] for data in written if data[0] == COMMAND_PREFIX] == [green, red]
     assert any(data[:2] == bytes((QUERY_PREFIX, Domain.segments)) for data in written)
-    assert device.state.field(("colour", 1)).observed == (255, 0, 0)
+    assert device.state.field(("colour", 3)).observed == (0, 255, 0)
     assert device.state.field(("colour", 2)).requested is None
 
 

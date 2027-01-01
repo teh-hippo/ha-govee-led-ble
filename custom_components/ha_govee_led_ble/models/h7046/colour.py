@@ -8,7 +8,7 @@ from ...protocol.frame import child, rgb_node, schema_root, serialize, serialize
 from ...protocol.transport import fragment_byte_indexed
 from ...protocol.writers import standard_commands
 from ..own_protocol import OwnProtocol
-from ..painting import SectionPaint, Sent, section_values
+from ..painting import SectionPaint, Sent, colour_number, message_order, section_values
 from ..static_colour import BulbChoices, rgb
 from ..upload_terms import UploadTerms
 
@@ -20,6 +20,8 @@ _MASK_SIZE = 6
 _PAINTED_WHITES = KelvinRange(1000, 10000, palette_aliases=True)
 _UPLOAD = UploadTerms("prefix_status", before_write_interval=0.0)
 _COLOUR_HEAD = 11  # kind, num_bulbs, three colours
+_SIGN_WRAP = 1 << 32
+_TEXT_STEP = 31
 _WHITE_HEAD = 7  # kind, num_bulbs, kelvin, separator, kelvin again
 
 
@@ -49,17 +51,31 @@ def _bulb(colour: SectionPaint) -> tuple[Rgb, Rgb, Rgb]:
     return top, middle, bottom
 
 
+def _three_number(colours: tuple[Rgb, ...]) -> int:
+    """The number a bulb's three colours are ordered by, over each read as a signed value."""
+    number = 0
+    for character in ", ".join(str(colour_number(colour) - _SIGN_WRAP) for colour in colours):
+        number = number * _TEXT_STEP + ord(character)
+    return number
+
+
+def _kelvin_number(kelvin: int) -> int:
+    return kelvin
+
+
 def _upload(threes: Mapping[tuple[Rgb, ...], list[int]], whites: Mapping[int, list[int]]) -> list[bytes]:
     wire = schema_root("h7046")
     root = wire.BulbColourUpload()
     root.num_records = len(threes) + len(whites)
     root.records, root.padding = [], []
-    for colours, bulbs in threes.items():
+    for colours in message_order(threes, _three_number):
+        bulbs = threes[colours]
         record = child(wire.BulbRecord, root)
         record.kind, record.num_bulbs, record.bulbs = wire.BulbLook.three_colours, len(bulbs), bulbs
         record.colours = [rgb_node(record, colour) for colour in colours]
         root.records.append(record)
-    for kelvin, bulbs in whites.items():
+    for kelvin in message_order(whites, _kelvin_number):
+        bulbs = whites[kelvin]
         record = child(wire.BulbRecord, root)
         record.kind, record.num_bulbs, record.bulbs = wire.BulbLook.white, len(bulbs), bulbs
         record.kelvin, record.separator, record.kelvin_again = kelvin, 0, kelvin
