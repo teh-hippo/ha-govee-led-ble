@@ -20,6 +20,7 @@ from custom_components.ha_govee_led_ble.models.geometry import capped_or_normal
 from custom_components.ha_govee_led_ble.models.layered_presets import LayerCounts
 from custom_components.ha_govee_led_ble.models.music import (
     BY_LAMP,
+    KEPT,
     NO_EFFECT,
     RED,
     CarryOver,
@@ -169,7 +170,7 @@ def _music_product(
             sensitivity=Span(0, 99, 99),
             confirm=read.mode,
             carry=CarryOver(
-                sensitivity=False,
+                sensitivity=KEPT,
                 style=NO_EFFECT,
                 colour_mode=NO_EFFECT,
                 colour=NO_EFFECT,
@@ -1010,7 +1011,7 @@ def test_firmware_decides_combined_palettes_without_changing_music(firmware: str
             sensitivity=Span(0, 99, 99),
             confirm=read.mode,
             carry=CarryOver(
-                sensitivity=False,
+                sensitivity=KEPT,
                 style=NO_EFFECT,
                 colour_mode=NO_EFFECT,
                 colour=NO_EFFECT,
@@ -1746,7 +1747,7 @@ def test_reported_count_sets_music_and_segment_bounds(sections) -> None:
         sensitivity_max=99,
         sensitivity_start=99,
         carry=CarryOver(
-            sensitivity=False,
+            sensitivity=KEPT,
             style=NO_EFFECT,
             colour_mode=NO_EFFECT,
             colour=NO_EFFECT,

@@ -34,7 +34,7 @@ from custom_components.ha_govee_led_ble.models.h617a.palette import PALETTE as S
 from custom_components.ha_govee_led_ble.models.h8604.video import BOX
 from custom_components.ha_govee_led_ble.models.identity import discovery_sku
 from custom_components.ha_govee_led_ble.models.lamp_presets import LampPreset
-from custom_components.ha_govee_led_ble.models.music import BY_LAMP, NO_EFFECT, CarryOver, Span, bind_music
+from custom_components.ha_govee_led_ble.models.music import BY_LAMP, KEPT, NO_EFFECT, CarryOver, Span, bind_music
 from custom_components.ha_govee_led_ble.models.music_replies import InlineMusicObservation, described_music
 from custom_components.ha_govee_led_ble.models.product import (
     Declaration,
@@ -155,7 +155,7 @@ def _music_model(music: tuple[MusicMode, ...], lights: int = 15) -> Resolved:
                 confirm=Reports.mode,
                 upload_reply="status" if any(mode.preset for mode in music) else None,
                 carry=CarryOver(
-                    sensitivity=False,
+                    sensitivity=KEPT,
                     style=NO_EFFECT,
                     colour_mode=NO_EFFECT,
                     colour=NO_EFFECT,
@@ -2491,7 +2491,7 @@ def test_inherited_music_sensitivity_follows_a_resolved_limit() -> None:
             sensitivity=Span(0, 80, 80) if unit.firmware.at_least("2.00.00") else Span(0, 99, 99),
             confirm=read.mode,
             carry=CarryOver(
-                sensitivity=False,
+                sensitivity=KEPT,
                 style=NO_EFFECT,
                 colour_mode=NO_EFFECT,
                 colour=NO_EFFECT,

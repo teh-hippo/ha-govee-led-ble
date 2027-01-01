@@ -11,6 +11,7 @@ from ..product import Declaration, Operations, Reports, Specification, Unit, as_
 from ..scenes import ALL_LAYERED_OPERATIONS, ANY_FORMAT, SceneColours
 from ..status import REREAD_EVERYTHING, Addresses, Connection, Pacing, Read
 from ..vocab import (
+    KEPT,
     NO_COLOUR,
     NO_EFFECT,
     RED,
@@ -203,7 +204,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         start_mode="energetic",
         upload_reply="status",
         carry=CarryOver(
-            sensitivity=True, style=NO_EFFECT, colour_mode=NO_EFFECT, colour=NO_EFFECT, colour_under_automatic=False
+            sensitivity=KEPT, style=NO_EFFECT, colour_mode=NO_EFFECT, colour=NO_EFFECT, colour_under_automatic=False
         ),
     )
     yield spec.design(

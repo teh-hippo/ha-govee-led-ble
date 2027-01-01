@@ -13,6 +13,7 @@ from ..status import EVERY_SECTION, REREAD_EVERYTHING, Addresses, Connection, Pa
 from ..vocab import (
     ACK,
     EVERY_EFFECT,
+    KEPT,
     NO_COLOUR,
     NO_EFFECT,
     RED,
@@ -192,11 +193,11 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         upload_reply="status",
         before_write_interval=0.0,
         carry=CarryOver(
-            sensitivity=True, style=NO_EFFECT, colour_mode=NO_EFFECT, colour=NO_EFFECT, colour_under_automatic=False
+            sensitivity=KEPT, style=NO_EFFECT, colour_mode=NO_EFFECT, colour=NO_EFFECT, colour_under_automatic=False
         )
         if palette_music
         else CarryOver(
-            sensitivity=True,
+            sensitivity=KEPT,
             style=EVERY_EFFECT,
             colour_mode=EVERY_EFFECT,
             colour=EVERY_EFFECT,

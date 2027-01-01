@@ -50,6 +50,7 @@ class Repeated:
             raise ValueError("the sensitivity sent for an unreported one must fit in a byte")
 
 
+KEPT: Final = "kept"  # the next effect takes the sensitivity in force
 EVERY_EFFECT: Final = "every effect"
 NO_EFFECT: Final[frozenset[str]] = frozenset()
 type Passes = frozenset[str] | Literal["every effect"]  # the effects a value in force passes between
@@ -63,7 +64,7 @@ def passes(among: Passes, slug: str) -> bool:
 class CarryOver:
     """What the next effect picked keeps of the values in force."""
 
-    sensitivity: bool | Repeated
+    sensitivity: Literal["kept"] | Repeated
     style: Passes
     colour_mode: Passes  # automatic or fixed
     colour: Passes  # the fixed colour and, on a lamp that picks them, the lights it is on
@@ -377,7 +378,7 @@ class Music:
     ) -> MusicInForce:
         """Take the values this effect passes on; one not given stays as it was."""
         carry = self.carry
-        if carry.sensitivity is True:
+        if carry.sensitivity == KEPT:
             kept = replace(kept, sensitivity=sensitivity)
         if calm is not None and passes(carry.style, slug):
             kept = replace(kept, calm=calm)

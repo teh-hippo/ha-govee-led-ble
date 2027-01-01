@@ -22,6 +22,8 @@ from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..scenes import EVERY_SCENE_OPERATION
 from ..status import EVERY_SECTION, REREAD_EVERYTHING, Addresses, Connection, ConnectRead, Pacing, Read
 from ..vocab import (
+    EVERY_EFFECT,
+    KEPT,
     NO_EFFECT,
     RGB_WHITE,
     CarryOver,
@@ -178,11 +180,15 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         start_mode="dynamic",
         upload_reply="status",
         carry=CarryOver(
-            sensitivity=True, style=NO_EFFECT, colour_mode=_STYLE_PAIR, colour=_STYLE_PAIR, colour_under_automatic=False
+            sensitivity=KEPT, style=NO_EFFECT, colour_mode=_STYLE_PAIR, colour=_STYLE_PAIR, colour_under_automatic=False
         )
         if len(music) > 1
         else CarryOver(
-            sensitivity=False, style=NO_EFFECT, colour_mode=NO_EFFECT, colour=NO_EFFECT, colour_under_automatic=False
+            sensitivity=KEPT,
+            style=NO_EFFECT,
+            colour_mode=EVERY_EFFECT,
+            colour=EVERY_EFFECT,
+            colour_under_automatic=False,
         ),
     )
     yield spec.design(

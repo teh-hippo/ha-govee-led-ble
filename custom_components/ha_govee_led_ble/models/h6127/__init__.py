@@ -45,6 +45,7 @@ from ..status import (
 )
 from ..vocab import (
     EVERY_EFFECT,
+    KEPT,
     NO_COLOUR,
     NO_EFFECT,
     RED,
@@ -369,7 +370,7 @@ def _own_editors(
         upload_reply="status",
         before_write_interval=0.0,
         carry=CarryOver(
-            sensitivity=True, style=NO_EFFECT, colour_mode=NO_EFFECT, colour=EVERY_EFFECT, colour_under_automatic=False
+            sensitivity=KEPT, style=NO_EFFECT, colour_mode=NO_EFFECT, colour=EVERY_EFFECT, colour_under_automatic=False
         ),
     )
     if full:
@@ -453,11 +454,11 @@ def _editors(unit: Unit, spec: Specification, via: Operations, *, ten: bool, lig
         start_mode="energetic",
         upload_reply="status",
         carry=CarryOver(
-            sensitivity=True, style=NO_EFFECT, colour_mode=NO_EFFECT, colour=NO_EFFECT, colour_under_automatic=False
+            sensitivity=KEPT, style=NO_EFFECT, colour_mode=NO_EFFECT, colour=NO_EFFECT, colour_under_automatic=False
         )
         if uploaded_music
         else CarryOver(
-            sensitivity=True,
+            sensitivity=KEPT,
             style=EVERY_EFFECT,
             colour_mode=EVERY_EFFECT,
             colour=EVERY_EFFECT,

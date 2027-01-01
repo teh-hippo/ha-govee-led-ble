@@ -9,6 +9,7 @@ from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..scenes import ANY_FORMAT, EVERY_SCENE_OPERATION, RGB_SCENE_OPERATIONS
 from ..status import EVERY_SECTION, REREAD_EVERYTHING, Addresses, Connection, Pacing, Read
 from ..vocab import (
+    KEPT,
     NO_EFFECT,
     RGB_WHITE,
     CarryOver,
@@ -162,7 +163,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         start_mode="dynamic",
         upload_reply="status",
         carry=CarryOver(
-            sensitivity=True, style=NO_EFFECT, colour_mode=_STYLE_PAIR, colour=_STYLE_PAIR, colour_under_automatic=False
+            sensitivity=KEPT, style=NO_EFFECT, colour_mode=_STYLE_PAIR, colour=_STYLE_PAIR, colour_under_automatic=False
         ),
     )
     yield spec.design(unit.menu.palettes(WHOLE_BASIC_PALETTE, combined=True), upload, confirm=read.mode)

@@ -12,6 +12,7 @@ from ..scenes import EVERY_SCENE_OPERATION, SceneColours
 from ..status import EVERY_SECTION, REREAD_EVERYTHING, Addresses, Connection, Pacing, Read
 from ..vocab import (
     EVERY_EFFECT,
+    KEPT,
     NO_COLOUR,
     RED,
     RGB_WHITE,
@@ -166,7 +167,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         upload_reply=None,
         before_write_interval=0.0,
         carry=CarryOver(
-            sensitivity=True,
+            sensitivity=KEPT,
             style=EVERY_EFFECT,
             colour_mode=EVERY_EFFECT,
             colour=EVERY_EFFECT,

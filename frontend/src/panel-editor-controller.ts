@@ -351,7 +351,7 @@ export class PanelEditorController {
     const settings = music.settings[content.mode];
     const passes = (modes: string[]) => modes.includes(current.mode) && modes.includes(content.mode);
     const carried = { ...content };
-    if (music.carry.sensitivity) carried.sensitivity = current.sensitivity;
+    carried.sensitivity = current.sensitivity;
     if (passes(music.carry.style) && current.calm != null && content.calm != null) carried.calm = current.calm;
     const automatic = current.colour === null && passes(music.carry.colour_mode);
     if (settings.colour && automatic && !settings.colour_fixed) carried.colour = null;

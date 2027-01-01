@@ -9,6 +9,7 @@ from ..product import Declaration, Operations, Reports, Specification, Unit, as_
 from ..status import EVERY_SECTION, REREAD_EVERYTHING, Addresses, Connection, Pacing, Read
 from ..vocab import (
     ACK,
+    KEPT,
     NO_COLOUR,
     NO_EFFECT,
     RED,
@@ -172,7 +173,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         upload_reply="status",
         before_write_interval=0.0,
         carry=CarryOver(
-            sensitivity=True, style=NO_EFFECT, colour_mode=NO_EFFECT, colour=NO_EFFECT, colour_under_automatic=False
+            sensitivity=KEPT, style=NO_EFFECT, colour_mode=NO_EFFECT, colour=NO_EFFECT, colour_under_automatic=False
         ),
     )
     yield spec.sync(

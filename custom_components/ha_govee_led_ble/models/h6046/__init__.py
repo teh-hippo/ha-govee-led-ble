@@ -11,6 +11,7 @@ from ..product import Declaration, Operations, Reports, Specification, Unit, as_
 from ..scenes import EVERY_SCENE_OPERATION, SceneColours
 from ..status import EVERY_SECTION, REREAD_EVERYTHING, Addresses, Clock, Connection, Pacing, PartStatus, Read
 from ..vocab import (
+    KEPT,
     NO_COLOUR,
     NO_EFFECT,
     RED,
@@ -160,7 +161,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         upload_reply="status",
         before_write_interval=0.0,
         carry=CarryOver(
-            sensitivity=True,
+            sensitivity=KEPT,
             style=NO_EFFECT,
             colour_mode=_BAR_EFFECTS,
             colour=_BAR_EFFECTS,
