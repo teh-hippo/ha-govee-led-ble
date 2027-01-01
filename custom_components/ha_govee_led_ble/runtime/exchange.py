@@ -92,6 +92,7 @@ class Exchange:
         self._owed_generation = 0
         self._settled: dict[ReplyKey, asyncio.Future[None]] = {}
         self._played: list[Ack | Reply] | None = None  # answers to messages being played, as they are paid
+        self._owed_before_play: dict[ReplyKey, int] = {}  # answers owed when playing began; they are paid first
         self.mutation_attempts = 0
         self.last_command = 0
         self._misses = 0
@@ -111,7 +112,10 @@ class Exchange:
         """Return whether a current waiter will handle this event."""
         late = self._pay(event.key)
         if late and self._played is not None:
-            self._played.append(event)
+            if earlier := self._owed_before_play.get(event.key):
+                self._owed_before_play[event.key] = earlier - 1
+            else:
+                self._played.append(event)
         pending = None if late else self._waiters.pop(event.key, None)
         if pending is not None and pending.future.done():
             pending = None
@@ -174,10 +178,10 @@ class Exchange:
                 settled.set_result(None)
         return True
 
-    async def _settle(self, key: ReplyKey, wait: float) -> None:
-        """Wait for owed answers.  An unanswered upload owes none: `send` ends its link."""
+    async def _paid(self, key: ReplyKey, wait: float) -> asyncio.Future[None] | None:
+        """Wait for owed answers.  Returns the wait that ran out, or None once nothing is owed."""
         if key not in self._debts():
-            return
+            return None
         settled = self._settled.get(key)
         if settled is None:
             settled = self._settled[key] = asyncio.get_running_loop().create_future()
@@ -185,8 +189,15 @@ class Exchange:
             async with asyncio.timeout(wait):
                 await asyncio.shield(settled)
         except TimeoutError:
+            return settled
+        return None
+
+    async def _settle(self, key: ReplyKey, wait: float) -> None:
+        """Wait for owed answers and give up those that do not come.  An unanswered upload owes none: `send` ends its
+        link."""
+        if (unpaid := await self._paid(key, wait)) is not None:
             self.link.trace.record_event(self.link.generation, "owed_answer_lost", count=self._owed.pop(key, 0))
-            if self._settled.get(key) is settled:
+            if self._settled.get(key) is unpaid:
                 del self._settled[key]
 
     @asynccontextmanager
@@ -293,10 +304,11 @@ class Exchange:
     ) -> Played:
         """Write frames in order, `gap` seconds after one another, stopping for no answer.  After the last, wait once,
         up to `wait` seconds, for the answers of its kind.  An answer that has still not come stays owed, so a later
-        request of that kind waits for it first."""
+        request of that kind waits for it first.  Answers owed from before are paid first and are not this run's."""
         if any(map(_upload_ack, keys)) and (upload is None or upload.reply is None):
             raise ValueError("an upload needs its lamp's terms")
         heard = self._played = []
+        self._owed_before_play = dict(self._debts())
         owed = 0
         try:
             for frame, key in zip(frames, keys, strict=True):
@@ -311,9 +323,10 @@ class Exchange:
                 await self.write(frame)
                 await asyncio.sleep(gap)
             if (last := next((key for key in reversed(keys) if key is not None), None)) is not None:
-                await self._settle(last, wait)
+                await self._paid(last, wait)
         finally:
             self._played = None
+            self._owed_before_play = {}
         by_status = upload is not None and upload.reply == "prefix_status"
 
         def took(answer: Ack) -> bool:

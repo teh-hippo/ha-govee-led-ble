@@ -7,6 +7,7 @@ from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..scenes import RGB_SCENE_OPERATIONS
 from ..status import EVERY_SECTION, REREAD_EVERYTHING, Addresses, Connection, Pacing, Read
 from ..vocab import (
+    NO_COLOUR,
     RGB_WHITE,
     colour_from_mode_reply_not_mode_0b,
     exactly,
@@ -47,7 +48,10 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     white = via.kelvin(2700, 6500, direct_rgb=RGB_WHITE, palette_aliases=False)
     yield spec.colour_pieces(1)
     yield spec.put_back(
-        via.ordinary_look(levels=None, smooth_change=False, switches=via.no_switches),
+        via.black_goes_back_as(
+            NO_COLOUR,
+            via.ordinary_look(levels=None, smooth_change=False, switches=via.no_switches),
+        ),
         gap=0.015,
     )
     yield spec.light(

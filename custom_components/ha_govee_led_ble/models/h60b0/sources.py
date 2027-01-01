@@ -198,7 +198,7 @@ OWN_PROTOCOL = OwnProtocol(
         ),
     },
     commands={
-        "Colour": lambda m, request: [m.settable_colour.write(request.rgb, 0, (0, 0, 0), 1)],
+        "Colour": lambda m, request: [m.settable_colour.plain(request.rgb, 1)],
         "ColourTemp": _whole_white,
         "SegmentColour": _section_colours,
         "SegmentColourTemp": _section_white,

@@ -59,6 +59,7 @@ from .own_protocol import OwnProtocol
 from .painting import EverySection, GroupedColours, OneByOneWithWhites, SectionsUpload, in_section_order, one_by_one
 from .preset_list import no_sound, paged_presets, preset_list
 from .put_back import (
+    BlackGoesBackAs,
     GroupsThenLevels,
     LevelsInGroups,
     LevelsTogether,
@@ -699,6 +700,7 @@ class Operations(SceneRoutes):
     ordinary_look = OrdinaryLook
     packed_look = PackedLook
     colour_alone = staticmethod(colour_alone)
+    black_goes_back_as = BlackGoesBackAs
     groups_then_levels = GroupsThenLevels
     upload_with_levels = UploadWithLevels
     levels_together = LevelsTogether

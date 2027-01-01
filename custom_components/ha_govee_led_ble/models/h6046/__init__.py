@@ -206,6 +206,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             colour_only=False,
             colour=None,
         ),
+        read.section_level_zero_shows(100),
         read.mode,
         read.music(BarColours(unlit=RED)),
     )

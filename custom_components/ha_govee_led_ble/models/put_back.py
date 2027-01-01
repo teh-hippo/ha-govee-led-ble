@@ -7,6 +7,7 @@ from typing import TYPE_CHECKING, Any
 
 from ..protocol.converters import PaletteTemperature, Rgb, kelvin_report_rgb, segment_mask_lsb
 from ..protocol.writers import standard_commands
+from .music import BLACK
 from .painting import (
     GroupedColours,
     SectionPaint,
@@ -194,7 +195,7 @@ def one_message_per_colour(m: Resolved, colours: Sequence[SectionPaint]) -> Sent
 def _each_colour(m: Resolved, colours: Sequence[SectionPaint]) -> Sent:
     sections = sections_of(m, colours)
     frames = [
-        m.settable_colour.write(colour, 0, (0, 0, 0), segment_mask_lsb(sections[colour], m.segments))
+        m.settable_colour.plain(colour, segment_mask_lsb(sections[colour], m.segments))
         for colour in message_order(sections, colour_number)
     ]
     return by_colour(m, sections, frames)
@@ -277,6 +278,18 @@ class PackedLook:
         return joined(whole_brightness(m, look), body)
 
 
+@dataclass(frozen=True, slots=True)
+class BlackGoesBackAs:
+    """The look, with `colour` in place of each black the lamp held."""
+
+    colour: Rgb
+    look: LookMessages
+
+    def __call__(self, m: Resolved, look: Look) -> Sent:
+        held = {key: self.colour if value == BLACK else value for key, value in look.held.items()}
+        return self.look(m, Look(held, look.brightness))
+
+
 def colour_alone(m: Resolved, look: Look) -> Sent:
     """The colour as it was picked, and nothing of the look besides.  A brightness asked for with it goes first."""
     held = look.held.get(("colour", 1))
@@ -286,5 +299,5 @@ def colour_alone(m: Resolved, look: Look) -> Sent:
         colour = Sent((m.settable_colour.write(m.commands.kelvin_direct_rgb, kelvin, preview, mask),), {}, None)
         held = kelvin
     else:
-        colour = Sent((m.settable_colour.write(_picked(m, held), 0, (0, 0, 0), mask),), {}, None)
+        colour = Sent((m.settable_colour.plain(_picked(m, held), mask),), {}, None)
     return joined(asked_brightness(m, look), Sent(colour.frames, {("colour", 1): held}, None))

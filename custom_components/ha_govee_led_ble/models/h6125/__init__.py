@@ -343,7 +343,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
                 3 if levels else 4,
                 colour=read.sections_show_white_rgb,
                 colour_only=not levels,
-            )
+            ),
+            *((read.section_level_zero_shows(100),) if levels else ()),
         )
 
 

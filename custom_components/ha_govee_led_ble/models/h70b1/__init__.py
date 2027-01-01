@@ -12,6 +12,7 @@ from ..product import Declaration, Menu, Operations, Reports, Specification, Uni
 from ..status import EVERY_SECTION, REREAD_EVERYTHING, Addresses, Connection, Pacing, Read
 from ..vocab import (
     KEPT,
+    NO_COLOUR,
     NO_EFFECT,
     RED,
     RGB_WHITE,
@@ -64,7 +65,10 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.layout(lights=520)
     yield spec.colour_pieces(1)
     yield spec.put_back(
-        via.ordinary_look(levels=None, smooth_change=False, switches=via.no_switches),
+        via.black_goes_back_as(
+            NO_COLOUR,
+            via.ordinary_look(levels=None, smooth_change=False, switches=via.no_switches),
+        ),
         gap=0.015,
     )
     yield spec.light(

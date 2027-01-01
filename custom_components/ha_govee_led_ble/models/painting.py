@@ -91,8 +91,7 @@ def in_section_order(m: Resolved, colours: Sequence[SectionPaint]) -> Sent:
     """A message for each colour, in the order its first section comes."""
     sections = sections_of(m, colours)
     frames = (
-        m.settable_colour.write(colour, 0, (0, 0, 0), segment_mask_lsb(numbers, m.segments))
-        for colour, numbers in sections.items()
+        m.settable_colour.plain(colour, segment_mask_lsb(numbers, m.segments)) for colour, numbers in sections.items()
     )
     return by_colour(m, sections, frames)
 
@@ -155,5 +154,5 @@ class OneByOneWithWhites:
             if kelvin := self.whites.kelvin_of(colour):
                 frames.append(m.settable_colour.write(RGB_WHITE, kelvin, colour, mask))
             else:
-                frames.append(m.settable_colour.write(colour, 0, (0, 0, 0), mask))
+                frames.append(m.settable_colour.plain(colour, mask))
         return by_colour(m, sections, frames)

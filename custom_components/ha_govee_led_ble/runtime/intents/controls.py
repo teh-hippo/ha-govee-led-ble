@@ -71,7 +71,7 @@ def _device_frames(m: Resolved, intent: Intent) -> list[bytes]:
         case Colour(rgb):
             if rgb == NO_COLOUR and m.colour_pieces > 1:
                 raise ValueError("no colour is taken only by chosen sections on a lamp with more than one colour piece")
-            return [m.settable_colour.write(rgb, 0, (0, 0, 0), segment_mask_lsb(every, m.segments))]
+            return [m.settable_colour.plain(rgb, segment_mask_lsb(every, m.segments))]
         case ColourTemp(kelvin):
             return [_kelvin(m, every, kelvin)]
         case SegmentColour(groups):
@@ -178,7 +178,7 @@ def _segment_colour(m: Resolved, segments: Iterable[int], colour: Rgb | BulbColo
     mask = segment_mask_lsb(segments, m.segments)
     if isinstance(colour[0], tuple) and m.settable_colour.write_bulbs:
         return m.settable_colour.write_bulbs(colour, mask)
-    return m.settable_colour.write(one_colour(m, colour), 0, (0, 0, 0), mask)
+    return m.settable_colour.plain(one_colour(m, colour), mask)
 
 
 def combined_query(m: Resolved, read: ReadName) -> bool:

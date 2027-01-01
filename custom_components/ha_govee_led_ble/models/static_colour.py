@@ -20,6 +20,8 @@ class Reading:
 
 
 type Write = Callable[[Rgb, int, Rgb, int], bytes]
+NO_KELVIN = 0  # the temperature field of a message that carries a colour alone
+NO_PREVIEW: Rgb = (0x00, 0x00, 0x00)  # and its second colour field
 type Read = Callable[[Any], Reading]
 type Agrees = Callable[[object, object, KelvinRange | None], bool]
 
@@ -216,6 +218,10 @@ class StaticColour:
             raise ValueError("a lamp that paints bulbs apart states what Studio offers for them")
 
     white_bars: tuple[tuple[int, ...], ...] = ()  # the sections of each bar that reports its own temperature
+
+    def plain(self, colour: Rgb, mask: int) -> bytes:
+        """The message for a colour with no temperature beside it."""
+        return self.write(colour, NO_KELVIN, NO_PREVIEW, mask)
 
     def white_of(self, colour: Rgb, _sections: int) -> int | None:
         """The white that a colour picked for this many sections is stored as."""
