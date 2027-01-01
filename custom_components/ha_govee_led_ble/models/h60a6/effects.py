@@ -86,13 +86,13 @@ _PRESETS = (
         5,
         "Diffuse",
         797,
-        bodies.DiyBody((bodies.SpreadGatherLayer(50, MUSIC_PALETTE, 1, 5, 6),), _BLUE_BACKGROUND, 15),
+        bodies.DiyBody((bodies.SpreadGatherLayer(50, MUSIC_PALETTE, 1, 5, 6, rebound=0),), _BLUE_BACKGROUND, 15),
     ),
     NativePreset(
         6,
         "Gather",
         797,
-        bodies.DiyBody((bodies.SpreadGatherLayer(50, MUSIC_PALETTE, 1, 5, 5),), _BLUE_BACKGROUND, 15),
+        bodies.DiyBody((bodies.SpreadGatherLayer(50, MUSIC_PALETTE, 1, 5, 5, rebound=0),), _BLUE_BACKGROUND, 15),
     ),
     NativePreset(
         7,
@@ -110,7 +110,7 @@ _PRESETS = (
         9,
         "Breathe1",
         797,
-        bodies.DiyBody((bodies.RandomBreathingLayer(100, MUSIC_PALETTE, 10, 1),), _BLUE_BACKGROUND, 5),
+        bodies.DiyBody((bodies.RandomBreathingLayer(50, MUSIC_PALETTE, 10, 1),), _BLUE_BACKGROUND, 5),
     ),
     NativePreset(
         10,
@@ -122,13 +122,13 @@ _PRESETS = (
         11,
         "Spin1",
         797,
-        bodies.DiyBody((bodies.MeteorLayer(100, MUSIC_PALETTE, 8, 5, 3, 5, 1),), _BLUE_BACKGROUND, 5),
+        bodies.DiyBody((bodies.MeteorLayer(50, MUSIC_PALETTE, 8, 5, 3, 5, 1),), _BLUE_BACKGROUND, 5),
     ),
     NativePreset(
         12,
         "Spin2",
         797,
-        bodies.DiyBody((bodies.MeteorLayer(100, MUSIC_PALETTE, 8, 5, 3, 5, 0),), _BLUE_BACKGROUND, 5),
+        bodies.DiyBody((bodies.MeteorLayer(50, MUSIC_PALETTE, 8, 5, 3, 5, 0),), _BLUE_BACKGROUND, 5),
     ),
     NativePreset(
         13,

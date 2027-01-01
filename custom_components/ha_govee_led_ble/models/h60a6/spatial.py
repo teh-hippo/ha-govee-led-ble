@@ -27,16 +27,16 @@ _CONTROLS: dict[int, dict[str, Any]] = {
         index: {"motion": "flow", "direction": f"line_{index}", "count": 2, "colourful": True, "rebound": False}
         for index in (2, 3, 4)
     },
-    5: {"motion": "diffuse", "count": 5, "rebound": True},
-    6: {"motion": "gather", "count": 5, "rebound": True},
+    5: {"motion": "diffuse", "count": 5, "rebound": False},
+    6: {"motion": "gather", "count": 5, "rebound": False},
     7: {"motion": "scanning", "direction": "clockwise", "angle": 90, "rebound": False},
     8: {"motion": "scanning", "direction": "clockwise", "angle": 90, "rebound": True},
-    9: {"motion": "breathe", "count": 10, "synchronised": True, "speed": 100},
+    9: {"motion": "breathe", "count": 10, "synchronised": True},
     10: {"motion": "breathe", "count": 10, "synchronised": False},
     13: {"motion": "gradient_block", "block_min": 1, "count": 12},
     14: {"motion": "fade"},
     **{
-        index: {"motion": "spin", "style": f"spin_{index - 10}", "direction": "clockwise", "speed": 100}
+        index: {"motion": "spin", "style": f"spin_{index - 10}", "direction": "clockwise"}
         | {"count": 5, "trail": 3, "interval": 5}
         for index in (11, 12)
     },
