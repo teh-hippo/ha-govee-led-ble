@@ -196,6 +196,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.reports(
         read.bulk(Read.POWER_ON_BEHAVIOUR, Read.SEGMENTS, partial=True),
         read.sections(4, colour_only=False, colour=None),
+        read.section_level_zero_shows(100),
     )
     yield spec.reports(
         read.on_connect(Read.COLOUR_MODE),

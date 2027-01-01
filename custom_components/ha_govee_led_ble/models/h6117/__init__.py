@@ -336,7 +336,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             colour=read.sections_show_white_rgb,
             colour_only=not levels,
         )
-        yield spec.reports(report)
+        yield spec.reports(report, read.section_level_zero_shows(100))
 
 
 def _own_editors(unit: Unit, spec: Specification, via: Operations, *, protocol_2_or_3: bool) -> Iterator[Declaration]:

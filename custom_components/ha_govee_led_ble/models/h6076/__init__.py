@@ -263,6 +263,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         read.music(described_music if palette_music else every_colour_inline),
         *((read.bulk(Read.SEGMENTS, Read.GRADUAL, partial=True),) if protocol_2_1 else ()),
         read.sections(4, colour=read.sections_show_white_rgb, colour_only=False),
+        read.section_level_zero_shows(100),
     )
     pages = () if protocol_2_1 else (Read.SEGMENTS,)
     yield spec.reports(

@@ -330,6 +330,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
                     colour=read.sections_show_white_rgb,
                     colour_only=not levels,
                 ),
+                read.section_level_zero_shows(100),
             )
     else:
         yield SCENES_BELOW_1_03_01

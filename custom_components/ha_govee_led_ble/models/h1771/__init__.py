@@ -224,6 +224,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         read.mode,
         read.bulk(Read.POWER_ON_BEHAVIOUR, Read.PARTS, Read.SEGMENTS, partial=True),
         read.sections(4, colour_only=False, colour=None),
+        read.section_level_zero_shows(100),
     )
     yield spec.reports(
         read.on_connect(Read.POWER, Read.BRIGHTNESS, Read.COLOUR_MODE),

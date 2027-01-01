@@ -308,6 +308,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             colour=read.sections_show_white_rgb,
             colour_only=protocol_1_1,
         ),
+        read.section_level_zero_shows(100),
         read.video,
         read.music(protocol_1_1_music_reply if protocol_1_1 else styled_music_reply),
     )

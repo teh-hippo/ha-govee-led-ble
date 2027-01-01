@@ -225,6 +225,7 @@ class StandardStatus:
     bulk_partial: bool  # a well-framed combined reply answers the read even when records are absent
     reports_light_count: bool
     reads_unasked: bool
+    level_zero_shows: int | None  # what a section reported at level 0 shows as; None: as reported
     reported_whites: KelvinRange | None  # None: it has no white control
     unused_modes: frozenset[int]  # tags the lamp's schema describes that this controller does not use
     section_colour: SectionColour | None  # None: the section pages are always right

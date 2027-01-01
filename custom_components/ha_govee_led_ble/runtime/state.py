@@ -412,6 +412,14 @@ class DeviceState:
         )
         return dict(policy.show(white))
 
+    def _levels_shown(self, evidence: Mapping[FieldKey, object]) -> dict[FieldKey, object]:
+        """What a section reported at level 0 shows as, where the lamp states it."""
+        if (shown := self._model().status.level_zero_shows) is None:
+            return {}
+        return {
+            key: shown for key, value in evidence.items() if isinstance(key, tuple) and key[0] == "level" and value == 0
+        }
+
     def _sections_shown(self, evidence: Mapping[FieldKey, object]) -> dict[FieldKey, object]:
         """What every section shows once this reply joins the latest reports of the others."""
         shown_by = self._model().status.sections_shown
@@ -447,7 +455,7 @@ class DeviceState:
         model = self._model()
         shown = self._sections_shown(evidence)
         shown_apart = shown.keys() - evidence.keys()  # display only: the reply says nothing new about these
-        if rendered := {**self._display_overrides(evidence, source), **shown}:
+        if rendered := {**self._display_overrides(evidence, source), **shown, **self._levels_shown(evidence)}:
             values = {**evidence, **rendered}
         changed = {key for key, value in values.items() if key in self.fields and self.fields[key].appearance != value}
         inline_music = self._music_observed(values, inline_music, source)

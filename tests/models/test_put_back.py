@@ -155,3 +155,16 @@ async def test_effect_off_works_whatever_section_level_was_reported(hass, lamp, 
     lamp.segments = [(10, colour) for _level, colour in lamp.segments]
     assert await device.submit(intents.PutBack(snapshot))
     assert {reported for reported, _colour in lamp.segments} == {level}
+
+
+@pytest.mark.parametrize("lamp", ["H617A"], indirect=True)
+async def test_a_section_level_reported_as_zero_is_shown_and_put_back_as_full(hass, lamp, setup_entry) -> None:
+    lamp.segments = [(0, colour) for _level, colour in lamp.segments]
+    device = (await setup_entry("H617A")).runtime_data.device
+    await device.refresh()
+    snapshot = device.static_snapshot()
+    assert snapshot is not None
+    assert {snapshot.appearance["level", n] for n in range(1, len(lamp.segments) + 1)} == {100}
+    lamp.segments = [(10, colour) for _level, colour in lamp.segments]
+    assert await device.submit(intents.PutBack(snapshot))
+    assert {reported for reported, _colour in lamp.segments} == {100}

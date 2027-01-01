@@ -260,6 +260,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             colour_only=False,
             colour=None,
         ),
+        read.section_level_zero_shows(100),
     )
     if unit.firmware.at_least("1.00.10"):
         yield GAMES
