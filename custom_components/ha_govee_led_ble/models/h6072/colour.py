@@ -7,7 +7,7 @@ from ...protocol.frame import child, rgb_node, schema_root, serialize_frame
 from ..product import White
 
 _WIRE = schema_root("h6072")
-_ALL_SECTIONS = 0xFF
+_MASK_BYTE = 8
 
 
 def static_colour(rgb_direct: Rgb, kelvin: int, preview: Rgb, mask: int) -> bytes:
@@ -16,8 +16,8 @@ def static_colour(rgb_direct: Rgb, kelvin: int, preview: Rgb, mask: int) -> byte
     root.body.rgb_direct = rgb_node(root.body, rgb_direct)
     root.body.kelvin = kelvin
     root.body.rgb_preview = rgb_node(root.body, preview)
-    # Whole-lamp white uses a fixed ff 00 pair, unlike the big-endian RGB selection.
-    root.body.mask = 0xFF00 if kelvin and mask == _ALL_SECTIONS else mask
+    # A white puts its low mask byte first, unlike the big-endian RGB selection. Every section fits in that byte.
+    root.body.mask = mask << _MASK_BYTE if kelvin else mask
     return serialize_frame(root)
 
 
