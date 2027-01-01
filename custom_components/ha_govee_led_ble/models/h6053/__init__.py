@@ -22,6 +22,7 @@ from ..vocab import (
     RGB_WHITE,
     BarColours,
     CarryOver,
+    KelvinRange,
     PolledRead,
     Span,
 )
@@ -138,7 +139,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             confirm_brightness=Read.SEGMENTS if dimmed else None,
             white_reach=as_picked,
             brightness_reach=as_picked,
-            every_section=via.one_by_one,
+            every_section=via.one_by_one_with_whites(KelvinRange(1000, 10000, palette_aliases=True)),
         )
     else:
         yield spec.sections(

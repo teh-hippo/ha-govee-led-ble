@@ -56,7 +56,7 @@ from .light_routes import bind_commands
 from .music import CarryOver, Span, bind_music
 from .music_replies import ReadMusic
 from .own_protocol import OwnProtocol
-from .painting import EverySection, GroupedColours, SectionsUpload, one_by_one
+from .painting import EverySection, GroupedColours, OneByOneWithWhites, SectionsUpload, one_by_one
 from .preset_list import no_sound, paged_presets, preset_list
 from .refusals import Refusal
 from .remote import Remote
@@ -674,6 +674,7 @@ class Operations(SceneRoutes):
     one_by_one = staticmethod(one_by_one)
     grouped_colours = GroupedColours
     sections_upload = SectionsUpload
+    one_by_one_with_whites = OneByOneWithWhites
 
     bar_switch = PartSwitch(parts.combined, combined=True)
 
