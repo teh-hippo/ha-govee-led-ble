@@ -541,7 +541,8 @@ function numberParameter(
   if (typeof value !== "number" || !Number.isFinite(value)) {
     return fallback;
   }
-  return clampInteger(value, minimum, maximum);
+  // a lamp may start outside its own slider
+  return value === fallback ? value : clampInteger(value, minimum, maximum);
 }
 
 function booleanParameter(
