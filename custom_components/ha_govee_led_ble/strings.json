@@ -118,6 +118,9 @@
     "refused_value": {
       "message": "This device cannot use that value: {reason}."
     },
+    "blocked": {
+      "message": "{reason}"
+    },
     "invalid_control_request": {
       "message": "The requested control settings are invalid or unsupported."
     },

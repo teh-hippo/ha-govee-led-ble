@@ -6,6 +6,7 @@ from ...protocol.writers.effect_bodies import composed_scene
 from ..identity import Advertised, Decision, as_reported, connect_reads, listed_rules
 from ..music_replies import described_music
 from ..product import Declaration, Operations, Reports, Specification, Unit, as_picked
+from ..refusals import SectionLevelOnWhite, SettingWhileOff, every_section_the_same_white
 from ..scenes import EVERY_SCENE_OPERATION, SceneColours
 from ..status import EVERY_SECTION, REREAD_EVERYTHING, Addresses, Connection, Pacing, Read
 from ..vocab import (
@@ -101,6 +102,12 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         remembers_appearance=False,
         confirm=ACK,
         restore_order="as listed",
+    )
+    yield SectionLevelOnWhite(
+        "Segment brightness can't be changed while the whole lamp shows one white.", every_section_the_same_white
+    )
+    yield SettingWhileOff(
+        "Turn on the Bluetooth speaker first.", frozenset({"speaker_pairing", "shield_mode"}), needs="bluetooth_speaker"
     )
     yield spec.settings(
         SWITCHES["bluetooth_speaker"],

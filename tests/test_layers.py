@@ -162,6 +162,7 @@ def test_models_import_only_data_and_protocol_dependencies() -> None:
         ("models", "layered_presets"),
         ("models", "music_replies"),
         ("models", "product"),
+        ("models", "refusals"),
         ("models", "scenes"),
         ("models", "status"),
         ("models", "vocab"),

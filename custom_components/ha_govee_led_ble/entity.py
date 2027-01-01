@@ -18,6 +18,7 @@ from .models.status import Read
 from .models.vocab import ControlSpec
 from .runtime.commands import CompiledSubmission, DeviceCommandError
 from .runtime.intents import Intent, SegmentBrightness, SegmentColour, SegmentColourTemp
+from .runtime.refusals import BlockedError
 from .runtime.status import FieldKey
 
 
@@ -92,6 +93,7 @@ class GoveeEntity(CoordinatorEntity[GoveeCoordinator]):
         device failures become HA errors. `more` says the caller has further commands for the same action."""
         sent = [intent for intent in intents if intent is not None]
         try:
+            self.coordinator.device.allow(*sent)
             if len(sent) > 1:
                 for intent in sent:
                     self.coordinator.device.check(intent)
@@ -102,6 +104,10 @@ class GoveeEntity(CoordinatorEntity[GoveeCoordinator]):
                 translation_domain=DOMAIN,
                 translation_key="refused_value",
                 translation_placeholders={"reason": str(err)},
+            ) from err
+        except BlockedError as err:
+            raise ServiceValidationError(
+                translation_domain=DOMAIN, translation_key="blocked", translation_placeholders={"reason": str(err)}
             ) from err
         except ValueError as err:
             raise ServiceValidationError(translation_domain=DOMAIN, translation_key=invalid) from err

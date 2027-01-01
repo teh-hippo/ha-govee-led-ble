@@ -8,6 +8,7 @@ from ..catalogue import SceneType
 from ..identity import Advertised, Decision, as_reported, connect_reads, listed_rules
 from ..layered_presets import LayerCounts
 from ..product import Declaration, Operations, Reports, Specification, Unit, as_picked
+from ..refusals import SectionLevelOnWhite, any_section_white
 from ..scenes import EVERY_SCENE_OPERATION, SceneColours
 from ..status import EVERY_SECTION, Addresses, Connection, Pacing, Read, ReadName
 from ..vocab import (
@@ -137,6 +138,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         white_reach=as_picked,
         brightness_reach=as_picked,
     )
+    yield SectionLevelOnWhite("Segment brightness can't be changed while any segment shows white.", any_section_white)
     yield spec.settings(
         via.gradual(
             GRADUAL_CONTROL,
