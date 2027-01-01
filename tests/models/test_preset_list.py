@@ -19,6 +19,9 @@ from custom_components.ha_govee_led_ble.runtime.status import Reply, decode, rep
 from tests.fake_lamp import frame
 from tests.identified import resolve_for
 
+NO_SCENE_PRESETS = frozenset({"H607C"})
+WHITE_ONLY_PRESETS = frozenset({"H60B0"})
+
 MODEL = resolve_for(MODELS["H61F5"])
 assert MODEL.device_presets is not None
 PRESETS = MODEL.device_presets

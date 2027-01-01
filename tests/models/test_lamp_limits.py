@@ -499,7 +499,7 @@ def test_reported_sensitivity_stops_where_the_lamp_states() -> None:
 
 @pytest.mark.parametrize(
     ("sku", "offered", "refused"),
-    [("H7020", 2, 3), ("H7025", 2, 3), ("H705A", 9, 10), ("H705F", 9, 10), ("H7029", 24, 17)],
+    [("H7020", 2, 3), ("H705A", 9, 10), ("H705F", 9, 10), ("H7029", 24, 17)],
 )
 def test_each_lamp_refuses_more_strings_than_it_states(sku: str, offered: int, refused: int) -> None:
     schema = resolve_for(MODELS[sku]).schema

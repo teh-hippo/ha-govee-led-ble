@@ -97,6 +97,7 @@ from tests.lamps.layered import BLANK_LAYER, FILL_PATTERNS, MOVE_DISTANCE, twink
 from tests.lamps.music import strip_music
 from tests.lamps.settings import CURRENT_LIMIT, LIGHT_COUNT
 from tests.lamps.speeds import SPEED_NAMES
+from tests.models.test_preset_list import NO_SCENE_PRESETS, WHITE_ONLY_PRESETS
 from tests.runtime.products import paced, pair
 
 
@@ -661,8 +662,8 @@ class StoredPresets:
         projector = self.count == 0x24
         self.delete, self.per_page, self.scene_size = (0x28, 5, 3) if projector else (0x77, 4, 4)
         sku = lamp.speaks.model.sku
-        self.keeps_colours, self.keeps_scenes = not projector, sku != "H607C"
-        self.only_whites = sku == "H60B0"
+        self.keeps_colours, self.keeps_scenes = not projector, sku not in NO_SCENE_PRESETS
+        self.only_whites = sku in WHITE_ONLY_PRESETS
         self.colours: list[bytes] = []
         self.scenes: list[bytes] = []
 
