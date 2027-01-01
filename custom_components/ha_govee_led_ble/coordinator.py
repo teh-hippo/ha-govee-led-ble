@@ -1,7 +1,9 @@
 """A thin coordinator: entities subscribe to it; replies push changes and a routine poll sees outside changes."""
 
+import asyncio
 import logging
 from collections.abc import Callable, Mapping
+from contextlib import suppress
 from datetime import timedelta
 
 from bleak.exc import BleakError
@@ -21,13 +23,15 @@ from .effect_names import Entry, categories_from_options, entries, native_catego
 from .models.lamp_presets import PresetEdit
 from .models.product import Part, Product, Resolved
 from .models.registry import model_from_ble_name
+from .models.status import Read
 from .protocol.advertisement import ProtocolId
 from .runtime.ble_connection import async_identify
 from .runtime.commands import CompiledSubmission, DeviceCommandError, UnansweredError
 from .runtime.device import Device
 from .runtime.encryption import EncryptionLatch
 from .runtime.identity import IdentityUnresolvedError
-from .runtime.intents import Intent
+from .runtime.intents import Intent, RemotePairing
+from .runtime.state import REMOTE_WAITING
 from .studio import get_studio
 
 _LOGGER = logging.getLogger(__name__)
@@ -227,6 +231,32 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
             if self.device.link.connected:
                 self._resume_polling()
             self.async_update_listeners()
+
+    async def pair_remote(self) -> bool | None:
+        """Whether the lamp says it paired a remote; None where another request to pair took this one's place.
+        Cancelled, or left unanswered for the lamp's time limit, it ends the lamp's wait."""
+        remote, state = self.resolved.remote, self.device.state
+        assert remote is not None
+        if state.value(REMOTE_WAITING) is True or not await self.submit(RemotePairing(True)):
+            return None
+        ended = asyncio.Event()
+
+        @callback
+        def check() -> None:
+            if state.value(REMOTE_WAITING) is not True:
+                ended.set()
+
+        stop = self.async_add_listener(check)
+        try:
+            check()
+            with suppress(TimeoutError):
+                async with asyncio.timeout(remote.wait):
+                    await ended.wait()
+        finally:
+            stop()
+            if not ended.is_set():
+                await self.device.commands.leave_remote_pairing()
+        return state.value(Read.REMOTE_PAIRING) is True
 
     async def lamp_presets(self, edit: PresetEdit | None = None) -> list[Mapping[str, object]]:
         try:

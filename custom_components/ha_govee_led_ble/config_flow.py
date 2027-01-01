@@ -1,5 +1,6 @@
 """Config flow: Bluetooth discovery, manual entry, reconfigure and options."""
 
+import asyncio
 import logging
 import re
 from typing import Any
@@ -9,7 +10,13 @@ from bleak.exc import BleakError
 from bleak_retry_connector import BleakNotFoundError, BleakOutOfConnectionSlotsError
 from homeassistant.components import bluetooth
 from homeassistant.components.bluetooth import BluetoothServiceInfo
-from homeassistant.config_entries import ConfigEntry, ConfigFlow, ConfigFlowResult, OptionsFlowWithReload
+from homeassistant.config_entries import (
+    ConfigEntry,
+    ConfigEntryState,
+    ConfigFlow,
+    ConfigFlowResult,
+    OptionsFlowWithReload,
+)
 from homeassistant.const import CONF_ADDRESS
 from homeassistant.core import callback
 from homeassistant.helpers.device_registry import format_mac
@@ -24,11 +31,15 @@ from .const import (
     CONFIG_ENTRY_VERSION,
     DOMAIN,
 )
+from .coordinator import GoveeCoordinator
 from .effect_names import every_category
 from .models.identity import AwaitAdvertisement, Rejected, RejectReason
 from .models.registry import MODELS, discovery_model_from_ble_name, model_from_ble_name, resolve_model
+from .models.status import Read
 from .runtime.ble_connection import async_identify, async_validate_ble_connection
+from .runtime.commands import DeviceCommandError, LampOffError, RejectedError
 from .runtime.identity import Identity
+from .runtime.intents import RemotePairing
 from .studio import entry_removed
 
 _LOGGER = logging.getLogger(__name__)
@@ -58,6 +69,15 @@ def _identity_error(identity: Identity) -> str | None:
         case AwaitAdvertisement():
             return RejectReason.MISSING_PROTOCOL_ID.value
     return None
+
+
+def _remote_failure(err: DeviceCommandError) -> str:
+    match err:
+        case LampOffError():
+            return "lamp_off"
+        case RejectedError():
+            return "refused"
+    return "unreachable"
 
 
 class GoveeConfigFlow(ConfigFlow, domain=DOMAIN):
@@ -188,7 +208,87 @@ class GoveeConfigFlow(ConfigFlow, domain=DOMAIN):
 
 
 class GoveeOptionsFlow(OptionsFlowWithReload):
+    """The lamp's options, and pairing its own remote where it has one. Only the options change the entry."""
+
+    _pairing: asyncio.Task[bool | None] | None = None
+
+    def _coordinator(self) -> GoveeCoordinator | None:
+        entry = self.config_entry
+        return entry.runtime_data if entry.state is ConfigEntryState.LOADED else None
+
+    def _remote_paired(self) -> bool | None:
+        """Whether a remote is paired; None where the lamp has no remote or has not said."""
+        if (coordinator := self._coordinator()) is None or coordinator.resolved.remote is None:
+            return None
+        paired = coordinator.device.state.value(Read.REMOTE_PAIRING)
+        return None if paired is None else bool(paired)
+
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        if user_input is None and self._remote_paired() is not None:
+            return await self.async_step_menu()
+        return await self.async_step_device_options(user_input)
+
+    async def async_step_menu(self, _user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        action = "unpair_remote" if self._remote_paired() else "pair_remote"
+        return self.async_show_menu(step_id="menu", menu_options=["device_options", action])
+
+    async def async_step_pair_remote(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        if user_input is None:
+            return self.async_show_form(step_id="pair_remote")
+        return await self.async_step_pairing()
+
+    async def async_step_try_again(self, _user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        self._pairing = None
+        return await self.async_step_pairing()
+
+    async def async_step_pairing(self, _user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        if self._pairing is None:
+            if (coordinator := self._coordinator()) is None:
+                return self._pairing_failed("unreachable")
+            # Closing the window cancels this task, which ends the lamp's wait.
+            self._pairing = self.config_entry.async_create_background_task(
+                self.hass, coordinator.pair_remote(), "govee remote pairing"
+            )
+        if not self._pairing.done():
+            return self.async_show_progress(step_id="pairing", progress_action="pairing", progress_task=self._pairing)
+        return self.async_show_progress_done(next_step_id="pairing_ended")
+
+    async def async_step_pairing_ended(self, _user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        task = self._pairing
+        assert task is not None
+        if task.cancelled():
+            return self._pairing_failed("unreachable")
+        try:
+            paired = task.result()
+        except DeviceCommandError as err:
+            return self._pairing_failed(_remote_failure(err))
+        match paired:
+            case None:
+                return self._pairing_failed("busy")
+            case False:
+                return self._pairing_failed("not_found")
+        return self.async_abort(reason="remote_paired")
+
+    # Home Assistant wants a step for every menu it shows.
+    async_step_pair_not_found = async_step_pair_lamp_off = async_step_pair_unreachable = async_step_pairing_ended
+    async_step_pair_busy = async_step_pair_refused = async_step_pairing_ended
+
+    def _pairing_failed(self, why: str) -> ConfigFlowResult:
+        return self.async_show_menu(step_id=f"pair_{why}", menu_options=["try_again"])
+
+    async def async_step_unpair_remote(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        if user_input is None:
+            return self.async_show_form(step_id="unpair_remote")
+        if (coordinator := self._coordinator()) is None:
+            return self.async_abort(reason="remote_unreachable")
+        try:
+            await coordinator.submit(RemotePairing(False))
+        except DeviceCommandError as err:
+            return self.async_abort(reason=f"remote_{_remote_failure(err)}")
+        paired = coordinator.device.state.value(Read.REMOTE_PAIRING)
+        return self.async_abort(reason="remote_unpaired" if paired is False else "remote_still_paired")
+
+    async def async_step_device_options(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         sku = resolve_model(self.config_entry.data.get(CONF_MODEL))
         if sku is None:
             return self.async_abort(reason="not_supported")

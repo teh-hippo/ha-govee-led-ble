@@ -183,6 +183,8 @@ class Device:
     def _subscribed(self) -> None:
         self._bulk.reset()
         self.state.invalidate_mode()
+        if self.commands.end_remote_wait():  # a new connection finds the lamp no longer waiting
+            self.on_change()
 
     def _lost(self) -> None:
         self.observation_revision += 1
