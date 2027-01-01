@@ -12,6 +12,7 @@ from custom_components.ha_govee_led_ble.protocol.transport import COMMAND_PREFIX
 from custom_components.ha_govee_led_ble.runtime.commands import RejectedError, UnansweredError
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.intents import SegmentColour, frames
+from custom_components.ha_govee_led_ble.runtime.operations import requested_fields
 from tests.fake_lamp import ADDRESS, Domain, heard
 from tests.identified import resolve_for
 from tests.runtime.products import paced
@@ -265,6 +266,17 @@ def test_a_section_named_twice_keeps_its_later_colour() -> None:
     model = resolve_for(MODELS["H607C"])
     intent = SegmentColour(((_everywhere(model), WARM), ((1,), RED)))
     assert [frame.hex() for frame in frames(model, intent)] == list(PAINTINGS["H607C"][1])
+
+
+@pytest.mark.parametrize("split", [(), (2,)], ids=["one group", "two groups"])
+def test_two_groups_of_one_colour_are_one_message(split) -> None:
+    model = resolve_for(MODELS["H61E5"], lights=30)
+    white, every = (255, 209, 163), _everywhere(model)
+    parts = (every[: split[0]], every[split[0] :]) if split else (every,)
+    intent = SegmentColour(tuple((sections, white) for sections in parts))
+
+    assert [frame.hex() for frame in frames(model, intent)] == ["330515010000000fa0ffd1a3ff030000000000fc"]
+    assert {requested_fields(model, intent)["colour", n] for n in every} == {4000}
 
 
 def test_black_and_the_unlit_colour_are_one_colour() -> None:
