@@ -25,7 +25,7 @@ from ...models.vocab import (
 )
 from ...protocol.converters import PaletteTemperature
 from ..status import MUSIC_IN_FORCE, SCENE_ASSIGNMENTS, FieldKey
-from .controls import as_sent, own_setting
+from .controls import as_sent, every_section, own_setting
 from .effects import _start_code, _start_mode
 from .requests import (
     DREAMVIEW_INTENTS,
@@ -127,6 +127,8 @@ def _route(m: Resolved, intent: Intent) -> EffectRoute | None:
 def upload_terms(m: Resolved, intent: Intent) -> UploadTerms | None:
     """How the lamp takes this request's packets, as its declaration states; None: its declaration states nothing."""
     match intent:
+        case SegmentColour() if painted := every_section(m, intent):
+            return painted.upload
         case MusicIntent() if m.music_spec is not None:
             return UploadTerms(m.music_spec.upload_reply, m.music_spec.before_write_interval)
         case Scene(key):

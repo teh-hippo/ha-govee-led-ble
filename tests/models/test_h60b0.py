@@ -1,5 +1,6 @@
 """The final A5 position and the independent white registers must not confirm each other."""
 
+import asyncio
 from dataclasses import replace
 
 import pytest
@@ -15,14 +16,16 @@ from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.status import Read
 from custom_components.ha_govee_led_ble.models.vocab import Control, Register
 from custom_components.ha_govee_led_ble.protocol.frame import parse, schema_root
-from custom_components.ha_govee_led_ble.protocol.transport import BulkAssembly, uploads, xor_checksum
+from custom_components.ha_govee_led_ble.protocol.transport import COMMAND_PREFIX, BulkAssembly, uploads, xor_checksum
 from custom_components.ha_govee_led_ble.runtime import intents
+from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.state import DeviceState
 from custom_components.ha_govee_led_ble.runtime.status import Ack, Reply, decode, reply_keys
 from custom_components.ha_govee_led_ble.studio.projection import catalogue
 from tests.conftest import call
-from tests.fake_lamp import MUSIC_GROUP_READS, bulk_frames, lamp_for
+from tests.fake_lamp import ADDRESS, MUSIC_GROUP_READS, Domain, bulk_frames, heard, lamp_for
 from tests.identified import resolve_for
+from tests.runtime.products import paced
 
 
 def _model(revision: int) -> Resolved:
@@ -626,3 +629,21 @@ def test_the_button_keeps_a_scene_at_the_first_speed_until_one_is_chosen() -> No
     # The first layer's colour speed and the ripple's speed: the catalogue's first option, then its third.
     assert bytes.fromhex("d814046a") in untouched.body and bytes.fromhex("0a02000128") in untouched.body
     assert bytes.fromhex("f414046a") in chosen.body and bytes.fromhex("0a02000155") in chosen.body
+
+
+@pytest.mark.parametrize("lamp", ["H60B0"], indirect=True)
+async def test_a_late_ack_between_frames_of_one_kind_does_not_abort_the_command(hass, lamp) -> None:
+    product = lamp.speaks.model.product
+    pacing = replace(product.pacing, reply=0.05, read=0.1)
+    device = heard(Device(hass, ADDRESS, paced(product, pacing)))
+    device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
+    await device.refresh()
+    before = len(lamp.written)
+    lamp.ack_delay[Domain.colour_mode] = pacing.reply * 1.5
+
+    await device.submit(intents.SegmentColourTemp((1, 9), 3000))
+
+    assert sum(data[:2] == bytes((COMMAND_PREFIX, Domain.colour_mode)) for data in lamp.written[before:]) == 2
+    assert len(lamp.clients) == 1
+    await asyncio.sleep(pacing.reply * 2)  # the last acknowledgement arrives
+    await device.link.release()

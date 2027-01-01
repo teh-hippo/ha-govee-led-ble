@@ -68,6 +68,7 @@ def describe(
         confirm_brightness=Read.SEGMENTS,
         white_reach=as_picked,
         brightness_reach=as_picked,
+        every_section=via.one_by_one,
     )
     gradual = via.gradual_14 if gradual_14 else via.gradual
     yield spec.settings(
@@ -128,6 +129,7 @@ def _indexed(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         brightness_reach=as_picked,
         lowest_brightness=None,
         unlit=(0, 0, 0),
+        every_section=via.one_by_one,
     )
     for index, name in enumerate(("bottom", "middle", "top")):
         yield spec.part(name, index, title=name, sections=(index + 1,), power=via.indexed_switch)

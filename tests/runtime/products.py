@@ -105,6 +105,7 @@ def _pair(unit, spec, via, read, *, size=2, grouped=False, page=3, music_only=Fa
         brightness_reach=as_picked,
         lowest_brightness=None,
         unlit=(0, 0, 0),
+        every_section=via.one_by_one,
     )
     yield spec.reports(read.mode)
     paged = size != 2

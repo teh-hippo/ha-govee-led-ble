@@ -98,6 +98,7 @@ types:
           any-of:
             - standard_commands::static_sub::colour
             - standard_commands::static_sub::brightness
+            - standard_commands::static_sub::grouped_colours
       - id: static_body
         size: 15
         type:
@@ -105,6 +106,7 @@ types:
           cases:
             'standard_commands::static_sub::colour': static_colour
             'standard_commands::static_sub::brightness': static_brightness
+            'standard_commands::static_sub::grouped_colours': static_grouped_colours
   status_query:
     seq:
       - id: domain
@@ -199,6 +201,21 @@ types:
     seq:
       - id: code
         type: u2le
+  static_grouped_colours:
+    doc: Four consecutive sections; groups count from 1, and places past the last section hold zeros.
+    seq:
+      - id: group
+        type: u1
+        valid:
+          min: 1
+      - id: colours
+        type: shared_values::rgb
+        repeat: expr
+        repeat-expr: 4
+      - id: padding
+        type: u1
+        valid: 0
+        repeat: eos
   static_colour:
     doc: >
       A Kelvin write carries constant white as its direct RGB; the device stores the preview colour as the rendered companion.

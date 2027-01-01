@@ -656,6 +656,14 @@ class Lamp:
             body = command.body
             self.brightness = body.register if hasattr(body, "register") else body.percent
 
+    def _apply_group(self, body: Any) -> None:
+        self.mode, self.kelvin = None, 0
+        first = (body.group - 1) * len(body.colours)
+        for n, rgb in enumerate(body.colours, first):
+            if n < len(self.segments):
+                self.segments[n] = (self.segments[n][0], (rgb.red, rgb.green, rgb.blue))
+                self.lower_colours.pop(n, None)
+
     def _apply_multi(self, multi: Any, data: bytes) -> None:
         if _named(multi.sub) == "source":
             self.apply_source(multi.sub_body)
@@ -691,6 +699,8 @@ class Lamp:
             for n in range(len(self.segments)):
                 if body.mask >> n & 1:
                     self.segments[n] = (self.segments[n][0], (body.rgb.red, body.rgb.green, body.rgb.blue))
+        elif static is not None and static.static_sub == Cmd.StaticSub.grouped_colours:
+            self._apply_group(static.static_body)
         elif static is not None:
             self.mode = None
             body = static.static_body

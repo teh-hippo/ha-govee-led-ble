@@ -11,6 +11,7 @@ from .controls import brightness_segments as brightness_segments
 from .controls import cancel_light_count as cancel_light_count
 from .controls import check_register as check_register
 from .controls import combined_query as combined_query
+from .controls import every_section as every_section
 from .controls import kelvin_segments as kelvin_segments
 from .controls import lamp_part as lamp_part
 from .controls import lit as lit
@@ -127,6 +128,8 @@ def _check_section_level(m: Resolved, intent: SegmentBrightness) -> None:
 
 
 def _build(m: Resolved, intent: Intent) -> list[bytes]:
+    if isinstance(intent, SegmentColour) and (painted := every_section(m, intent)):
+        return list(painted.frames)
     if own := m.own.commands.get(type(intent).__name__):
         return own(m, intent)
     match intent:

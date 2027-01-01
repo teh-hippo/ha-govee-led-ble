@@ -3,6 +3,7 @@
 from collections.abc import Iterable, Sequence
 
 from ...models.own_protocol import OwnSetting, Recall
+from ...models.painting import SectionPaint, Sent, one_colour
 from ...models.product import Part, Resolved, Sections
 from ...models.vocab import (
     DISPLAY_SETTING_READS,
@@ -117,13 +118,6 @@ def _counts_text(counts: Sequence[int]) -> str:
     return f"{counts[0]} to {counts[-1]}{steps}"
 
 
-def _one_colour(m: Resolved, colour: Rgb | BulbColours) -> Rgb:
-    match colour:
-        case (int() as red, int() as green, int() as blue):
-            return red, green, blue
-    raise ValueError(f"{m.sku} takes one colour for each segment")
-
-
 def as_sent(m: Resolved, intent: SegmentColour) -> SegmentColour:
     """A section, or one part of a bulb, picked black is sent as the lamp's own unlit colour."""
     assert m.sections is not None  # the capability needs them
@@ -136,11 +130,24 @@ def _sent(sections: Sections, colour: Rgb | BulbColours) -> Rgb | BulbColours:
     return sections.sent(colour)
 
 
+def every_section(m: Resolved, intent: SegmentColour) -> Sent | None:
+    """What a paint of every section in two or more colours sends, where the lamp sends them together."""
+    if m.sections is None:
+        return None
+    colours: dict[int, SectionPaint] = {}
+    for segments, colour in as_sent(m, intent).groups:
+        colours.update(dict.fromkeys(segments, colour))  # a section named twice takes the later colour
+    every = range(1, m.segments + 1)
+    if colours.keys() != set(every) or len(set(colours.values())) == 1:
+        return None
+    return m.sections.every_section(m, tuple(colours[n] for n in every))
+
+
 def _segment_colour(m: Resolved, segments: Iterable[int], colour: Rgb | BulbColours) -> bytes:
     mask = segment_mask_lsb(segments, m.segments)
     if isinstance(colour[0], tuple) and m.settable_colour.write_bulbs:
         return m.settable_colour.write_bulbs(colour, mask)
-    return m.settable_colour.write(_one_colour(m, colour), 0, (0, 0, 0), mask)
+    return m.settable_colour.write(one_colour(m, colour), 0, (0, 0, 0), mask)
 
 
 def combined_query(m: Resolved, read: ReadName) -> bool:

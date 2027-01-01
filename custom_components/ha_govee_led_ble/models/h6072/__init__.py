@@ -142,6 +142,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         confirm_brightness=Read.SEGMENTS if levels else None,
         white_reach=as_picked,
         brightness_reach=as_picked,
+        every_section=via.one_by_one,
     )
     yield SectionLevelOnWhite("Segment brightness can't be changed while any segment shows white.", any_section_white)
     yield spec.settings(
