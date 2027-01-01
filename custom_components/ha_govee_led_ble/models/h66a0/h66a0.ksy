@@ -158,25 +158,15 @@ types:
   relative_brightness:
     seq:
     - id: selector
-      contents: [1, 4]
+      contents: [1]
+    - id: num_edges
+      type: u1
+      valid:
+        any-of: [4, 6]
     - id: edges
       type: u1
       repeat: expr
-      repeat-expr: 4
-    - id: retained_edge_pair
-      size: 2
-    - id: padding
-      size-eos: true
-  relative_brightness_reply:
-    seq:
-    - id: selector
-      contents: [1, 4]
-    - id: edges
-      type: u1
-      repeat: expr
-      repeat-expr: 4
-    - id: retained_edge_pair
-      size: 2
+      repeat-expr: num_edges
     - id: unknown_tail
       size-eos: true
   multi:
@@ -276,7 +266,7 @@ types:
           standard_status::domain::dreamview_module: dreamview_module_reply
           standard_status::domain::colour_mode: colour_mode
           standard_status::domain::firmware: version_reply
-          standard_status::domain::relative_brightness: relative_brightness_reply
+          standard_status::domain::relative_brightness: standard_status::relative_brightness_reply
           standard_status::domain::display_setting: display_setting_state
           standard_status::domain::hardware: hardware_version_reply
           standard_status::domain::wifi_firmware: version_reply

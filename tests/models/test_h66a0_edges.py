@@ -86,7 +86,7 @@ async def test_incomplete_edges_stop_remaining_video_settings(hass, lamp) -> Non
         )
     )
     lamp.mode = bytes([0, 0, 8, 45, 1, 2, 28])
-    lamp.edges = bytes([1, 3, 10, 20, 30])
+    lamp.drop[0xAE] = 1
     try:
         with pytest.raises(UnansweredError, match="fresh complete edge"):
             await device.submit(VideoIntent("game", settings=(EdgeBrightness((20, 30, 40, 50)), BlackBorder(True))))
@@ -96,7 +96,7 @@ async def test_incomplete_edges_stop_remaining_video_settings(hass, lamp) -> Non
         await device.link.release()
 
 
-@pytest.mark.parametrize("lamp", [lamp_for("H6097"), lamp_for("H6099")], indirect=True)
+@pytest.mark.parametrize("lamp", [lamp_for(sku) for sku in ("H6097", "H6099", "H66A0")], indirect=True)
 @pytest.mark.parametrize("count", [4, 6])
 async def test_camera_edges_keep_count_and_trailing_pair(hass, lamp, count) -> None:
     device = heard(Device(hass, ADDRESS, lamp.speaks.model.product))
