@@ -28,7 +28,7 @@ from ..vocab import (
 )
 from .blank_layer import BLANK_LAYER, FILL_PATTERNS, MOVE_DISTANCE
 from .effects import PALETTE
-from .music import music
+from .music import MUSIC
 
 DIY_SLOTS = (1, 240)
 
@@ -92,7 +92,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.layout(lights=bulbs)
     yield spec.colour_pieces(bulbs)
     yield spec.layer_limits(
-        effects=None,
+        effects=LayerCounts(layers=5, colours=6, brightness_patterns=3),
         scenes=LayerCounts(layers=5, colours=7, brightness_patterns=3),
         fewest_colours=1,
         blank=BLANK_LAYER,
@@ -166,7 +166,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
     yield spec.reports(read.music(described_music))
     yield spec.music(
-        music,
+        MUSIC,
         via.music,
         sensitivity=Span(0, 99, 99),
         confirm=read.mode,
@@ -186,6 +186,19 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             numbered=False,
             confirm_start=False,
             before_write_interval=0.0,
+        ),
+        confirm=read.mode,
+    )
+    yield spec.design(
+        unit.menu.layers,
+        via.upload_then_start_as_scene(
+            default=402,
+            upload_reply="status",
+            write_start=via.scene_selector,
+            numbered=False,
+            confirm_start=False,
+            before_write_interval=wait_on_1x_or_2_01,
+            authored_before_write_interval=wait_on_1x_or_2_01,
         ),
         confirm=read.mode,
     )
