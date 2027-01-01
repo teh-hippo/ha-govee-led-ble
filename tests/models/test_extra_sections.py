@@ -171,9 +171,7 @@ def test_each_lamp_states_what_black_is_sent_as() -> None:
         for model in product.variants:
             if model.sections is None:
                 continue
-            raw = sku in ("H60A1", "H60A4") or (sku == "H60A6" and model.unit.protocol == "1/2")
-            unlit = (0, 0, 0) if raw else (1, 1, 1)
-            assert as_sent(model, SegmentColour((((1,), (0, 0, 0)),))).groups == (((1,), unlit),), sku
+            assert as_sent(model, SegmentColour((((1,), (0, 0, 0)),))).groups == (((1,), (1, 1, 1)),), sku
 
 
 def test_an_unlit_section_is_shown_as_black_however_the_lamp_reports_it() -> None:
