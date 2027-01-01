@@ -238,6 +238,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             colour=KEPT_PALETTE,
             colour_only=False,
         ),
+        read.section_level_zero_shows(100),
         read.external_music,
     )
     yield spec.reports(

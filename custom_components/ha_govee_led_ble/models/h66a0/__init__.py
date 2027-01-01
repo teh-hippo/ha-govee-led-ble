@@ -322,6 +322,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         read.camera_status(CAMERA_STATUS_SENSOR, only_in="video"),
         sections,
         read.video,
+        read.section_level_zero_shows(100),
     )
     yield spec.reports(
         read.on_connect(Read.POWER, Read.BRIGHTNESS, Read.COLOUR_MODE, Read.SEGMENTS),

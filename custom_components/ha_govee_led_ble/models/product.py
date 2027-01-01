@@ -583,6 +583,11 @@ class Reports:
         return Observation("polled", (*(PolledRead(each, clock) for clock, reads in clocks for each in reads), *then))
 
     @staticmethod
+    def section_level_zero_shows(level: int) -> Observation:
+        """A section the lamp reports at level 0 shows, and goes back, as `level`."""
+        return Observation("section_level_zero_shows", (level,))
+
+    @staticmethod
     def after_power_change(*reads: ReadName) -> Observation:
         """The reads after power changed outside the integration, whichever way it went."""
         return Observation("after_power_change", reads)

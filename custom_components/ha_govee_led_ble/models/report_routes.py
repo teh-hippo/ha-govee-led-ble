@@ -100,6 +100,7 @@ def bind_reports(model: Resolved) -> StandardStatus:
         bulk_connect=connection.bulk_connect,
         reports_light_count="light_count" in reports,
         reads_unasked="nothing_unasked" not in reports,
+        level_zero_shows=cast(int, zero.arguments[0]) if (zero := reports.get("section_level_zero_shows")) else None,
         reported_whites=model.kelvin,
         unused_modes=mode.unused if isinstance(mode, ModeReport) else frozenset(),
         section_colour=pages.colour if pages else None,
