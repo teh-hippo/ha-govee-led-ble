@@ -177,7 +177,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         sensitivity=Span(0, 99, 99),
         confirm=read.ack if reply is style_by_flag else read.mode,
         before_write_interval=0.3 if uploaded_music and unit.hardware_1x else 0.0,
-        start_mode="dynamic",
+        start_mode="soft" if music == DYNAMIC_AND_SOFT else "dynamic",
         upload_reply="status",
         carry=CarryOver(
             sensitivity=KEPT, style=NO_EFFECT, colour_mode=_STYLE_PAIR, colour=_STYLE_PAIR, colour_under_automatic=False

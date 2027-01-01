@@ -160,7 +160,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         sensitivity=Span(0, 99, 99),
         confirm=read.ack if reply is style_by_flag else read.mode,
         before_write_interval=0.3 if palettes and not protocol_2_1 else 0.0,
-        start_mode="dynamic",
+        start_mode="dynamic" if palettes else "soft",
         upload_reply="status",
         carry=CarryOver(
             sensitivity=KEPT, style=NO_EFFECT, colour_mode=_STYLE_PAIR, colour=_STYLE_PAIR, colour_under_automatic=False

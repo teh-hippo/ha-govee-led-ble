@@ -188,7 +188,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         start,
         sensitivity=Span(0, 99, 99),
         confirm=read.ack if reply is style_by_flag else read.mode,
-        start_mode="dynamic",
+        start_mode="soft" if music == DYNAMIC_AND_SOFT else "dynamic",
         upload_reply="status",
         before_write_interval=0.0,
         carry=CarryOver(
