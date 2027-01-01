@@ -499,7 +499,11 @@ def test_picked_white_keeps_its_colour_beside_the_temperature_flag(sku, protocol
 def test_h6127_shared_page_of_10_3_offers_the_wider_whites(protocol, low) -> None:
     model = resolve_for(MODELS["H6127"], protocol, firmware="1.01.20", hardware="1.00.01")
     assert model.commands.kelvin.low == low
-    assert model.sections is None
+    if protocol != "10/3":
+        assert model.sections is None
+        return
+    assert model.sections is not None and (model.sections.count, model.sections.rgb) == (1, None)
+    assert frames(model, SegmentBrightness((1,), 40)) == [frame(0x33, 5, 0x15, 2, 40, 1)]
 
 
 def test_h6127_without_protocol_id_reads_full_state_below_1_03_01() -> None:
