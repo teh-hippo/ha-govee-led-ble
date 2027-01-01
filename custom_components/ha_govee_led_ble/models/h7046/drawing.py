@@ -66,7 +66,7 @@ _GRADIENT = Gradient(
             0,
             10,
             5,
-            smallest=(1, 1),
+            smallest=(3, 3),
             directions=(
                 Direction("Up", "up"),
                 Direction("Down", "down"),
@@ -84,7 +84,7 @@ _GRADIENT = Gradient(
             5,
             5,
             1,
-            smallest=(1, 1),
+            smallest=(3, 1),
             directions=(
                 Direction("Left", "left"),
                 Direction("Right", "right"),
