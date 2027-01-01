@@ -139,10 +139,10 @@ class GoveeSourceLight(GoveeAppearanceEntity, RestoreEntity, LightEntity):
             with suppress(ValueError, EOFError, KaitaiStructError):
                 state.remembered.update(kept.observe(bytes.fromhex(body)))
                 state.remembered[APPEARANCE_EDITS] = edits
-                return
         if Read.APPEARANCE.value not in state.remembered:
             state.remembered.update(kept.observe(kept.remembered()))
             state.remembered[APPEARANCE_EDITS] = 0
+        self.coordinator.async_update_listeners()  # the look's other controls may have loaded first
 
     @property
     def is_on(self) -> bool:

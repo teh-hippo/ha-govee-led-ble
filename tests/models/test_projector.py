@@ -277,7 +277,6 @@ async def test_look_controls_work_during_a_scene_and_effect_off_starts_the_look(
     monkeypatch.setattr(lamp, "handle", respond)
     lamp.power, lamp.mode = True, b"\x04\x00\x00"
     entry = await setup_entry(LAMP_SKU)
-    entry.runtime_data.async_update_listeners()  # a later controller's copy is loaded with the lights
     await hass.async_block_till_done()
     for entity in ("light.govee_h6093_stars", "switch.govee_h6093_blink", "number.govee_h6093_aurora_flow_rate"):
         assert hass.states.get(entity).state != STATE_UNAVAILABLE
