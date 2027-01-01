@@ -278,7 +278,7 @@ class Commands:
         else:
             self._full_refresh_requested = True  # the lamp may have applied it: read everything at the next poll
         if isinstance(intent, intents.MusicIntent) and isinstance(error, RejectedError):
-            self.state.own_music_pick = None
+            self.state.sent_music_pick = None
         if attempts is not None and (
             configured
             or (

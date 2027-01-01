@@ -8,9 +8,10 @@ import pytest
 
 from custom_components.ha_govee_led_ble.models.product import Resolved
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.runtime.commands import UnansweredError
+from custom_components.ha_govee_led_ble.models.status import Read
+from custom_components.ha_govee_led_ble.runtime.commands import RejectedError, UnansweredError
 from custom_components.ha_govee_led_ble.runtime.device import Device
-from custom_components.ha_govee_led_ble.runtime.intents import MusicIntent, Power, complete, frames
+from custom_components.ha_govee_led_ble.runtime.intents import MusicIntent, Power, Query, complete, frames
 from custom_components.ha_govee_led_ble.runtime.state import DeviceState
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from tests import ADDRESS
@@ -383,6 +384,39 @@ async def test_an_echo_of_a_pick_that_was_not_acknowledged_teaches_no_style(
     lamp.ack_delay.clear()
     await device.submit(MusicIntent("rhythm"))
     assert _last_music(lamp).startswith(expected)
+    await device.link.release()
+
+
+@pytest.mark.parametrize("lost", [False, True], ids=["refused", "lost"])
+@pytest.mark.parametrize(
+    ("lamp", "playing", "failed"),
+    [("H7020", "spectrum", "energetic"), ("H605C", "energetic", "rolling"), ("H8604", "energetic", "rolling")],
+    indirect=["lamp"],
+)
+async def test_a_pick_that_failed_leaves_the_one_playing_ours(
+    hass, lamp, monkeypatch, quick_reads, playing: str, failed: str, lost: bool
+) -> None:
+    monkeypatch.setattr("tests.fake_lamp._MODE_ECHO", WHOLE_MESSAGE)
+    device = heard(Device(hass, ADDRESS, MODELS[lamp.speaks.model.sku]))
+    await device.submit(MusicIntent("rhythm", sensitivity=42, calm=True, colour=BLUE))
+    await device.submit(MusicIntent(playing))
+    handle = lamp.handle
+
+    def fail(client, packet):
+        if packet[:2] != b"\x33\x05":
+            handle(client, packet)
+        elif not lost:
+            client.notify(frame(0x33, 0x05, 0x01))
+
+    monkeypatch.setattr(lamp, "handle", fail)
+    with contextlib.suppress(UnansweredError, RejectedError):
+        await device.submit(MusicIntent(failed))
+    monkeypatch.setattr(lamp, "handle", handle)
+    await device.commands.read([Query(Read.COLOUR_MODE)])
+    await device.submit(MusicIntent("rhythm"))
+    sent = [packet for packet in lamp.written if packet[:2] == b"\x33\x05"][-1]
+    assert sent.startswith(bytes.fromhex("33 05 13 03 2a 01")), sent.hex(" ")
+    assert bytes(BLUE) in sent, sent.hex(" ")
     await device.link.release()
 
 
