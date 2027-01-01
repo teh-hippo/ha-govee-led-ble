@@ -10,6 +10,8 @@ export interface SliderControlChange {
   interaction: LivePreviewInteraction;
 }
 
+const SLIDER_KEYS = new Set(["ArrowLeft", "ArrowRight", "ArrowUp", "ArrowDown", "Home", "End", "PageUp", "PageDown"]);
+
 export class GoveeSliderControl extends LitElement {
   @property()
   public label = "";
@@ -65,9 +67,21 @@ export class GoveeSliderControl extends LitElement {
             this.valueChanged(event, "changing")}
           @change=${(event: Event) =>
             this.valueChanged(event, "committed")}
+          @pointerup=${this.chooseShown}
+          @keyup=${(event: KeyboardEvent) => {
+            if (SLIDER_KEYS.has(event.key)) this.chooseShown(event);
+          }}
         />
       </label>
     `;
+  }
+
+  // a value outside the range leaves the thumb at an end, where choosing that end raises no change
+  private chooseShown(event: Event): void {
+    const shown = Number((event.target as HTMLInputElement).value);
+    if (shown !== this.value && shown === clamp(this.value, this.minimum, this.maximum)) {
+      this.valueChanged(event, "committed");
+    }
   }
 
   private valueChanged(
