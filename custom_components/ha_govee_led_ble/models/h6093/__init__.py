@@ -8,8 +8,8 @@ from dataclasses import replace
 
 from ..identity import Advertised, Decision, as_reported, connect_reads, listed_rules
 from ..product import Declaration, Operations, Reports, Specification, Unit
-from ..status import EVERY_SECTION, REREAD_EVERYTHING, Addresses, Clock, Connection, Pacing, Read
-from ..vocab import ConnectRead, PolledRead
+from ..status import EVERY_SECTION, REREAD_EVERYTHING, Addresses, Connection, Pacing, Read
+from ..vocab import ConnectRead
 from . import projector, status
 from .presets import PRESETS
 from .projection import PROJECTION
@@ -102,7 +102,6 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             every_poll=(Read.POWER,),
             state=(Read.BRIGHTNESS, Read.COLOUR_MODE),
             segments=(),
-            then=(PolledRead(Read.PARTS, Clock.EVERY_POLL),),
         ),
     )
 
