@@ -69,6 +69,7 @@ class DeviceState:
         self._inline_music: InlineMusicObservation | None = None
         self.accepted_music: MusicSelection | None = None
         self.music_in_force = MusicInForce()
+        self.own_music_pick: tuple[int, int] | None = None  # the code and sensitivity last acknowledged on this link
         self.acknowledged_brightness: int | None = None
         self._baseline: dict[FieldKey, object] = {}
 
@@ -125,6 +126,9 @@ class DeviceState:
     ) -> None:
         music = self._model().music
         assert music is not None
+        mode = music.mode(slug)
+        assert mode is not None
+        self.own_music_pick = mode.code, music.effective_sensitivity(sensitivity)
         self.music_in_force = music.sent(
             self.music_in_force,
             slug,
@@ -141,7 +145,13 @@ class DeviceState:
         """Keep what the reply says is in force, then fill it from the last full one."""
         music, mode = self._model().music, values.get("mode")
         if music is not None and detail is not None and isinstance(mode, tuple) and mode[0] == "music":
-            self.music_in_force = music.reported(self.music_in_force, mode[1], detail)
+            confirms = self.own_music_pick == (mode[1], detail.sensitivity)
+            if not confirms:
+                self.own_music_pick = None
+            if (taught := detail if detail.taught is None else None if confirms else detail.taught) is not None:
+                self.music_in_force = music.reported(self.music_in_force, mode[1], taught)
+        elif mode is not None:
+            self.own_music_pick = None
         if source != Read.BULK_STATUS or (previous := self.inline_music) is None or self.reported("mode") != mode:
             return detail
         if detail is None:
@@ -299,7 +309,13 @@ class DeviceState:
             return colour.agrees(requested, observed, self.kelvin)
         return requested == observed
 
+    @property
+    def mode_read(self) -> bool:
+        """Whether a mode reply has arrived on this link."""
+        return self._mode_model is not None
+
     def invalidate_mode(self) -> None:
+        self.own_music_pick = None
         self._mode_model = None
         self._section_kelvin = None
 
