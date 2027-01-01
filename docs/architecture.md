@@ -230,6 +230,10 @@ An RGB calculated from Kelvin is not a reported RGB and cannot confirm an RGB wr
 where the lamp declares that.  A disconnect keeps it.
 **Effect off** restores it without changing power, and is refused before sending anything where the identity has no static
 colour write.  Effect off with a colour sends only the colour.
+The lamp's folder states the messages of that look.  They go out one after another without waiting for answers, and
+what the lamp reports afterwards decides whether it worked.  Whatever of the look is unknown is left out.
+Effect Off brings back the brightness from before the effect, so a dimming made while the effect was playing, by you or
+by an automation, is undone.  A brightness given in the same call is used instead.
 
 **Mode changes.**  A request describes what the user wants to change, not every field the lamp needs.  The runtime reads
 what the layout needs, resolves a complete target or refuses, then checks the result.

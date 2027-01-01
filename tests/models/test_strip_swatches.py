@@ -6,9 +6,10 @@ from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.runtime.intents import (
     Colour,
     ColourTemp,
+    PutBack,
     SegmentColour,
+    Snapshot,
     frames,
-    restore,
 )
 from custom_components.ha_govee_led_ble.runtime.operations import requested_fields
 from custom_components.ha_govee_led_ble.runtime.state import DeviceState
@@ -28,9 +29,8 @@ def test_restore_section_swatch_without_section_temperature() -> None:
         state.observe({("colour", n): alias if n == 1 else rgb, ("level", n): 50})
     baseline = state.baseline
     assert baseline is not None
-    writes = restore(model, baseline)
-    assert writes[:2] == [SegmentColour((((1,), alias),)), SegmentColour((((2, 3, 4, 5, 6), rgb),))]
-    assert frames(model, writes[0]) == [frame(bytes.fromhex("33051501ffffff0a8cffa9570100"))]
+    writes = frames(model, PutBack(Snapshot(baseline)))
+    assert frame(bytes.fromhex("33051501ffffff0a8cffa9570100")) in writes
 
 
 @pytest.mark.parametrize("sku", ["H617A", "H619A", "H6020"])

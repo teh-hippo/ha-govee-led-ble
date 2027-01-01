@@ -383,6 +383,7 @@ types:
             - standard_commands::static_sub::show_upload
             - standard_commands::static_sub::colour
             - standard_commands::static_sub::brightness
+            - standard_commands::static_sub::levels
       - id: static_body
         size: 15
         type:
@@ -391,6 +392,7 @@ types:
             'standard_commands::static_sub::show_upload': static_show_upload
             'standard_commands::static_sub::colour': static_colour
             'standard_commands::static_sub::brightness': static_brightness
+            'standard_commands::static_sub::levels': static_levels
   static_show_upload:
     doc: Show the section colours just uploaded.
     seq:
@@ -399,7 +401,7 @@ types:
         valid: 0
         repeat: eos
   section_colour_upload:
-    doc: Each colour once, with the sections that take it, counted from 0.
+    doc: Each colour once and then each level once, with the sections that take it, counted from 0.
     seq:
       - id: num_records
         type: u1
@@ -415,11 +417,17 @@ types:
     seq:
       - id: kind
         type: u1
-        valid: 0
+        enum: effect_bodies::section_record
+        valid:
+          in-enum: true
       - id: num_sections
         type: u1
       - id: rgb
         type: shared_values::rgb
+        if: kind == effect_bodies::section_record::colour
+      - id: level
+        type: u1
+        if: kind == effect_bodies::section_record::level
       - id: sections
         type: u1
         repeat: expr
@@ -444,6 +452,14 @@ types:
     seq:
       - id: bits
         size-eos: true
+  static_levels:
+    doc: >
+      The level of each section in order, or a group number from 1 and then the levels of that group.
+      Places past the last section hold zeros.
+    seq:
+      - id: values
+        type: u1
+        repeat: eos
   static_brightness:
     doc: >
       Segment-relative brightness, not the level of a white colour-temperature mode. It compounds with master brightness.

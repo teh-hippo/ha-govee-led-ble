@@ -31,7 +31,7 @@ from ..vocab import (
     white_swatch_sent_as_kelvin,
 )
 from .blank_layer import BLANK_LAYER, FILL_PATTERNS, MOVE_DISTANCE
-from .colour import BULB_COLOURS, BULBS, paint_bulbs, three_per_bulb
+from .colour import BULB_COLOURS, BULBS, paint_bulbs, put_back_bulbs, three_per_bulb
 from .drawing import DRAWING
 from .effects import PALETTE
 from .grouped import DRAWING_GROUPS, PALETTE_GROUPS
@@ -133,6 +133,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             ("Based on Segment, Color gradient", ("Forward", "Backward")),
         ),
     )
+    yield spec.put_back(put_back_bulbs, gap=0.015)
     yield spec.light(
         power=via.power,
         brightness=via.percent(confirm=read.brightness),

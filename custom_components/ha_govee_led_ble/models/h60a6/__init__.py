@@ -22,7 +22,17 @@ from ..vocab import (
     white_swatch_sent_with_kelvin,
 )
 from .calibration import RING_CALIBRATION
-from .colour import PANEL, RING, PanelAndRing, brightness_reach, section_colour, white_reach
+from .colour import (
+    PANEL,
+    RING,
+    PanelAndRing,
+    PutBackPanelAndRing,
+    brightness_reach,
+    put_back_groups,
+    put_back_one_colour,
+    section_colour,
+    white_reach,
+)
 from .effects import DRAWING, LARGE_PACKET_GAP, NATIVE, PAINT
 from .spatial import SPATIAL
 
@@ -98,6 +108,15 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
     yield spec.layout(lights=lights)
     yield spec.colour_pieces(13 if levels else 1)
+    panel_and_ring = PanelAndRing(whites.kelvin)
+    yield spec.put_back(
+        put_back_one_colour
+        if pair == "1/1"
+        else PutBackPanelAndRing(panel_and_ring)
+        if section_white
+        else put_back_groups,
+        gap=0.015,
+    )
     yield spec.light(
         power=via.power,
         brightness=via.percent(confirm=read.ack),
@@ -141,7 +160,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             brightness_reach=brightness_reach if section_white else as_picked,
             confirm=Read.SEGMENTS,
             confirm_brightness=Read.SEGMENTS,
-            every_section=PanelAndRing(whites.kelvin) if section_white else via.grouped_colours(4, first_group=1),
+            every_section=panel_and_ring if section_white else via.grouped_colours(4, first_group=1),
         )
         yield from map(spec.actions, RING_CALIBRATION)
     yield spec.settings(
@@ -237,7 +256,6 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         remembers_appearance=False,
         query=READ_BY_NAME,
         confirm=Read.PARTS,
-        restore_order="as listed",
     )
     yield spec.reports(read.mode)
     pages = (Read.SEGMENTS,) if levels else ()

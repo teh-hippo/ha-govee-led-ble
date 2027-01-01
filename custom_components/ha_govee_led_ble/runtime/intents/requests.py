@@ -61,14 +61,12 @@ class SegmentColour:
 class SegmentBrightness:
     segments: tuple[int, ...]
     percent: int
-    reported: bool = field(default=False, kw_only=True, compare=False)  # repeated from the lamp, not asked for
 
 
 @dataclass(frozen=True)
 class SegmentColourTemp:
     segments: tuple[int, ...]
     kelvin: int
-    companion: Rgb | None = None
 
 
 @dataclass(frozen=True)
@@ -373,6 +371,7 @@ class PutBack:
     """Leave whatever runs and put a snapshot back, as one request. Power is never touched."""
 
     snapshot: Snapshot
+    brightness: int | None = None  # a percentage asked for with it, which replaces the snapshot's
 
 
 type Intent = (

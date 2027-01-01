@@ -1431,7 +1431,7 @@ async def test_group_brightness_expands_the_write_and_requires_every_section(has
         lamp.segments[3] = (55, lamp.segments[3][1])
         assert not await device.submit(SegmentBrightness((4,), 55))
         assert not device.state.field(("level", 7)).confirmed
-        assert device.state.baseline is None
+        assert device.state.baseline is not None  # the look keeps what the lamp last reported
         with pytest.raises(ValueError, match="out of range"):
             await device.submit(SegmentBrightness((3, 16), 55))
     finally:

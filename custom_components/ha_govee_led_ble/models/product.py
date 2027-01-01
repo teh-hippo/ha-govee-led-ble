@@ -58,6 +58,20 @@ from .music_replies import ReadMusic
 from .own_protocol import OwnProtocol
 from .painting import EverySection, GroupedColours, OneByOneWithWhites, SectionsUpload, in_section_order, one_by_one
 from .preset_list import no_sound, paged_presets, preset_list
+from .put_back import (
+    GroupsThenLevels,
+    LevelsInGroups,
+    LevelsTogether,
+    OrdinaryLook,
+    PackedLook,
+    PutBack,
+    SwitchEach,
+    SwitchesTogether,
+    UploadWithLevels,
+    colour_alone,
+    levels_one_by_one,
+    no_switches,
+)
 from .refusals import Refusal
 from .remote import Remote
 from .report_routes import bind_reports
@@ -677,6 +691,18 @@ class Operations(SceneRoutes):
     sections_upload = SectionsUpload
     one_by_one_with_whites = OneByOneWithWhites
 
+    ordinary_look = OrdinaryLook
+    packed_look = PackedLook
+    colour_alone = staticmethod(colour_alone)
+    groups_then_levels = GroupsThenLevels
+    upload_with_levels = UploadWithLevels
+    levels_together = LevelsTogether
+    levels_in_groups = LevelsInGroups
+    levels_one_by_one = staticmethod(levels_one_by_one)
+    switch_each = SwitchEach
+    switches_together = SwitchesTogether
+    no_switches = staticmethod(no_switches)
+
     bar_switch = PartSwitch(parts.combined, combined=True)
 
     black_border = BlackBorderControl
@@ -930,6 +956,7 @@ type Declaration = (
     | Refusal
     | ReadsAnswered
     | Remote
+    | PutBack
 )
 
 
@@ -944,6 +971,7 @@ class Specification:
     music = Music
     scenes = staticmethod(bind_scenes)
     sections = Sections
+    put_back = PutBack
     brush = Brush
     reads_answered = ReadsAnswered
     upload_answered_after_last_packet = AfterLastPacket
@@ -1367,6 +1395,11 @@ class Resolved:
     @property
     def sections(self) -> Sections | None:
         return self._one(Sections)
+
+    @property
+    def put_back(self) -> PutBack | None:
+        """How the look from before an effect goes back; None: this identity has no steady colour to go back to."""
+        return self._one(PutBack)
 
     @property
     def static_colour(self) -> StaticColour | None:

@@ -14,7 +14,7 @@ from .controls import combined_query as combined_query
 from .controls import every_section as every_section
 from .controls import kelvin_segments as kelvin_segments
 from .controls import lamp_part as lamp_part
-from .controls import lit as lit
+from .controls import look as look
 from .controls import own_setting as own_setting
 from .controls import recall as recall
 from .effects import _authored, _native, _scene, _uploaded
@@ -78,7 +78,7 @@ from .state import confirms_start as confirms_start
 from .state import effect_kind as effect_kind
 from .state import evidence as evidence
 from .state import leaves as leaves
-from .state import restore as restore
+from .state import look_evidence as look_evidence
 from .state import resumed as resumed
 from .state import setting_fields as setting_fields
 from .state import steps as steps
@@ -120,10 +120,9 @@ def frames(m: Resolved, intent: Intent, *, defer_edges: bool = False) -> list[by
 
 
 def _check_section_level(m: Resolved, intent: SegmentBrightness) -> None:
-    """Limit what was asked for. A level repeated from the lamp was not."""
     assert m.sections is not None and m.sections.lowest_brightness is not None  # the capability needs both
     low = m.sections.lowest_brightness
-    if not intent.reported and not low <= intent.percent <= PERCENT_MAX:
+    if not low <= intent.percent <= PERCENT_MAX:
         raise ValueError(f"section brightness must be between {low} and {PERCENT_MAX}")
 
 

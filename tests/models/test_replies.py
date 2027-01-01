@@ -13,6 +13,7 @@ import yaml  # type: ignore[import-untyped]
 
 from custom_components.ha_govee_led_ble.models import registry
 from custom_components.ha_govee_led_ble.models.product import Observation, Observations, Part, Resolved
+from custom_components.ha_govee_led_ble.models.put_back import BRIGHTNESS_NUMBER
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import ACK, KelvinRange, ProtocolId, Read
 from custom_components.ha_govee_led_ble.protocol.converters import BrightnessRegister
@@ -339,7 +340,7 @@ def test_h612a_reads_neither_count_nor_sections_from_a_count_of_0x1000_or_more(c
 def test_h607c_brightness_report_is_its_second_byte() -> None:
     model = resolve_for(MODELS["H607C"], firmware="3.02.01", hardware="3.04.01", protocol="2/1")
     event = decode(model, frame(0xEE, 0x20, 0x02, 0x3C))
-    assert isinstance(event, Reply) and event.fields == {"brightness": 60}
+    assert isinstance(event, Reply) and event.fields == {"brightness": 60, BRIGHTNESS_NUMBER: 60}
 
 
 @pytest.mark.parametrize(("calm", "style"), [(True, 0), (False, 1)])
@@ -456,7 +457,7 @@ def _current(sku: str) -> Resolved:
 def test_h6125_before_1_03_01_follows_the_page(protocol: str, own_page: bool) -> None:
     model = resolve_for(MODELS["H6125"], protocol=protocol, firmware="1.03.00", hardware="1.00.01")
     zero = decode(model, frame(0xEE, 0x20, 0))
-    assert zero == Reply(("report", 0x20), {"brightness": 0 if own_page else 1})
+    assert zero == Reply(("report", 0x20), {"brightness": 0 if own_page else 1, BRIGHTNESS_NUMBER: 0})
     for selector in (0x11, 0x13, 0x15):
         event = decode(model, frame(0xAA, 5, selector, bytes(4)))
         assert isinstance(event, Reply)
@@ -466,8 +467,9 @@ def test_h6125_before_1_03_01_follows_the_page(protocol: str, own_page: bool) ->
 @pytest.mark.parametrize("sku", ["H6042", *_BULB_PAGE, *_STRIP_PAGE, *_REMAPPED_STRIPS])
 def test_brightness_notification_floors_zero_but_query_preserves_it(sku: str) -> None:
     model = _current(sku)
-    assert decode(model, frame(0xAA, 4, 0)) == Reply((Read.BRIGHTNESS, 0), {"brightness": 0})
-    assert decode(model, frame(0xEE, 0x20, 0)) == Reply(("report", 0x20), {"brightness": 1})
+    assert decode(model, frame(0xAA, 4, 0)) == Reply((Read.BRIGHTNESS, 0), {"brightness": 0, BRIGHTNESS_NUMBER: 0})
+    floored = decode(model, frame(0xEE, 0x20, 0))
+    assert isinstance(floored, Reply) and floored.fields["brightness"] == 1
 
 
 @pytest.mark.parametrize(
@@ -487,8 +489,11 @@ def test_brightness_notification_floors_zero_but_query_preserves_it(sku: str) ->
 def test_remapped_brightness_notification_floors_only_zero(sku: str, protocol: str) -> None:
     model = resolve_for(MODELS[sku], protocol=protocol, firmware="2.04.00", hardware="3.01.00")
     for raw in (0, 1, 50, 100):
-        assert decode(model, frame(0xAA, 4, raw)) == Reply((Read.BRIGHTNESS, 0), {"brightness": raw})
-        assert decode(model, frame(0xEE, 0x20, raw)) == Reply(("report", 0x20), {"brightness": max(1, raw)})
+        assert decode(model, frame(0xAA, 4, raw)) == Reply(
+            (Read.BRIGHTNESS, 0), {"brightness": raw, BRIGHTNESS_NUMBER: raw}
+        )
+        reported = decode(model, frame(0xEE, 0x20, raw))
+        assert isinstance(reported, Reply) and reported.fields["brightness"] == max(1, raw)
 
 
 @pytest.mark.parametrize(
@@ -504,10 +509,15 @@ def test_non_gbk_brightness_keeps_its_controller_conversion(
     sku: str, protocol: str | None, hardware: str, maximum: int, notified_zero: int
 ) -> None:
     model = resolve_for(MODELS[sku], protocol=protocol, firmware="1.07.00", hardware=hardware)
-    assert decode(model, frame(0xAA, 4, 0)) == Reply((Read.BRIGHTNESS, 0), {"brightness": 0})
-    assert decode(model, frame(0xEE, 0x20, 0)) == Reply(("report", 0x20), {"brightness": notified_zero})
-    assert decode(model, frame(0xAA, 4, maximum)) == Reply((Read.BRIGHTNESS, 0), {"brightness": 100})
-    assert decode(model, frame(0xEE, 0x20, maximum)) == Reply(("report", 0x20), {"brightness": 100})
+    assert decode(model, frame(0xAA, 4, 0)) == Reply((Read.BRIGHTNESS, 0), {"brightness": 0, BRIGHTNESS_NUMBER: 0})
+    floored = decode(model, frame(0xEE, 0x20, 0))
+    assert isinstance(floored, Reply) and floored.fields["brightness"] == notified_zero
+    assert decode(model, frame(0xAA, 4, maximum)) == Reply(
+        (Read.BRIGHTNESS, 0), {"brightness": 100, BRIGHTNESS_NUMBER: maximum}
+    )
+    assert decode(model, frame(0xEE, 0x20, maximum)) == Reply(
+        ("report", 0x20), {"brightness": 100, BRIGHTNESS_NUMBER: maximum}
+    )
 
 
 @pytest.mark.parametrize(
@@ -532,7 +542,7 @@ def test_a_zero_brightness_register_queries_as_zero(
     model = resolve_for(MODELS[sku], protocol=protocol, firmware="1.07.00", hardware=hardware)
     brightness = model.light.brightness
     assert brightness is not None and isinstance(brightness.scale, BrightnessRegister)
-    assert decode(model, frame(0xAA, 4, 0)) == Reply((Read.BRIGHTNESS, 0), {"brightness": 0})
+    assert decode(model, frame(0xAA, 4, 0)) == Reply((Read.BRIGHTNESS, 0), {"brightness": 0, BRIGHTNESS_NUMBER: 0})
 
 
 def test_h6102_below_1_03_01_ignores_unasked_reports() -> None:
@@ -655,9 +665,9 @@ def test_negative_bulb_temperature_selects_companion_not_direct_rgb(sku: str, ta
     state.observe({("colour", 1): (255, 0, 0), "mode": ("static", 0)})
     state.observe(reply.fields)
     assert state.baseline is not None
-    (colour,) = intents.restore(model, state.baseline)
+    (colour,) = intents.frames(model, intents.PutBack(intents.Snapshot(state.baseline)))
     expected = "33050dff00000000" if tag == 0x0B else "33050d4455660000"
-    assert intents.frames(model, colour)[0][:8] == bytes.fromhex(expected)
+    assert colour[:8] == bytes.fromhex(expected)
 
 
 @pytest.mark.parametrize(
@@ -1408,8 +1418,8 @@ def test_standalone_page_cannot_replace_whole_kelvin_with_stale_rgb(listening_de
         notify(frame(0xAA, 0xA5, group, bytes((48, 11, 22, 33)) * 3))
     if not mode_first:
         notify(mode)
-        # Levels received before the mode was known cannot establish a static baseline.
-        assert device.state.baseline is None
+        # Levels received before the mode was known are no part of the steady look.
+        assert device.state.baseline is not None and ("level", 1) not in device.state.baseline
         notify(frame(0xAA, 0xA5, 1, bytes((48, 11, 22, 33)) * 3))
     assert device.state.value(("colour", 1)) == 4000
     notify(frame(0xAA, 5, 0x15, 1, 0x0B, 0xB8))
@@ -1419,7 +1429,8 @@ def test_standalone_page_cannot_replace_whole_kelvin_with_stale_rgb(listening_de
     assert device.state.field(("colour", 6)).observed == (1, 2, 3)
     assert device.state.value(("level", 6)) == 31
     assert device.state.baseline is not None
-    assert intents.restore(device.identity.current, device.state.baseline)[0] == intents.ColourTemp(3000)
+    sent = intents.frames(device.identity.current, intents.PutBack(intents.Snapshot(device.state.baseline)))
+    assert sent[0] == frame(0x33, 5, 0x15, 1, 0xFF, 0xFF, 0xFF, 0x0B, 0xB8, 0xFF, 0xB9, 0x69, 0x3F)  # as 3000 K
     notify(frame(0xAA, 5, 0x15, 1, 0, 0))
     notify(page)
     assert device.state.value(("colour", 6)) == (1, 2, 3)
@@ -1433,7 +1444,7 @@ def test_standalone_page_cannot_replace_whole_kelvin_with_stale_rgb(listening_de
 def test_bar_heartbeat_reports_whole_lamp_power(left, right, power) -> None:
     decoded = decode(_current("H6042"), frame(0xAA, 0x36, left, right))
     assert isinstance(decoded, Reply)
-    assert decoded.fields == {"power": power}
+    assert decoded.fields == {"power": power, ("part", 0): left == 1, ("part", 1): right == 1}
 
 
 def test_only_matching_bars_report_a_fresh_temperature() -> None:

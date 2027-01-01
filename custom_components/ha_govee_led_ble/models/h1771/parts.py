@@ -39,5 +39,4 @@ PARTS = PartStatus(
     individual=False,
     query=READ_BY_NAME,
     confirm=Read.PARTS,
-    restore_order="as listed",
 )

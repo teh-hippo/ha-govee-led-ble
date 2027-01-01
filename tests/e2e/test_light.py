@@ -115,7 +115,8 @@ async def test_scene_and_music_then_back_to_static(hass, setup_entry, lamp) -> N
 
     mark = len(lamp.written)
     state = await call(hass, ENTITY, effect="off")
-    assert writes(lamp, mark) == ["33051501ff", "3305150264"]  # the retained white palette, then its levels
+    # overall brightness, the retained white palette, then its levels
+    assert writes(lamp, mark) == ["3304640000", "33051501ff", "3305150264"]
     assert (state.attributes["effect"], state.attributes["rgb_color"]) == ("off", (255, 255, 255))
 
     await call(hass, ENTITY, effect="Forest")

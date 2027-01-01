@@ -49,6 +49,7 @@ from custom_components.ha_govee_led_ble.models.product import (
     Video,
     as_picked,
 )
+from custom_components.ha_govee_led_ble.models.put_back import BRIGHTNESS_NUMBER
 from custom_components.ha_govee_led_ble.models.scenes import (
     ANY_FORMAT,
     EVERY_SCENE_OPERATION,
@@ -595,7 +596,9 @@ def test_brightness_reports_use_the_resolved_register(model: Product) -> None:
         offset = b"\x02" if model.sku == "H607C" else b""  # its report puts another byte first
         raw = (bytes([0xEE, 0x20]) + offset + bytes([resolved.commands.brightness(50)])).ljust(19, b"\0")
         packet = raw + bytes([xor_checksum(raw)])
-        assert status.decode(resolved, packet) == status.Reply((status.REPORT, 0x20), {"brightness": 50})
+        assert status.decode(resolved, packet) == status.Reply(
+            (status.REPORT, 0x20), {"brightness": 50, BRIGHTNESS_NUMBER: resolved.commands.brightness(50)}
+        )
 
 
 @pytest.mark.parametrize(

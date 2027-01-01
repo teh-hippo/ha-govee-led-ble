@@ -45,7 +45,7 @@ async def test_a_lamp_without_lights_has_no_sections_or_paint(hass, setup_entry,
         effect = hass.states.get(light).attributes["effect_list"][1]
         assert (await call(hass, light, "turn_on", effect=effect)).attributes["effect"] == effect
         sent = len(lamp.written)
-        with pytest.raises(HomeAssistantError, match="invalid or unsupported"):
+        with pytest.raises(HomeAssistantError, match="cannot be restored safely"):
             await call(hass, light, "turn_on", effect="Off")
         assert not [packet for packet in lamp.written[sent:] if packet[0] == 0x33]
     assert (await call(hass, light, "turn_off")).state == "off"

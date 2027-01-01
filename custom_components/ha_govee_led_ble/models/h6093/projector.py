@@ -323,6 +323,7 @@ APPEARANCE = Appearance(
     activate=activate,
     upload=UploadTerms("status", before_write_interval=0.0),
     confirm_start=True,
+    look_gap=0.015,
     controls=CONTROLS,
 )
 # Stars, flicker and movement on; aurora green and blue, unsplit; then the colours the channels start with.

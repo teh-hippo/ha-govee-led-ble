@@ -29,7 +29,7 @@ from ..vocab import (
 from .effects import SECTION_FADES, SOURCE_FADES, scene_route
 from .music import MUSIC, NEBULA_MUSIC
 from .presets import PRESETS
-from .sources import OWN_PROTOCOL, PARTS, PARTS_WITH_EXCHANGE, paint_places, shown_sections
+from .sources import OWN_PROTOCOL, PARTS, PARTS_WITH_EXCHANGE, paint_places, put_back_sources, shown_sections
 
 DIY_SLOTS = (1, 240)
 
@@ -86,6 +86,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
     # The reference's top light page fills every piece with any colour and its side page colours only the chosen pieces.
     yield spec.colour_pieces(1)
+    yield spec.put_back(put_back_sources, gap=0.015)
     yield spec.light(
         power=via.power,
         brightness=via.percent(confirm=read.brightness),

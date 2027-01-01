@@ -1,7 +1,7 @@
 """Switch layouts and settling rules shared by lamps with separately switched parts."""
 
 from collections.abc import Mapping
-from typing import TYPE_CHECKING, Any, Literal
+from typing import TYPE_CHECKING, Any
 
 from ..protocol.writers import standard_queries
 from .status import PartStatus
@@ -31,7 +31,6 @@ def individual_switches(
     *,
     remembers_appearance: bool,
     confirm: Evidence,
-    restore_order: tuple[int, ...] | Literal["as listed"],
 ) -> PartStatus:
     """Each part has its own switch, read from the indexed reply."""
     return PartStatus(
@@ -40,5 +39,4 @@ def individual_switches(
         individual=True,
         remembers_appearance=remembers_appearance,
         confirm=confirm,
-        restore_order=restore_order,
     )

@@ -41,7 +41,6 @@ _PART_STATUS = PartStatus(
     individual=False,
     remembers_appearance=False,
     confirm=Read.PARTS,
-    restore_order="as listed",
 )
 _ACCUMULATION = choices.editor("accumulation")
 
@@ -56,6 +55,10 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     part_white = white if split and unit.protocol != "1/2" else None
     part_rgb = via.fill_sections if split else None
     yield spec.layout(lights=133)
+    yield spec.put_back(
+        via.ordinary_look(levels=via.levels_one_by_one, smooth_change=False, switches=via.no_switches),
+        gap=0.015,
+    )
     yield spec.light(
         confirm_power=read.power,
         power_is_on=exactly_one,
@@ -167,6 +170,10 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 def _accumulation(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     yield spec.upload_answered_after_last_packet(seconds=6.0, packets=100)
     yield spec.layout(lights=133)
+    yield spec.put_back(
+        via.ordinary_look(levels=via.levels_one_by_one, smooth_change=False, switches=via.no_switches),
+        gap=0.015,
+    )
     yield spec.light(
         power=via.power,
         confirm_power=read.power,

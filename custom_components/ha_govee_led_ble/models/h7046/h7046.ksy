@@ -18,6 +18,7 @@ meta:
 doc: Outdoor Chromatic String Lights with two strings of ten bulbs, individually adjustable colours, tunable white and scenes.
 enums:
   bulb_look:
+    1: level
     2: white
     3: three_colours
   flow_direction:
@@ -402,6 +403,9 @@ types:
         repeat: expr
         repeat-expr: 3
         if: kind == bulb_look::three_colours
+      - id: level
+        type: u1
+        if: kind == bulb_look::level
       - id: kelvin
         type: u2be
         if: kind == bulb_look::white

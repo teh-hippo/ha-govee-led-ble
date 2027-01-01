@@ -96,6 +96,10 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             ("Based on Segment, Color gradient", ("Forward", "Backward")),
         ),
     )
+    yield spec.put_back(
+        via.ordinary_look(levels=None, smooth_change=False, switches=via.switches_together((0, 4))),
+        gap=0.015,
+    )
     yield spec.light(
         power=via.power,
         brightness=via.percent(confirm=read.brightness),
@@ -135,7 +139,6 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         remembers_appearance=False,
         query=None,
         confirm=Read.PARTS,
-        restore_order="as listed",
     )
 
     yield spec.scenes(

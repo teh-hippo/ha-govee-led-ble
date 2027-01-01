@@ -471,7 +471,7 @@ def test_a_lamp_without_a_white_control_has_no_whites() -> None:
 
 
 def test_individual_switches_carry_what_the_lamp_states() -> None:
-    status = individual_switches(remembers_appearance=True, confirm=ACK, restore_order="as listed")
+    status = individual_switches(remembers_appearance=True, confirm=ACK)
     assert status.remembers_appearance
 
 

@@ -25,7 +25,6 @@ SWITCHES = PartStatus(
     individual=False,
     remembers_appearance=False,
     confirm=ACK,
-    restore_order="as listed",
 )
 
 
@@ -46,6 +45,10 @@ def describe(
 ) -> Iterator[Declaration]:
     yield spec.upload_answered_after_last_packet(seconds=6.0, packets=100)
     white = via.kelvin(2700, 6500, direct_rgb=RGB_WHITE, palette_aliases=False)
+    yield spec.put_back(
+        via.ordinary_look(levels=via.levels_one_by_one, smooth_change=False, switches=via.no_switches),
+        gap=0.015,
+    )
     yield spec.light(
         confirm_power=read.power,
         power_is_on=exactly_one,
@@ -113,6 +116,10 @@ def describe(
 
 def _indexed(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     yield spec.upload_answered_after_last_packet(seconds=6.0, packets=100)
+    yield spec.put_back(
+        via.ordinary_look(levels=via.levels_one_by_one, smooth_change=False, switches=via.no_switches),
+        gap=0.015,
+    )
     yield spec.light(
         power=via.power,
         brightness=via.percent(confirm=read.ack),
@@ -133,7 +140,7 @@ def _indexed(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
     for index, name in enumerate(("bottom", "middle", "top")):
         yield spec.part(name, index, title=name, sections=(index + 1,), power=via.indexed_switch)
-    yield individual_switches(remembers_appearance=False, confirm=ACK, restore_order="as listed")
+    yield individual_switches(remembers_appearance=False, confirm=ACK)
     yield spec.reports(
         read.on_connect(Read.POWER, Read.PARTS),
         read.polled(every_poll=(Read.POWER,), state=(), segments=()),

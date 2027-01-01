@@ -5,7 +5,19 @@ from dataclasses import dataclass, replace
 from typing import TYPE_CHECKING
 
 from ...protocol.converters import RGB_WHITE, KelvinRange, Rgb, segment_mask_lsb
+from ...protocol.writers import standard_commands
 from ..painting import GroupedColours, SectionPaint, Sent, one_colour, section_values
+from ..put_back import (
+    NOTHING,
+    LevelsInGroups,
+    Look,
+    SwitchEach,
+    held_colours,
+    held_levels,
+    joined,
+    one_message_per_colour,
+    whole_brightness,
+)
 from ..vocab import (
     StaticColour,
     colour_from_section_pages,
@@ -22,6 +34,8 @@ RING = tuple(range(1, PANEL))
 # Painting every section takes a white by its temperature, over a wider range than the lamp's own control.
 _PAINTED_WHITES = KelvinRange(1000, 10000, palette_aliases=True)
 _GROUPS = GroupedColours(4, first_group=1)
+_LEVELS = LevelsInGroups(14, first_group=1)
+_SWITCHES = SwitchEach((0, 1))
 
 
 def white_reach(picked: tuple[int, ...], _shown: Callable[[int], object]) -> tuple[int, ...]:
@@ -78,3 +92,48 @@ class PanelAndRing:
 
 def _white(m: Resolved, kelvin: int, colour: Rgb, sections: tuple[int, ...]) -> bytes:
     return m.settable_colour.write(RGB_WHITE, kelvin, colour, segment_mask_lsb(sections, m.segments))
+
+
+def _brightness_and_switches(m: Resolved, look: Look) -> Sent:
+    return joined(whole_brightness(m, look), _SWITCHES(m, look))
+
+
+def _shown() -> Sent:
+    return Sent((standard_commands.show_uploaded_sections(),), {}, None)
+
+
+def _levels(m: Resolved, look: Look) -> Sent:
+    levels = held_levels(m, look)
+    return NOTHING if levels is None else _LEVELS(m, levels)
+
+
+def put_back_one_colour(m: Resolved, look: Look) -> Sent:
+    """Overall brightness, both switches, then a white as that white, or a colour as a group and the message that
+    shows it."""
+    colours = held_colours(m, look)
+    if m.settable_colour.white_of(one_colour(m, colours[0]), 1) is not None:
+        return joined(_brightness_and_switches(m, look), one_message_per_colour(m, colours))
+    return joined(_brightness_and_switches(m, look), _GROUPS(m, colours), _shown())
+
+
+def put_back_groups(m: Resolved, look: Look) -> Sent:
+    """Overall brightness, both switches, every section's colour and level, then the message that shows them."""
+    return joined(_brightness_and_switches(m, look), _GROUPS(m, held_colours(m, look)), _levels(m, look), _shown())
+
+
+@dataclass(frozen=True, slots=True)
+class PutBackPanelAndRing:
+    """Overall brightness, both switches, the panel and the ring as painting sends them, then every level.  The levels
+    go twice when the panel is a white and the ring is not one white."""
+
+    paint: PanelAndRing
+
+    def __call__(self, m: Resolved, look: Look) -> Sent:
+        colours = held_colours(m, look)
+        plain = [one_colour(m, colour) for colour in colours]
+        ring = {plain[section - 1] for section in RING}
+        ring_white = len(ring) == 1 and _PAINTED_WHITES.kelvin_of(next(iter(ring))) is not None
+        twice = _PAINTED_WHITES.kelvin_of(plain[PANEL - 1]) is not None and not ring_white
+        levels = _levels(m, look)
+        again = Sent(levels.frames, {}, None) if twice else NOTHING
+        return joined(_brightness_and_switches(m, look), self.paint(m, colours), levels, again)

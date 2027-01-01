@@ -122,6 +122,12 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         read=colour_from_section_pages,
         agrees=white_or_its_reported_rgb,
     )
+    yield spec.put_back(
+        via.ordinary_look(
+            levels=via.levels_together(15) if levels else None, smooth_change=True, switches=via.no_switches
+        ),
+        gap=0.015,
+    )
     yield spec.light(
         power=via.power,
         brightness=via.percent(confirm=read.brightness),

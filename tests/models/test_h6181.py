@@ -10,6 +10,7 @@ from pytest_homeassistant.components.bluetooth import inject_bluetooth_service_i
 from custom_components.ha_govee_led_ble.const import DOMAIN
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.models.product import Resolved
+from custom_components.ha_govee_led_ble.models.put_back import BRIGHTNESS_NUMBER
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.protocol.transport import xor_checksum
 from custom_components.ha_govee_led_ble.runtime.commands import RejectedError
@@ -49,8 +50,8 @@ def _frame(payload: str) -> bytes:
 @pytest.mark.parametrize("protocol", [(10, 1), (10, 2)])
 def test_advertised_brightness_preserves_zero_only_on_query(protocol: tuple[int, int]) -> None:
     model = _lamp("GBK_", protocol)
-    assert decode(model, _frame("aa0400")) == Reply(("brightness", 0), {"brightness": 0})
-    assert decode(model, _frame("ee2000")) == Reply(("report", 0x20), {"brightness": 1})
+    assert decode(model, _frame("aa0400")) == Reply(("brightness", 0), {"brightness": 0, BRIGHTNESS_NUMBER: 0})
+    assert decode(model, _frame("ee2000")) == Reply(("report", 0x20), {"brightness": 1, BRIGHTNESS_NUMBER: 1})
 
 
 @pytest.mark.parametrize("tag", ["02", "0d"])

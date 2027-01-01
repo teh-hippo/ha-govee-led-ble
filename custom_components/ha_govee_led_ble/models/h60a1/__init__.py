@@ -91,6 +91,17 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             ("Based on Segment, Color gradient", ("Forward", "Backward")),
         ),
     )
+    section_groups = via.grouped_colours(4, first_group=1)
+    yield spec.put_back(
+        via.packed_look(
+            via.groups_then_levels(section_groups, via.levels_together(15)),
+            smooth_change=False,
+            closings=1,
+            one_white=None,
+            switches=via.no_switches,
+        ),
+        gap=0.015,
+    )
     yield spec.light(
         power=via.power,
         brightness=via.percent(confirm=read.brightness),
@@ -111,7 +122,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         confirm_brightness=Read.SEGMENTS,
         white_reach=as_picked,
         brightness_reach=as_picked,
-        every_section=via.grouped_colours(4, first_group=1),
+        every_section=section_groups,
     )
     yield spec.scenes(
         unit.menu.scenes,
@@ -148,7 +159,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             4,
             colour_only=False,
             colour=None,
-        )
+        ),
     )
     yield spec.reports(
         read.on_connect(Read.POWER, Read.BRIGHTNESS, Read.COLOUR_MODE, Read.SEGMENTS),

@@ -38,7 +38,10 @@ async def test_effect_off_restores_temperature_after_scene_preview(hass, setup_e
 
     mark = len(lamp.written)
     await call(hass, ENTITY, effect="off")
-    assert any(data.startswith(bytes.fromhex("33 05 0d 000000 0dac ffc987")) for data in lamp.written[mark:])
+    sent = [data for data in lamp.written[mark:] if data[0] == 0x33]
+    white = bytes.fromhex("33 05 0d ffc987 0dac ffc987")
+    assert sent[0].startswith(bytes.fromhex("33 04 3c"))
+    assert [data[: len(white)] == white for data in sent[1:]] == [True, False, True]
     assert (lamp.mode, lamp.kelvin, lamp.power, lamp.brightness) == (None, 3500, True, 60)
     state = hass.states.get(ENTITY)
     assert state.attributes["color_mode"] == "color_temp"

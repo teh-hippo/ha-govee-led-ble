@@ -116,6 +116,17 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             ("Based on Segment, Color gradient", ("Forward", "Backward")),
         ),
     )
+    section_groups = via.grouped_colours(4, first_group=1)
+    yield spec.put_back(
+        via.packed_look(
+            via.groups_then_levels(section_groups, via.levels_in_groups(14, first_group=1)),
+            smooth_change=True,
+            closings=1,
+            one_white=via.levels_together(15),
+            switches=via.switch_each((0, 1)),
+        ),
+        gap=0.015,
+    )
     yield spec.light(
         power=via.power,
         brightness=via.percent(confirm=read.brightness),
@@ -138,7 +149,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         confirm_brightness=Read.SEGMENTS,
         white_reach=as_picked,
         brightness_reach=as_picked,
-        every_section=via.grouped_colours(4, first_group=1),
+        every_section=section_groups,
     )
     yield SectionLevelOnWhite(
         "Segment brightness can't be changed while the whole lamp shows one white.", every_section_the_same_white

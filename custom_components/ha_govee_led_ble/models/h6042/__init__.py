@@ -30,7 +30,7 @@ from ..vocab import (
 from .blank_layer import BLANK_LAYER, FILL_PATTERNS, MOVE_DISTANCE
 from .effects import PALETTE
 from .music import MUSIC
-from .own import BAR_POWER, OWN
+from .own import BAR_POWER, OWN, put_back_bars
 
 DIY_SLOTS = (1, 240)
 
@@ -120,6 +120,10 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             ("Based on Segment", ("Forward", "Backward")),
             ("Based on Segment, Color gradient", ("Forward", "Backward")),
         ),
+    )
+    yield spec.put_back(
+        via.ordinary_look(levels=via.levels_together(15), smooth_change=True, switches=put_back_bars),
+        gap=0.015,
     )
     yield spec.light(
         power=via.power,

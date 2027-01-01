@@ -5,6 +5,7 @@ import pytest
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.content import PALETTE_KIND
 from custom_components.ha_govee_led_ble.models.editing import EffectError
+from custom_components.ha_govee_led_ble.models.put_back import BRIGHTNESS_NUMBER
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import Control, Read
 from custom_components.ha_govee_led_ble.protocol.transport import uploads
@@ -24,7 +25,9 @@ def test_startup_reads_panel_brightness(protocol: str) -> None:
     assert Read.BRIGHTNESS in [step.read for step in model.status.connect]
     [query] = frames(model, Query(Read.BRIGHTNESS))
     assert query == frame(0xAA, 4)
-    assert decode(model, frame(0xAA, 4, 50, 90)) == Reply((Read.BRIGHTNESS, 0), {"brightness": 50})
+    assert decode(model, frame(0xAA, 4, 50, 90)) == Reply(
+        (Read.BRIGHTNESS, 0), {"brightness": 50, BRIGHTNESS_NUMBER: 50}
+    )
 
 
 @pytest.mark.parametrize("protocol", ["1/1", "2/1", "2/2"])

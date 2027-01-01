@@ -310,7 +310,7 @@ async def test_h7046_restores_the_three_colours_of_each_bulb(hass, lamp) -> None
         assert not lamp.lower_colours
         lamp.written.clear()
         assert await device.submit(PutBack(snapshot))
-        assert frame(0x33, 5, 0x15, 5, *red, *green, *blue, 0x04, 0x00, 0x08) in lamp.written
+        assert not [packet for packet in lamp.written if packet[:4] == bytes((0x33, 5, 0x15, 5))]  # one upload
         assert lamp.segments == [(100, red)] * 20
         assert lamp.lower_colours == {2: (green, blue), 19: (green, blue)}
         device.state.delivered({("colour", 3): red})

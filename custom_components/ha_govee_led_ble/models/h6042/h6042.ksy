@@ -34,6 +34,7 @@ enums:
     0x01: power
     0x04: brightness
     0x05: multi
+    0x36: bar_switch
     0x41: power_on_behaviour
     0xa3: gradual
     0xa6: logo
@@ -92,9 +93,12 @@ types:
             'command_op::power': power_cmd
             'command_op::brightness': brightness_cmd
             'command_op::multi': multi
+            'command_op::bar_switch': bar_switch_cmd
             'command_op::power_on_behaviour': setting
             'command_op::gradual': flag_cmd
             'command_op::logo': logo_cmd
+        valid:
+          expr: 'opcode != command_op::bar_switch or _.as<bar_switch_cmd>.bar <= 1'
   multi:
     seq:
       - id: sub
@@ -288,6 +292,7 @@ types:
           any-of:
             - standard_commands::static_sub::colour
             - standard_commands::static_sub::brightness
+            - standard_commands::static_sub::levels
       - id: static_body
         size: 15
         type:
@@ -295,6 +300,7 @@ types:
           cases:
             'standard_commands::static_sub::colour': static_colour
             'standard_commands::static_sub::brightness': static_brightness
+            'standard_commands::static_sub::levels': static_levels
   static_colour:
     doc: >
       A Kelvin write carries constant white as its direct RGB; the device stores the preview colour as the rendered companion.
@@ -315,6 +321,14 @@ types:
     seq:
       - id: bits
         size-eos: true
+  static_levels:
+    doc: >
+      The level of each section in order, or a group number from 1 and then the levels of that group.
+      Places past the last section hold zeros.
+    seq:
+      - id: values
+        type: u1
+        repeat: eos
   static_brightness:
     doc: >
       Segment-relative brightness, not the level of a white colour-temperature mode. It compounds with master brightness.
@@ -346,6 +360,17 @@ types:
         type: u1
         valid: 0
         repeat: eos
+  bar_switch_cmd:
+    doc: One bar on or off, as the look from before an effect goes back.
+    seq:
+      - id: bar
+        type: u1
+      - id: enabled
+        type: u1
+        valid:
+          any-of: [0, 1]
+      - id: unknown_tail
+        size-eos: true
   logo_cmd:
     seq:
       - id: custom

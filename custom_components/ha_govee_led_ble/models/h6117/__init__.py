@@ -193,15 +193,25 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             ("Based on Segment, Color gradient", ("Forward", "Backward")),
         ),
     )
-    yield spec.light(
-        power=via.power,
-        brightness=brightness,
-        rgb=colour,
-        white=white,
-        confirm_rgb=read.ack,
-        confirm_white=read.ack,
-        confirm_power=read.power,
-        power_is_on=read.exactly_one,
+    yield from (
+        spec.put_back(
+            via.ordinary_look(
+                levels=via.levels_together(15) if segmented and (levels or protocol_2_or_3) else None,
+                smooth_change=segmented,
+                switches=via.no_switches,
+            ),
+            gap=0.015,
+        ),
+        spec.light(
+            power=via.power,
+            brightness=brightness,
+            rgb=colour,
+            white=white,
+            confirm_rgb=read.ack,
+            confirm_white=read.ack,
+            confirm_power=read.power,
+            power_is_on=read.exactly_one,
+        ),
     )
     if segmented:
         # The page for hardware before 1.00.02 dims sections on 2/x and 3/1 but reads back only their colours.

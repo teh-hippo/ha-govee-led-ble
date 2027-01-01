@@ -111,6 +111,10 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
     yield spec.settings(installation)
 
+    yield spec.put_back(
+        via.ordinary_look(levels=via.levels_together(15), smooth_change=False, switches=via.no_switches),
+        gap=0.015,
+    )
     yield spec.light(
         power=via.power,
         brightness=via.percent(confirm=read.brightness),

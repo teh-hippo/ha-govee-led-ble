@@ -11,6 +11,7 @@ from homeassistant.config_entries import ConfigEntry
 
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.templates import music_template
+from custom_components.ha_govee_led_ble.models.put_back import BRIGHTNESS_NUMBER
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.status import Read
 from custom_components.ha_govee_led_ble.models.vocab import ACK, Capability, Register
@@ -100,8 +101,12 @@ def test_brightness_scale(sku, firmware, pair, hardware, minimum, raw) -> None:
     assert frames(model, Query(Read.BRIGHTNESS)) == [frame(0xAA, 4)]
     assert frames(model, Brightness(1)) == [frame(0x33, 4, minimum)]
     assert frames(model, Brightness(50)) == [frame(0x33, 4, raw)]
-    assert status.decode(model, frame(0xAA, 4, raw)) == status.Reply((Read.BRIGHTNESS, 0), {"brightness": 50})
-    assert status.decode(model, frame(0xEE, 0x20, raw)) == status.Reply((status.REPORT, 0x20), {"brightness": 50})
+    assert status.decode(model, frame(0xAA, 4, raw)) == status.Reply(
+        (Read.BRIGHTNESS, 0), {"brightness": 50, BRIGHTNESS_NUMBER: raw}
+    )
+    assert status.decode(model, frame(0xEE, 0x20, raw)) == status.Reply(
+        (status.REPORT, 0x20), {"brightness": 50, BRIGHTNESS_NUMBER: raw}
+    )
 
 
 @pytest.mark.parametrize("sku", ["H6102", "H6125", "H6127"])
@@ -113,8 +118,10 @@ def test_zero_brightness_report_floors_from_sections(sku, firmware, brightness, 
     if sku == "H6102" and firmware == "1.03.00":
         assert report is None
     else:
-        assert report == status.Reply((status.REPORT, 0x20), {"brightness": brightness})
-    assert status.decode(model, frame(0xAA, 4, 0)) == status.Reply((Read.BRIGHTNESS, 0), {"brightness": 0})
+        assert report == status.Reply((status.REPORT, 0x20), {"brightness": brightness, BRIGHTNESS_NUMBER: 0})
+    assert status.decode(model, frame(0xAA, 4, 0)) == status.Reply(
+        (Read.BRIGHTNESS, 0), {"brightness": 0, BRIGHTNESS_NUMBER: 0}
+    )
 
 
 @pytest.mark.parametrize("protocol", ["1/1", "1/2", "2/1", "2/2", "3/1"])
@@ -122,7 +129,9 @@ def test_zero_brightness_report_floors_from_sections(sku, firmware, brightness, 
 def test_h6117_brightness_follows_hardware(protocol, hardware, raw) -> None:
     model = resolve_for(MODELS["H6117"], firmware="1.06.00", hardware=hardware, protocol=protocol)
     assert frames(model, Brightness(100)) == [frame(0x33, 4, raw)]
-    assert status.decode(model, frame(0xEE, 0x20, raw)) == status.Reply((status.REPORT, 0x20), {"brightness": 100})
+    assert status.decode(model, frame(0xEE, 0x20, raw)) == status.Reply(
+        (status.REPORT, 0x20), {"brightness": 100, BRIGHTNESS_NUMBER: raw}
+    )
 
 
 @pytest.mark.parametrize(

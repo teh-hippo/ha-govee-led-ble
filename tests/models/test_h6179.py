@@ -8,6 +8,7 @@ from custom_components.ha_govee_led_ble.const import DOMAIN
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.models.identity import AwaitAdvertisement, ProtocolRules
 from custom_components.ha_govee_led_ble.models.product import Resolved
+from custom_components.ha_govee_led_ble.models.put_back import BRIGHTNESS_NUMBER
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import Control
 from custom_components.ha_govee_led_ble.protocol.advertisement import ProtocolId
@@ -219,7 +220,9 @@ def test_protocol_1_1_never_offers_palette_music() -> None:
 
 
 def test_advertised_brightness_report_is_a_percentage() -> None:
-    assert decode(_lamp("GBK_", (10, 1)), _frame("aa043200")) == Reply(("brightness", 0), {"brightness": 50})
+    assert decode(_lamp("GBK_", (10, 1)), _frame("aa043200")) == Reply(
+        ("brightness", 0), {"brightness": 50, BRIGHTNESS_NUMBER: 50}
+    )
 
 
 @pytest.mark.parametrize(
