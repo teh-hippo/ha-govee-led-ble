@@ -390,6 +390,12 @@ async def test_only_speaker_and_battery_saver_are_shown(hass, setup_entry, lamp)
     assert hass.states.get("switch.govee_h6020_pairing_status").state == STATE_ON
 
 
+@pytest.mark.parametrize(("firmware", "offered"), [(None, False), ("1.00.24", False), ("1.00.25", True)])
+def test_disconnect_speaker_needs_its_firmware(firmware: str | None, offered: bool) -> None:
+    model = resolve_for(MODEL, firmware=firmware, protocol="1/1")
+    assert (model.action("disconnect_speaker") is not None) is offered
+
+
 @pytest.mark.parametrize("lamp", ["H6020"], indirect=True)
 async def test_disconnect_speaker_works_while_a_phone_plays(hass, setup_entry, lamp) -> None:
     lamp.bulk_settings[0x71] = bytes.fromhex("02000000")
