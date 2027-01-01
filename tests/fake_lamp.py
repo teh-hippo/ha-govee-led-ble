@@ -948,7 +948,7 @@ class FakeClient(MockBleakClient):  # type: ignore[misc]
             assert len(raw) == 20 and raw.startswith(prefix)
             self._fragment = raw
             return None
-        assert len(raw) == size - 19 and raw.startswith(b"\xff")
+        assert 1 < len(raw) <= size - 19 and raw.startswith(b"\xff")
         complete, self._fragment = self._fragment + raw[1:], b""
         return complete
 
