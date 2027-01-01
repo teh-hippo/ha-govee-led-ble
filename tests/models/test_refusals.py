@@ -116,6 +116,28 @@ async def test_a_refused_brightness_sends_nothing_and_leaves_the_light_usable(ha
 
 
 @pytest.mark.parametrize("lamp", ["H607C"], indirect=True)
+@pytest.mark.parametrize(("already", "level"), [(None, 50), (4000, 50), (4000, 30)])
+async def test_restoring_a_white_and_brightness_to_h607c_is_never_refused(
+    hass, setup_entry, lamp, already, level
+) -> None:
+    lamp.power, lamp.parts = True, [True, True]
+    await setup_entry("H607C")
+    registry = er.async_get(hass)
+    main = registry.async_get_entity_id("light", DOMAIN, _ADDR)
+    pole = registry.async_get_entity_id("light", DOMAIN, f"{_ADDR}_pole")
+    assert main and pole
+    await call(hass, main, **({"color_temp_kelvin": already, "brightness_pct": 50} if already else {"rgb_color": _RED}))
+    # A part light is only on or off, so a scene carries no white or level to it.
+    assert hass.states.get(pole).attributes["supported_color_modes"] == ["onoff"]
+    lamp.written.clear()
+    await call(hass, pole, color_temp_kelvin=4000, brightness_pct=level)
+    assert not lamp.written
+    await call(hass, main, color_temp_kelvin=4000, brightness_pct=level)
+    sent = [bytes(item).hex()[:12] for item in lamp.written]
+    assert sent.index(f"3304{level:02x}000000") < sent.index("33051501ffff")
+
+
+@pytest.mark.parametrize("lamp", ["H607C"], indirect=True)
 async def test_segments_are_refused_only_where_every_one_is_on_a_part_that_is_off(hass, setup_entry, lamp) -> None:
     lamp.power, lamp.parts = True, [True, False]
     await setup_entry("H607C")
