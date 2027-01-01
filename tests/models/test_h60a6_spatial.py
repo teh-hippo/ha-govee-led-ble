@@ -27,6 +27,13 @@ def test_saved_activation(content: dict[str, Any]) -> None:
     assert sent[-1][:5] == bytes.fromhex("33 05 0a 25 00")
 
 
+def test_each_motion_starts_with_the_page_choices() -> None:
+    starts = {choice["motion"]: choice for choice in defaults()}
+    assert [starts[motion]["speed"] for motion in ("breathe", "spin")] == [50, 50]
+    assert {choice["speed"] for choice in defaults()} == {50}
+    assert [starts[motion]["rebound"] for motion in ("diffuse", "gather")] == [False, False]
+
+
 def test_spatial_reuse_requires_exact_support() -> None:
     scan = dict(_BASE, motion="scanning", direction="anticlockwise", rebound=True, angle=120)
     compiled = compile_content(MODEL, scan, diy_code=37)
