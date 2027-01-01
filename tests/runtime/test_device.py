@@ -716,7 +716,8 @@ async def test_separate_presets_are_stored_moved_and_removed(hass, lamp) -> None
             expected[:2] = expected[1::-1]
             assert await presets(PresetEdit(order=(2, 1, *range(3, 7)))) == expected
         if stored.keeps_colours:
-            red, white = {"type": "colour", "rgb_color": [255, 0, 0]}, {"type": "white", "color_temp_kelvin": 3000}
+            red: dict[str, object] = {"type": "colour", "rgb_color": [255, 0, 0]}
+            white = {"type": "white", "color_temp_kelvin": 3000}
             first: int | tuple[int, int, int] = (255, 0, 0)
             if stored.only_whites:
                 red, first = {"type": "white", "color_temp_kelvin": 2700}, 2700
