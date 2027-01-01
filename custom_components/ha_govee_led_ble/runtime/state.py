@@ -69,7 +69,7 @@ class DeviceState:
         self._inline_music: InlineMusicObservation | None = None
         self.accepted_music: MusicSelection | None = None
         self.music_in_force = MusicInForce()
-        self.own_music_pick: tuple[int, int] | None = None  # the code and sensitivity last acknowledged on this link
+        self.own_music_pick: tuple[int, int] | None = None  # the code and sensitivity last sent on this link
         self.acknowledged_brightness: int | None = None
         self._baseline: dict[FieldKey, object] = {}
 
@@ -114,6 +114,14 @@ class DeviceState:
         value = self.value(key)
         return self.remembered.get(key) if value is None else value
 
+    def music_sending(self, slug: str, sensitivity: int | None) -> None:
+        """A reply about this pick confirms it, whether or not the lamp acknowledges it."""
+        music = self._model().music
+        assert music is not None
+        mode = music.mode(slug)
+        assert mode is not None
+        self.own_music_pick = mode.code, music.effective_sensitivity(sensitivity)
+
     def music_sent(
         self,
         slug: str,
@@ -126,9 +134,7 @@ class DeviceState:
     ) -> None:
         music = self._model().music
         assert music is not None
-        mode = music.mode(slug)
-        assert mode is not None
-        self.own_music_pick = mode.code, music.effective_sensitivity(sensitivity)
+        self.music_sending(slug, sensitivity)
         self.music_in_force = music.sent(
             self.music_in_force,
             slug,
@@ -148,8 +154,8 @@ class DeviceState:
             confirms = self.own_music_pick == (mode[1], detail.sensitivity)
             if not confirms:
                 self.own_music_pick = None
-            if (taught := detail if detail.taught is None else None if confirms else detail.taught) is not None:
-                self.music_in_force = music.reported(self.music_in_force, mode[1], taught)
+            taught = detail if confirms or detail.taught is None else detail.taught
+            self.music_in_force = music.reported(self.music_in_force, mode[1], taught)
         elif mode is not None:
             self.own_music_pick = None
         if source != Read.BULK_STATUS or (previous := self.inline_music) is None or self.reported("mode") != mode:

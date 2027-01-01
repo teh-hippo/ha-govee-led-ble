@@ -239,7 +239,7 @@ def test_h6199_on_1_1_keeps_the_style_and_colour_its_energetic_does_not_report()
         ("H6102", "1/1", {"firmware": "1.04.00"}, "05 11 10 2a 01 00 00 ff", "spectrum", "33 05 11 12 2a 01 00 00 ff"),
         ("H7020", "1/1", {}, "05 13 06 2a 00 01 00 00 ff", "rhythm", "33 05 13 03 2a 01 01 00 00 ff"),
         ("H7020", "1/1", {}, "05 13 05 2a 00 01 00 00 ff", "spectrum", "33 05 13 04 2a 00 01 00 00 ff"),
-        ("H7020", "1/1", {}, "05 13 03 2a 00 01 00 00 ff", "rhythm", "33 05 13 03 2a 01 01 00 00 ff"),
+        ("H7020", "1/1", {}, "05 13 03 2a 00 01 00 00 ff", "rhythm", "33 05 13 03 2a 00 01 00 00 ff"),
         ("H7020", "1/1", {}, "05 13 04 2a 00 01 00 00 ff", "rolling", "33 05 13 06 2a 00 01 00 00 ff"),
     ],
 )
@@ -265,12 +265,13 @@ def test_h7020_echoing_what_it_was_sent_changes_nothing(first: str, then: str) -
         # Spectrum's reply passes its style byte on.
         ("05 13 04 2a 00 01 00 00 ff", "33 05 13 03 2a 00 01 00 00 ff"),
         ("05 13 04 2a 01 01 00 00 ff", "33 05 13 03 2a 01 01 00 00 ff"),
+        # So does Rhythm's.
+        ("05 13 03 2a 00 01 00 00 ff", "33 05 13 03 2a 00 01 00 00 ff"),
         # Any other reply leaves the style as it was, here the starting one.
-        ("05 13 03 2a 00 01 00 00 ff", "33 05 13 03 2a 01 01 00 00 ff"),
         ("05 13 06 2a 00 01 00 00 ff", "33 05 13 03 2a 01 01 00 00 ff"),
     ],
 )
-def test_h7020_takes_a_style_from_a_spectrum_reply_alone(reply: str, expected: str) -> None:
+def test_h7020_takes_a_style_from_a_spectrum_or_rhythm_reply_alone(reply: str, expected: str) -> None:
     lamp = Picks("H7020", "1/1")
     lamp.report(reply)
     _is(lamp.pick("rhythm"), expected)
@@ -336,16 +337,6 @@ async def test_a_pick_that_opens_the_link_asks_what_the_lamp_plays(
 
 
 @H6199_LAMP
-async def test_a_pick_that_states_everything_asks_nothing_first(hass, lamp, monkeypatch) -> None:
-    monkeypatch.setattr("tests.fake_lamp._MODE_ECHO", WHOLE_MESSAGE)
-    device = heard(Device(hass, ADDRESS, MODELS["H6199"]))
-    await device.submit(BLUE_RHYTHM)
-    asked = [packet[:2] for packet in lamp.written]
-    assert asked.index(b"\x33\x05") < asked.index(b"\xaa\x05")
-    await device.link.release()
-
-
-@H6199_LAMP
 async def test_a_pick_that_was_not_acknowledged_is_left_to_the_lamps_reply(
     hass, lamp, monkeypatch, quick_reads
 ) -> None:
@@ -363,6 +354,48 @@ async def test_a_pick_that_was_not_acknowledged_is_left_to_the_lamps_reply(
     await device.refresh()
     assert device.state.music_in_force.sensitivity == 7
     assert device.state.music_in_force.colour == RED
+    await device.link.release()
+
+
+@pytest.mark.parametrize(
+    ("lamp", "other", "expected"),
+    [
+        ("H7020", "spectrum", "33 05 13 03 2a 01"),
+        ("H605C", "energetic", "33 05 13 03 2a 01"),
+        ("H8604", "energetic", "33 05 13 03 2a 01"),
+    ],
+    indirect=["lamp"],
+)
+async def test_an_echo_of_a_pick_that_was_not_acknowledged_teaches_no_style(
+    hass, lamp, monkeypatch, quick_reads, other: str, expected: str
+) -> None:
+    monkeypatch.setattr("tests.fake_lamp._MODE_ECHO", WHOLE_MESSAGE)
+    device = heard(Device(hass, ADDRESS, MODELS[lamp.speaks.model.sku]))
+    await device.submit(MusicIntent("rhythm", sensitivity=42, calm=True))
+    lamp.ack_delay[0x05] = None
+    with contextlib.suppress(UnansweredError):
+        await device.submit(MusicIntent(other))
+    music = device.identity.current.music
+    assert music is not None
+    mode = music.mode(other)
+    assert mode is not None
+    assert device.state.field("mode").observed == ("music", mode.code)
+    lamp.ack_delay.clear()
+    await device.submit(MusicIntent("rhythm"))
+    assert _last_music(lamp).startswith(expected)
+    await device.link.release()
+
+
+@H6199_LAMP
+async def test_a_pick_switched_off_while_the_mode_is_read_is_not_sent(hass, lamp) -> None:
+    device = heard(Device(hass, ADDRESS, MODELS["H6199"]))
+
+    def current() -> bool:
+        return not any(packet[:2] == b"\xaa\x05" for packet in lamp.written)
+
+    assert not await device.submit(MusicIntent("spectrum"), still_current=current)
+    assert not current()
+    assert not [packet for packet in lamp.written if packet[:2] == b"\x33\x05"]
     await device.link.release()
 
 

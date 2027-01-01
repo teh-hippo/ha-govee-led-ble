@@ -221,9 +221,9 @@ class Commands:
                             attempts = self._exchange.mutation_attempts
                             await self._command_identity(new, intent)
                             await self._check_scene_layout(m, intent)
+                            await self._read_mode_first(m, asked)
                             if still_current is not None and not still_current():
                                 return self._skip(generations)
-                            await self._read_mode_first(m, asked)
                             m, deferred, choice = self._ready_model(m, intent, deferred, submission)
                             intent, deferred = self._refill(m, asked, intent, deferred)
                             intent, steps = self._ready_steps(m, intent, steps, new, deferred, selector_when)
@@ -277,6 +277,8 @@ class Commands:
             self.state.withdraw(generations)
         else:
             self._full_refresh_requested = True  # the lamp may have applied it: read everything at the next poll
+        if isinstance(intent, intents.MusicIntent) and isinstance(error, RejectedError):
+            self.state.own_music_pick = None
         if attempts is not None and (
             configured
             or (
@@ -453,13 +455,8 @@ class Commands:
         return current, deferred or current != m, self.identity.choice_generation
 
     async def _read_mode_first(self, m: Resolved, asked: Intent) -> None:
-        """A pick that leaves choices to the lamp asks what it plays, if this link has not said yet."""
-        if (
-            isinstance(asked, intents.MusicIntent)
-            and not self.state.mode_read
-            and Read.COLOUR_MODE in m.reads
-            and intents.leaves_open(m, asked, self.saved)
-        ):
+        """A music pick asks what the lamp plays, if this link has not said yet."""
+        if isinstance(asked, intents.MusicIntent) and not self.state.mode_read and Read.COLOUR_MODE in m.reads:
             await self.read(self._queries(m, Read.COLOUR_MODE), once=True)
 
     def _refill(self, m: Resolved, asked: Intent, intent: Intent, deferred: bool) -> tuple[Intent, bool]:
@@ -1288,7 +1285,7 @@ class Commands:
     ) -> list[Ack | Reply | None]:
         intent, frames = op.intent, list(op.frames)
         if isinstance(intent, intents.MusicIntent):
-            self.state.own_music_pick = None
+            self.state.music_sending(intent.mode, intent.sensitivity)
         if op.confirm_start:
             generation = self.link.generation
             events = await self._exchange.send(

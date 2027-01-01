@@ -19,7 +19,7 @@ class InlineMusicObservation:
     zero_is_calm: bool = field(kw_only=True)  # which style byte means calm
     forgets_colour: bool = field(kw_only=True)  # no colour is in force after this reply
     colours_by_target: Mapping[int | None, Rgb] | None = None  # by lights chosen; None: one colour for all of them
-    # What the reply teaches the next effect, unless it only confirms our own pick; None: what it shows, always.
+    # What the reply teaches the next effect, unless it confirms our own pick, which teaches what it shows.
     taught: InlineMusicObservation | None = None
 
 
