@@ -116,7 +116,9 @@ def encode(raw: Mapping[str, Any]) -> bytes:
 
 
 def studio() -> dict[str, Any]:
-    return {"gif": {"width": _COLUMNS, "height": _ROWS, "budget": _BUDGET, "frame_head": _FRAME_HEAD, "bits": list(_BITS)}}
+    return {
+        "gif": {"width": _COLUMNS, "height": _ROWS, "budget": _BUDGET, "frame_head": _FRAME_HEAD, "bits": list(_BITS)}
+    }
 
 
 GIF = Editor(studio, encode, Subtype.curtain_gif)
