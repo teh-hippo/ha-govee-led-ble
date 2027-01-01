@@ -13,6 +13,7 @@ from custom_components.ha_govee_led_ble.runtime.commands import RejectedError, U
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.intents import SegmentColour, frames
 from custom_components.ha_govee_led_ble.runtime.operations import requested_fields
+from custom_components.ha_govee_led_ble.runtime.status import is_static_mode
 from tests.fake_lamp import ADDRESS, Domain, heard
 from tests.identified import resolve_for
 from tests.runtime.products import paced
@@ -359,4 +360,26 @@ async def test_the_lamp_confirms_a_painting_in_its_own_form(hass, lamp) -> None:
 
     assert device.state.field(("colour", 1)).observed == RED
     assert device.state.field(("colour", 2)).observed == BLUE
+    await device.link.release()
+
+
+@pytest.mark.parametrize("lamp", ["H6046"], indirect=True)
+async def test_a_stopped_paint_is_read_as_a_confirmation_is(hass, lamp) -> None:
+    product = lamp.speaks.model.product
+    pacing = replace(product.pacing, reply=0.05, read=0.1, state_poll=0, segment_poll=0)
+    device = heard(Device(hass, ADDRESS, paced(product, pacing)))
+    device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
+    lamp.mode = bytes.fromhex("040100")  # a scene is playing
+    await device.refresh()
+    before = len(lamp.written)
+    red_message = bytes.fromhex("33051501ff0000")
+    lamp.declines = lambda data: "refused" if data.startswith(red_message) else None
+
+    with pytest.raises(RejectedError):
+        await device.submit(SegmentColour((((1, 2, 3, 4, 5), RED), ((6, 7, 8, 9, 10), WARM))))
+
+    reads = [data[1] for data in lamp.written[before:] if data[0] == QUERY_PREFIX]
+    assert reads[0] == Domain.colour_mode and Domain.segments in reads
+    assert is_static_mode(device.state.field("mode").observed)
+    assert device.state.field(("colour", 6)).observed == 4000
     await device.link.release()

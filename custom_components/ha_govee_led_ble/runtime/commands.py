@@ -947,7 +947,7 @@ class Commands:
             confirmed = await self._execute_step(m, op, generations, values)
         except RejectedError, UnansweredError:
             if isinstance(op.intent, intents.SegmentColour):
-                await self._show_kept_sections(m)
+                await self._show_kept_sections(m, op.intent, values)
             raise
         finally:
             if isinstance(op.intent, intents.SetSceneGroupLayout) and not confirmed and self.link.connected:
@@ -1128,12 +1128,13 @@ class Commands:
             await self._cancel_light_count(m)
         return confirmed
 
-    async def _show_kept_sections(self, m: Resolved) -> None:
-        """Read what the lamp kept of a paint that stopped part way, where the link is still there."""
-        if not self.link.connected or Read.SEGMENTS not in m.reads:
+    async def _show_kept_sections(self, m: Resolved, intent: Intent, values: Mapping[FieldKey, object]) -> None:
+        """Read what the lamp kept of a paint that stopped part way, as a paint is confirmed, where the link is still
+        there."""
+        if not self.link.connected:
             return
         with suppress(BleakError, TimeoutError, UnansweredError):
-            await self.read(self._queries(m, Read.SEGMENTS), once=True)
+            await self.read(operations.confirmation_queries(m, intents.evidence(m, intent), values), once=True)
 
     async def _install_strings(
         self,
