@@ -205,7 +205,7 @@ class V2Cipher:
             frame = seal(plain, self._client_iv, self._key, self._out_counter)
             self._out_counter += 1
             return (frame,)
-        if len(plain) != _CHUNK:
+        if len(plain) > _CHUNK:
             raise EncryptionError(EncryptionReason.INVALID_FRAME)
         if not 1 <= self._out_counter <= _MAX_COUNTER:
             raise EncryptionError(EncryptionReason.COUNTER_EXHAUSTED)

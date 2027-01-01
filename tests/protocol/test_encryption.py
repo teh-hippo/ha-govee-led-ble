@@ -121,7 +121,7 @@ def test_v2_split_handshake_and_data_match_fixed_vectors(monkeypatch, cut: int) 
 
     cipher = handshake.cipher
     with pytest.raises(EncryptionError, match="invalid_frame"):
-        cipher.encode_packets(POWER_ON_FRAME[:-1])
+        cipher.encode_packets(POWER_ON_FRAME + b"\x00")
     assert cipher.encode_packets(POWER_ON_FRAME) == (SPLIT_OUTBOUND[:20], b"\xff" + SPLIT_OUTBOUND[20:])
     assert cipher.decode(SPLIT_OUTBOUND[:20]) is None
     assert cipher.decode(SPLIT_INBOUND[:20]) is None

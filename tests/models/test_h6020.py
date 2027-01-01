@@ -564,3 +564,20 @@ def test_a_scene_starts_with_its_sound_and_keeps_it_on_the_button() -> None:
     christmas = next(key for key, scene in model.scenes.by_name.items() if scene.code == 18768)
     (record,), _sent = model.device_presets.add((), intents.preset_scene(model, christmas))
     assert record.description == {"type": "scene", "scene_code": 18768, "music_code": 665}
+
+
+@pytest.mark.parametrize("lamp", ["H6020"], indirect=True)
+async def test_an_encrypted_small_link_takes_the_short_last_frame_of_an_upload(hass, lamp) -> None:
+    lamp.marker = b"\x01\x02\x00\x00"
+    lamp.max_write_without_response_size = lamp.max_notification_size = 20
+    device = heard(Device(hass, ADDRESS, MODEL))
+    device.advertisement({0x8803: bytes((0xEC, 0, 1, 1))}, lamp.speaks.name)
+    try:
+        await device.refresh()
+        lamp.written.clear()
+        sent = intents.frames(device.identity.current, intents.Scene("sunrise"))
+        assert len(sent[-2]) < 20
+        assert await device.submit(intents.Scene("sunrise"))
+        assert [packet for packet in lamp.written if packet[:1] == b"\xa4"] == sent[:-1]
+    finally:
+        await device.link.release()
