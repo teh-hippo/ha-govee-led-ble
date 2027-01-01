@@ -22,7 +22,6 @@ from ..layered_presets import LayerCounts
 from ..music_replies import described_music
 from ..product import ColourRead, Declaration, Observation, Operations, Reports, Specification, Unit, as_picked
 from ..scenes import (
-    ALL_LAYERED_OPERATIONS,
     ANY_FORMAT,
     EVERY_SCENE_OPERATION,
     FORMAT_ZERO_LAYERED_OPERATIONS,
@@ -257,7 +256,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         else None
     )
     if shared_reader:
-        upload = (
+        # Below 1.04.00 it takes each scene's code alone.
+        route = (
             via.scenes_by_upload(
                 operations=EVERY_SCENE_OPERATION,
                 scene_formats=frozenset({0, 1}),
@@ -269,18 +269,25 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             ).with_recolouring(SCENE_COLOURS)
             if fw.at_least("1.06.00")
             else via.scenes_by_upload(
-                operations=ALL_LAYERED_OPERATIONS if fw.below("1.04.00") else FORMAT_ZERO_LAYERED_OPERATIONS,
-                scene_formats=ANY_FORMAT if fw.below("1.04.00") else frozenset({0}),
+                operations=FORMAT_ZERO_LAYERED_OPERATIONS,
+                scene_formats=frozenset({0}),
                 palette_colours=(4, 4),
                 compose=None,
                 confirm_start=False,
                 upload_reply="status",
                 before_write_interval=scene_wait,
             ).with_recolouring(SCENE_COLOURS)
+            if fw.at_least("1.04.00")
+            else via.scenes_by_code(
+                operations=EVERY_SCENE_OPERATION,
+                scene_formats=ANY_FORMAT,
+                selects_every_scene=True,
+                before_write_interval=scene_wait,
+            )
         )
         yield spec.scenes(
             unit.menu.scenes,
-            upload,
+            route,
             confirm=trusted,
             speed_names=(
                 ("Slow", "Medium", "Fast"),

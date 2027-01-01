@@ -1454,7 +1454,7 @@ def test_h6144_colour_brightness_and_music_gates() -> None:
     assert [preset.preset_id for preset in code_two.layered_presets] == list(range(20, 33))
     assert not below_1_04_00.layered_presets
     assert below_1_04_00.scenes is not None and below_1_04_00.scenes.selector_codes == RGBIC_LOCAL_SCENES
-    assert bk_below_1_04_00.scenes is not None and bk_below_1_04_00.scenes.uploads
+    assert bk_below_1_04_00.scenes is not None and bk_below_1_04_00.scenes.selects_every_scene
     assert bk_below_1_04_00.scenes.selector_codes == frozenset()
     assert bk_below_1_04_00.layered_presets == code_two.layered_presets
     assert bk_no_firmware.scenes is not None and bk_no_firmware.scenes.uploads
@@ -1901,7 +1901,7 @@ def test_h6117_layered_scene_format_gates(
     for key, accepted in (("dracarys", unversioned), ("green reign", versioned)):
         if accepted:
             *upload, activate = frames(model, Scene(key))
-            assert upload
+            assert bool(upload) is (firmware != "1.03.99")
             assert activate == standard_commands.scene_selector(model.scenes.by_name[key].code)
         else:
             with pytest.raises(ValueError, match="needs a scene format"):
@@ -1929,7 +1929,7 @@ def test_local_scene_roster_follows_hardware_screen_not_firmware(firmware: str, 
     model = resolve_for(registry.MODELS["H6117"], protocol="1/1", firmware=firmware, hardware=hardware)
     assert model.scenes is not None
     if hardware == "1.00.02":
-        assert model.scenes.uploads and not model.scenes.selector_codes
+        assert model.scenes.uploads is (firmware == "1.10.00") and not model.scenes.selector_codes
         assert frames(model, Scene("green reign"))
         return
     old_codes = {0, 1, 4, 5, 7, 8, 9, 15}
