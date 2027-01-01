@@ -32,6 +32,7 @@ from .runtime.encryption import EncryptionLatch
 from .runtime.identity import IdentityUnresolvedError
 from .runtime.intents import Intent, RemotePairing
 from .runtime.state import REMOTE_WAITING
+from .runtime.status import REMOTE_FAILED
 from .studio import get_studio
 
 _LOGGER = logging.getLogger(__name__)
@@ -232,31 +233,32 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
                 self._resume_polling()
             self.async_update_listeners()
 
-    async def pair_remote(self) -> bool | None:
-        """Whether the lamp says it paired a remote; None where another request to pair took this one's place.
-        Cancelled, or left unanswered for the lamp's time limit, it ends the lamp's wait."""
+    async def change_remote(self, pair: bool) -> bool | None:
+        """Whether the lamp reports that it paired a remote, or unpaired it; None while it is already waiting for one.
+        Cancelled, it ends the lamp's wait, as a pairing left for the lamp's time limit does."""
         remote, state = self.resolved.remote, self.device.state
         assert remote is not None
-        if state.value(REMOTE_WAITING) is True or not await self.submit(RemotePairing(True)):
+        if pair and state.value(REMOTE_WAITING) is True:
             return None
+        await self.submit(RemotePairing(pair))
         ended = asyncio.Event()
 
         @callback
         def check() -> None:
-            if state.value(REMOTE_WAITING) is not True:
+            if state.value(REMOTE_WAITING) is None:
                 ended.set()
 
         stop = self.async_add_listener(check)
         try:
             check()
             with suppress(TimeoutError):
-                async with asyncio.timeout(remote.wait):
+                async with asyncio.timeout(remote.wait if pair else None):
                     await ended.wait()
         finally:
             stop()
             if not ended.is_set():
                 await self.device.commands.leave_remote_pairing()
-        return state.value(Read.REMOTE_PAIRING) is True
+        return state.value(Read.REMOTE_PAIRING) is pair and state.value(REMOTE_FAILED) is not True
 
     async def lamp_presets(self, edit: PresetEdit | None = None) -> list[Mapping[str, object]]:
         try:

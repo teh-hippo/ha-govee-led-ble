@@ -986,22 +986,18 @@ class Commands:
         assert remote is not None
         if self.state.value(Read.POWER) is not True:
             raise LampOffError(f"{m.sku} must be on for its remote to change")
-        if not intent.pair:
-            await self._acknowledged(m, "forget the remote", op)
-            await self.read([Query(Read.REMOTE_PAIRING)], once=True)
-            return
-        self.state.observe({REMOTE_WAITING: True})
+        self.state.observe({REMOTE_WAITING: intent.pair})
         try:
-            await self._acknowledged(m, "pair a remote", op)
+            await self._acknowledged(m, "pair a remote" if intent.pair else "forget the remote", op)
         except BaseException:
             await self.leave_remote_pairing()  # the lamp may be waiting
             raise
 
     def end_remote_wait(self) -> bool:
-        """Whether the lamp was waiting for a remote, which it no longer is."""
-        if self.state.value(REMOTE_WAITING) is not True:
+        """Whether the lamp was being waited on about its remote, which it no longer is."""
+        if self.state.value(REMOTE_WAITING) is None:
             return False
-        self.state.observe({REMOTE_WAITING: False})
+        self.state.observe({REMOTE_WAITING: None})
         return True
 
     async def leave_remote_pairing(self) -> None:

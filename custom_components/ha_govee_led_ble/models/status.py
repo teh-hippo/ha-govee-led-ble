@@ -75,6 +75,10 @@ def not_zero(value: int) -> bool:
     return value != 0
 
 
+def above_one(value: int) -> bool:
+    return value > 1
+
+
 @dataclass(frozen=True, slots=True)
 class SectionsToRead:
     """Sections to read on a lamp whose light count reply can give their number."""

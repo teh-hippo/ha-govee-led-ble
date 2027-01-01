@@ -23,6 +23,7 @@ _.async_step_init  # config_flow.py
 _.async_step_pair_remote  # config_flow.py
 _.async_step_try_again  # config_flow.py
 _.async_step_unpair_remote  # config_flow.py
+_.async_step_unpairing  # config_flow.py
 _.async_step_pair_not_found  # config_flow.py
 _.async_step_pair_lamp_off  # config_flow.py
 _.async_step_pair_unreachable  # config_flow.py
