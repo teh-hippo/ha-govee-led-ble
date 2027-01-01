@@ -116,27 +116,30 @@ async def test_a_refused_brightness_sends_nothing_and_leaves_the_light_usable(ha
 
 
 @pytest.mark.parametrize("lamp", ["H607C"], indirect=True)
-async def test_segments_of_a_part_that_is_off_are_refused(hass, setup_entry, lamp) -> None:
+async def test_segments_are_refused_only_where_every_one_is_on_a_part_that_is_off(hass, setup_entry, lamp) -> None:
     lamp.power, lamp.parts = True, [True, False]
     await setup_entry("H607C")
     main = er.async_get(hass).async_get_entity_id("light", DOMAIN, _ADDR)
     assert main
     lamp.written.clear()
     with pytest.raises(ServiceValidationError) as error:
-        await call(hass, main, "set_segment_color", domain=DOMAIN, segments=[1, 9], color=list(_RED))
+        await call(hass, main, "set_segment_color", domain=DOMAIN, segments=[9, 13], color=list(_RED))
     assert error.value.translation_placeholders == {"reason": "Turn the base on to change its segments."}
     assert not lamp.written
-    await call(hass, main, "set_segment_color", domain=DOMAIN, segments=[1, 8], color=list(_RED))
+    await call(hass, main, "set_segment_color", domain=DOMAIN, segments=[1, 9], color=list(_RED))
     assert lamp.written
 
 
-def test_a_part_switched_on_by_the_same_action_takes_its_segments() -> None:
+def test_what_the_same_action_switches_on_takes_its_segments() -> None:
     model = resolve_for(MODELS["H607C"])
-    paint = intents.SegmentColour((((9,), _RED),))
-    off = {("part", 1): False}.get
-    with pytest.raises(BlockedError):
-        allow(model, [paint], off)
-    allow(model, [intents.PartPower("base", True), paint], off)
+    base = intents.SegmentColour((((9,), _RED),))
+    every = intents.SegmentColour(((tuple(range(1, 14)), _RED),))
+    off = {("part", 0): False, ("part", 1): False}.get
+    for paint in (base, every):
+        with pytest.raises(BlockedError):
+            allow(model, [paint], off)
+        allow(model, [intents.Power(True), paint], off)
+    allow(model, [intents.PartPower("base", True), base], off)
 
 
 @pytest.mark.parametrize("lamp", ["H607C"], indirect=True)
