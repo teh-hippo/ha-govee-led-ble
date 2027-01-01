@@ -152,7 +152,7 @@ OWN = OwnProtocol(
         "game": OwnSetting(
             _set,
             _shows,
-            spec=SensorSpec("game", _GAMES, state=_state, attributes=_details),
+            spec=SensorSpec("game", _GAMES, state=_state, attributes=_details, enabled_default=True),
             confirm=ACK,
         ),
         "game_round": OwnSetting(
@@ -161,7 +161,11 @@ OWN = OwnProtocol(
             confirm=ACK,
         ),
     },
-    sensors={"game_result": SensorSpec("game_result", (_WON_RESULT, _LOST_RESULT), state=_state, attributes=_details)},
+    sensors={
+        "game_result": SensorSpec(
+            "game_result", (_WON_RESULT, _LOST_RESULT), state=_state, attributes=_details, enabled_default=True
+        )
+    },
     queries=dict.fromkeys(("game", "game_result"), standard_queries.colour_mode),
     replies={"colour_mode": _reported, "game_result": _result},
 )

@@ -222,11 +222,11 @@ class SelectSpec:
 class SensorSpec:
     read: ReadName
     options: tuple[str, ...]
+    enabled_default: bool = field(kw_only=True)
     state: Callable[..., str | None] | None = None  # the option a value stands for, where it is not one itself
     held: tuple[str, ...] = ()  # further held values the option depends on, passed to `state` after the value
     attributes: Callable[[object], Mapping[str, object] | None] | None = None
     unread: str | None = None  # the option shown until a reply names one, and for a status it does not name
-    enabled_default: bool = True
 
 
 @dataclass(frozen=True)

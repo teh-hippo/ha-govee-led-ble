@@ -85,7 +85,7 @@ CAMERA_POSITION_CONTROL = SelectSpec(
     reported_in=Register.CAMERA_POSITION,
 )
 CAMERA_STATUS_SENSOR = SensorSpec(
-    Read.CAMERA_STATUS, ("absent", "healthy", "incompatible", "unknown"), unread="unknown"
+    Read.CAMERA_STATUS, ("absent", "healthy", "incompatible", "unknown"), unread="unknown", enabled_default=True
 )
 
 

@@ -69,7 +69,9 @@ _DIAGRAMS = SelectSpec(
     visible_default=True,
     reported_in=Register.STRIP_DIRECTION,
 )
-_CAMERA_SENSOR = SensorSpec(Read.CAMERA_STATUS, ("absent", "healthy", "incompatible", "unknown"), unread="unknown")
+_CAMERA_SENSOR = SensorSpec(
+    Read.CAMERA_STATUS, ("absent", "healthy", "incompatible", "unknown"), unread="unknown", enabled_default=True
+)
 
 _GRADIENT = Setting(
     "gradient",

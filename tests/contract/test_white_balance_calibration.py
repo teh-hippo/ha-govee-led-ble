@@ -38,6 +38,7 @@ async def test_calibration_entities_keep_unknown_and_do_not_infer_completion(has
                 "white_balance_calibrated",
                 ("calibrated", "not_calibrated"),
                 state={None: None, False: "not_calibrated", True: "calibrated"}.get,
+                enabled_default=True,
             )
         }
     )

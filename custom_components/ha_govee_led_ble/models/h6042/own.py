@@ -69,7 +69,7 @@ OWN = OwnProtocol(
         "logo": OwnSetting(
             _set,
             _shows,
-            spec=SensorSpec("logo", (_AUTO, _CUSTOM), state=_state, attributes=_attributes),
+            spec=SensorSpec("logo", (_AUTO, _CUSTOM), state=_state, attributes=_attributes, enabled_default=True),
             confirm=ACK,
         )
     },

@@ -200,13 +200,16 @@ KEPT_PALETTE = SectionColour(_keep_palette, only_steady=False)
 
 OWN_PROTOCOL = OwnProtocol(
     sensors={
-        "battery": SensorSpec("battery", _CHARGE, state=_shown_charge, held=("plain_standby", "energy_saving")),
-        "temperature": SensorSpec("temperature", _HEAT, state=_option),
+        "battery": SensorSpec(
+            "battery", _CHARGE, state=_shown_charge, held=("plain_standby", "energy_saving"), enabled_default=True
+        ),
+        "temperature": SensorSpec("temperature", _HEAT, state=_option, enabled_default=True),
         "speaker_name": SensorSpec(
             "speaker_names",
             (),
             state=lambda names: names[0] if names else None,
             attributes=lambda names: {"connected_phone": names[1] or None} if isinstance(names, tuple) else None,
+            enabled_default=True,
         ),
     },
     queries={
