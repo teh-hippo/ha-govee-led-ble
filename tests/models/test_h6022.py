@@ -161,6 +161,15 @@ def test_music_settings_reach_the_upload(name: str, parameters: tuple[tuple[str,
     assert envelope[4:].startswith(bytes([3, *sum(palette, ())]) + bytes.fromhex(tail))
 
 
+def test_garys_plain_palette_turns_its_hue() -> None:
+    model = resolve_for(MODELS["H6022"])
+    assert model.scenes is not None
+    gary = model.scenes.by_name["gary"]
+    recolour = model.scene_recolour(gary)
+    assert recolour is not None
+    assert recolour.shifted(gary.param, 120) == bytes.fromhex("00523a640c ff0000 ff00ff fea5be fe165a")
+
+
 @pytest.mark.parametrize(("name", "minimum"), [("spectrum", 3), ("rolling", 2), ("separation", 2), ("fountain", 2)])
 def test_music_palette_minimum(name: str, minimum: int) -> None:
     with pytest.raises(ValueError, match=f"{minimum} to 8 colours"):
