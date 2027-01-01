@@ -2,7 +2,7 @@
 
 from ...protocol.writers.remote_pairing import leave, pair, query
 from ..remote import Remote
-from ..status import exactly_one, not_zero
+from ..status import above_one, exactly_one, not_zero
 
 REMOTE = Remote(
     query=query,
@@ -10,6 +10,7 @@ REMOTE = Remote(
     leave=leave,
     read_paired=not_zero,
     notice_paired=exactly_one,
+    notice_failed=above_one,
     unanswered=False,
     wait=60.0,
     enabled_default=False,

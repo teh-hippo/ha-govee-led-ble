@@ -53,6 +53,7 @@ type AckKey = tuple[str, int, int] | tuple[str, int, int, int]
 type ReplyKey = tuple[str, int | str] | AckKey
 REPORT = "report"  # the first part of a ReplyKey for what the lamp sends unasked
 SCENE_ASSIGNMENTS = "scene_assignments"
+REMOTE_FAILED = "remote_pairing_failed"  # the lamp's last word on a remote was that it failed
 BlankScreenDetection = video_settings.Video.BlankScreenDetection
 # A mode the lamp named that its model cannot read: a mode like any other, so it replaces what was asked before.
 UNKNOWN_MODE: tuple[str, None] = ("unknown", None)
@@ -147,7 +148,12 @@ def _decode(
             return _installed_lights(geometry, body.body, key)
         if report == Read.REMOTE_PAIRING:
             remote = model.remote
-            return Reply((REPORT, report), {report: remote.notice_paired(body.body.value)}) if remote else None
+            if remote is None:
+                return None
+            value = body.body.value
+            return Reply(
+                (REPORT, report), {report: remote.notice_paired(value), REMOTE_FAILED: remote.notice_failed(value)}
+            )
         if done := next((each.name for each in model.actions if each.completion and each.completion.ended(body)), None):
             return Reply((REPORT, done))
         return Reply(key, _report(model, body) | _own_fields(model, report, body.body))

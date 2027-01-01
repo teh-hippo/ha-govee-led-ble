@@ -14,7 +14,7 @@ from homeassistant.helpers import entity_registry as er
 from custom_components.ha_govee_led_ble.const import DOMAIN, address_id
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.remote import Remote
-from tests.conftest import call
+from tests.conftest import QUICK_READ, call
 from tests.fake_lamp import ADDRESS, Domain
 from tests.frames import frame
 
@@ -113,6 +113,13 @@ def limit(sku: str, seconds: float):
     return patch.dict(MODELS, {sku: replace(product, describe=describe)})
 
 
+def quick_replies(sku: str):
+    """The lamp with a short wait for an acknowledgement."""
+    product = MODELS[sku]
+    pacing = replace(product.connection.pacing, reply=QUICK_READ)
+    return patch.dict(MODELS, {sku: replace(product, connection=replace(product.connection, pacing=pacing))})
+
+
 def waits_that_ended(trace) -> list[object]:
     """Waits for a reply that the lamp never sent."""
     return [event for event in trace.snapshot()["events"] if event["event"] == "wait_ended"]
@@ -152,9 +159,17 @@ async def test_a_remote_is_paired_and_unpaired_without_changing_the_entry(hass, 
     confirm = await choose(hass, menu, "unpair_remote")
     assert confirm["type"] is FlowResultType.FORM
     lamp.written.clear()
+    moved = window_moves_on(hass)
     result = await submit(hass, confirm)
+    assert (result["type"], result["progress_action"]) == (FlowResultType.SHOW_PROGRESS, "unpairing")
+    # The lamp may still answer that it is paired: only its later word ends the wait.
+    await entry.runtime_data.async_refresh()
+    assert status(hass) == "paired" and ASK not in lamp.written
+    assert hass.config_entries.options.async_get(result["flow_id"])["step_id"] == "unpairing"
+    lamp.clients[-1].notify(NOT_PAIRED)
+    result = await answer(hass, result, moved)
     assert (result["type"], result["reason"]) == (FlowResultType.ABORT, "remote_unpaired")
-    assert lamp.written[:2] == [UNPAIR, ASK]
+    assert UNPAIR in lamp.written and LEAVE not in lamp.written
     assert status(hass) == "not_paired"
 
     await hass.async_block_till_done()
@@ -353,13 +368,58 @@ async def test_no_answer_at_first_means_what_the_lamp_says(hass, lamp, quick_rea
 
 @pytest.mark.parametrize("lamp", ["H6072"], indirect=True)
 async def test_a_missed_answer_keeps_a_paired_remote(hass, lamp, quick_reads, setup_entry) -> None:
+    lamp.remote_paired = 1
+    entry = await enabled_entry(hass, setup_entry, "H6072")
+    lamp.drop[Domain.remote_pairing] = 2  # the connect read and its one retry
+    await entry.runtime_data.device.link.release()
+    await entry.runtime_data.async_refresh()
+    await hass.async_block_till_done()
+    assert lamp.drop[Domain.remote_pairing] == 0
+    assert status(hass) == "paired"
+
+
+async def start_unpairing(hass, entry):
+    """A window that is waiting for the lamp to say it unpaired its remote."""
+    confirm = await choose(hass, await open_window(hass, entry), "unpair_remote")
+    moved = window_moves_on(hass)
+    result = await submit(hass, confirm)
+    assert (result["type"], result["step_id"]) == (FlowResultType.SHOW_PROGRESS, "unpairing")
+    return result, moved
+
+
+@pytest.mark.parametrize("lamp", ["H607C"], indirect=True)
+async def test_an_unpair_the_lamp_never_reports_waits_until_the_window_closes(hass, lamp, setup_entry) -> None:
+    lamp.power, lamp.remote_paired = True, 1
+    entry = await enabled_entry(hass, setup_entry, "H607C")
+    result, moved = await start_unpairing(hass, entry)
+    assert not moved.is_set() and status(hass) == "paired"
+    hass.config_entries.options.async_abort(result["flow_id"])
+    await hass.async_block_till_done(wait_background_tasks=True)
+    assert lamp.written[-1] == LEAVE
+    assert status(hass) == "paired"
+
+
+@pytest.mark.parametrize("lamp", ["H6072"], indirect=True)
+async def test_a_failed_unpair_is_not_reported_as_unpaired(hass, lamp, setup_entry) -> None:
     lamp.power, lamp.remote_paired = True, 1
     entry = await enabled_entry(hass, setup_entry, "H6072")
-    confirm = await choose(hass, await open_window(hass, entry), "unpair_remote")
-    lamp.drop[Domain.remote_pairing] = 1
-    result = await submit(hass, confirm)
-    assert result["reason"] == "remote_still_paired"
-    assert status(hass) == "paired"
+    result, moved = await start_unpairing(hass, entry)
+    lamp.clients[-1].notify(FAILED)
+    assert (await answer(hass, result, moved))["reason"] == "remote_still_paired"
+
+
+@pytest.mark.parametrize("lamp", ["H6072"], indirect=True)
+async def test_a_request_the_lamp_does_not_acknowledge_leaves_the_wait(hass, lamp, setup_entry) -> None:
+    lamp.power = True
+    lamp.ack_delay[0xA4] = None
+    with quick_replies("H6072"):
+        entry = await enabled_entry(hass, setup_entry, "H6072")
+        form = await choose(hass, await open_window(hass, entry), "pair_remote")
+        moved = window_moves_on(hass)
+        result = await answer(hass, await submit(hass, form), moved)
+    assert result["step_id"] == "pair_unreachable"
+    assert lamp.written[lamp.written.index(PAIR) + 1] == LEAVE
+    assert status(hass) == "not_paired"
 
 
 @pytest.mark.parametrize("lamp", ["H6072"], indirect=True)
@@ -371,7 +431,11 @@ async def test_an_unpair_that_cannot_be_sent_says_why(hass, lamp, setup_entry, r
     if reason == "remote_unreachable":
         lamp.fail["write"] = BleakError("gone")
     lamp.written.clear()
-    assert (await submit(hass, confirm))["reason"] == reason
+    moved = window_moves_on(hass)
+    result = await submit(hass, confirm)
+    if result["type"] is FlowResultType.SHOW_PROGRESS:
+        result = await answer(hass, result, moved)
+    assert result["reason"] == reason
     assert UNPAIR not in lamp.written
 
 

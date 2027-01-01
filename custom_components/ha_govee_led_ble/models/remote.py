@@ -13,6 +13,7 @@ class Remote:
     leave: Callable[[], bytes]  # ends a pairing nobody completed
     read_paired: OnReading  # the value the query's reply carries
     notice_paired: OnReading  # the value the lamp reports unasked
+    notice_failed: OnReading  # whether that value says the request failed
     unanswered: bool | None  # what no answer to the query means: None where it says nothing
     wait: float  # seconds the user has to press a button on the remote
     enabled_default: bool

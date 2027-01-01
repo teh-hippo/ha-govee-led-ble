@@ -384,7 +384,8 @@
   },
   "options": {
     "progress": {
-      "pairing": "Waiting for the remote. Press any button on it."
+      "pairing": "Waiting for the remote. Press any button on it.",
+      "unpairing": "Waiting for the light to confirm. You can close this window."
     },
     "step": {
       "menu": {
@@ -401,6 +402,9 @@
       },
       "pairing": {
         "title": "Pair remote"
+      },
+      "unpairing": {
+        "title": "Unpair remote"
       },
       "pair_not_found": {
         "title": "No remote found",
