@@ -468,3 +468,21 @@ async def test_a_queued_music_pick_ignores_a_pick_that_was_never_sent(hass, lamp
     assert list(await asyncio.gather(blocker, replaced, second)) == [True, False, True]
     assert _last_music(lamp) == "33 05 13 04 2a 00 01 00 00 ff"
     await device.link.release()
+
+
+@pytest.mark.parametrize(
+    ("sku", "protocol", "facts", "start"),
+    [
+        ("H6138", "10/1", {"firmware": "1.00.00"}, "soft"),
+        ("H6138", "10/1", {"hardware": "2.01.00", "firmware": "2.04.00"}, "dynamic"),
+        ("H6138", None, {"firmware": "1.03.00"}, "soft"),
+        ("H6138", None, {"firmware": "1.07.00"}, "dynamic"),
+        ("H6138", None, {"firmware": "1.02.00"}, "dynamic"),
+        ("H6179", "1/1", {}, "soft"),
+    ],
+)
+def test_a_new_design_starts_soft_only_on_the_older_two_style_picker(
+    sku: str, protocol: str | None, facts: dict[str, str], start: str
+) -> None:
+    music = resolve_for(MODELS[sku], protocol=protocol, **facts).music
+    assert music is not None and music.start_mode == start

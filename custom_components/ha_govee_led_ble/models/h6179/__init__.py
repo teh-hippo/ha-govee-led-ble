@@ -169,7 +169,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         via.music if type_ten else via.styled_music,
         sensitivity=Span(0, 99, 99),
         confirm=read.ack if type_ten and not palettes else read.mode,
-        start_mode="dynamic",
+        start_mode="dynamic" if palettes else "soft",
         upload_reply="status",
         before_write_interval=0.0,
         carry=CarryOver(
