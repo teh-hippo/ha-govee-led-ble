@@ -11,6 +11,7 @@ from custom_components.ha_govee_led_ble.models.identity import connect_reads
 from custom_components.ha_govee_led_ble.models.layered_presets import LayerCounts
 from custom_components.ha_govee_led_ble.models.music import (
     BY_LAMP,
+    KEPT,
     NO_EFFECT,
     RED,
     CarryOver,
@@ -277,7 +278,7 @@ def describe(
         sensitivity=Span(0, 99, 99) if protocol_1_1 else Span(0, 100, 100),
         confirm=read.mode,
         carry=CarryOver(
-            sensitivity=False,
+            sensitivity=KEPT,
             style=NO_EFFECT,
             colour_mode=NO_EFFECT,
             colour=NO_EFFECT,

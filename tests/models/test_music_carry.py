@@ -1,15 +1,18 @@
 """What picking another music effect keeps, as the reference keeps it on each lamp."""
 
+import asyncio
 from typing import Any
 
 import pytest
 
 from custom_components.ha_govee_led_ble.models.product import Resolved
 from custom_components.ha_govee_led_ble.models.registry import MODELS
-from custom_components.ha_govee_led_ble.runtime.intents import MusicIntent, complete, frames
+from custom_components.ha_govee_led_ble.runtime.device import Device
+from custom_components.ha_govee_led_ble.runtime.intents import MusicIntent, Power, complete, frames
 from custom_components.ha_govee_led_ble.runtime.state import DeviceState
 from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
-from tests.fake_lamp import frame
+from tests import ADDRESS
+from tests.fake_lamp import frame, heard
 from tests.identified import resolve_for
 from tests.models.variants import variants
 
@@ -166,6 +169,21 @@ def test_a_reply_without_style_or_colour_forgets_neither(sku: str, protocol: str
     _is(lamp.pick("spectrum"), expected)
 
 
+@pytest.mark.parametrize(
+    ("sku", "protocol", "facts"),
+    [
+        ("H6182", None, {}),
+        *((sku, None, {"firmware": "1.00.00"}) for sku in ("H6138", "H6139", "H6159")),
+        *((sku, "65535/255", {"firmware": "1.00.00"}) for sku in ("H613B", "H613C", "H613D", "H613E")),
+    ],
+)
+def test_a_lamp_with_one_effect_keeps_it_as_it_was(sku: str, protocol: str | None, facts: dict[str, str]) -> None:
+    lamp = Picks(sku, protocol, **facts)
+    lamp.pick("dynamic", sensitivity=LEVEL, colour=BLUE)
+    lamp.state.observe({"mode": ("static", None)})
+    _is(lamp.pick("dynamic"), "33 05 03 01 2a 00 00 ff")
+
+
 def test_the_oldest_h6102_repeats_the_level_it_reported() -> None:
     lamp = Picks("H6102", "1/1", firmware="1.00.00")
     lamp.report("05 01 02 00 00 00 ff")
@@ -190,13 +208,13 @@ def test_a_value_asked_for_wins_over_a_kept_one() -> None:
 
 @pytest.mark.parametrize(
     ("sku", "model"),
-    [(sku, model) for sku, model in variants() if model.music and len(model.music.modes) > 1],
+    [(sku, model) for sku, model in variants() if model.music],
 )
 def test_every_lamp_with_music_keeps_the_sensitivity(sku: str, model: Resolved) -> None:
     music = model.music
     assert music
     state = DeviceState(lambda: model, section_pages_report_static_appearance_in_any_mode=False)
-    first, second = (mode.slug for mode in music.modes[:2])
+    first, second = music.modes[0].slug, music.modes[-1].slug
     state.music_sent(first, sensitivity=LEVEL, calm=None, colour=None, auto_colour=False, target=None)
     sent = frames(model, complete(MusicIntent(second), state.reported, model=model))[-1]
     # The oldest H6102 sends back only what the lamp itself reported, and this one has reported nothing.
@@ -236,3 +254,45 @@ def test_h7020_echoing_what_it_was_sent_changes_nothing(first: str, then: str) -
     lamp = Picks("H7020", "1/1")
     lamp.report(lamp.pick(first)[1:-1].hex(" "))
     assert lamp.pick(then) == Picks("H7020", "1/1").pick(then)
+
+
+def _last_music(lamp) -> str:
+    return [packet for packet in lamp.written if packet[:2] == b"\x33\x05"][-1][:10].hex(" ")
+
+
+H6199_LAMP = pytest.mark.parametrize("lamp", ["H6199"], indirect=True)  # protocol 2/1
+WHOLE_MESSAGE = slice(2, 19)  # what the H6199 reports of a music command
+BLUE_RHYTHM = MusicIntent("rhythm", sensitivity=42, calm=False, colour=(0, 0, 255))
+
+
+@H6199_LAMP
+async def test_a_queued_music_pick_keeps_what_the_pick_before_it_sent(hass, lamp, monkeypatch) -> None:
+    monkeypatch.setattr("tests.fake_lamp._MODE_ECHO", WHOLE_MESSAGE)
+    device = heard(Device(hass, ADDRESS, MODELS["H6199"]))
+    lamp.write_started, lamp.write_gate = asyncio.Event(), asyncio.Event()
+    first = asyncio.create_task(device.submit(BLUE_RHYTHM))
+    await asyncio.wait_for(lamp.write_started.wait(), 1)
+    second = asyncio.create_task(device.submit(MusicIntent("spectrum")))
+    await asyncio.sleep(0)
+    lamp.write_gate.set()
+    await asyncio.gather(first, second)
+    assert _last_music(lamp) == "33 05 13 04 2a 00 01 00 00 ff"
+    await device.link.release()
+
+
+@H6199_LAMP
+async def test_a_queued_music_pick_ignores_a_pick_that_was_never_sent(hass, lamp, monkeypatch) -> None:
+    monkeypatch.setattr("tests.fake_lamp._MODE_ECHO", WHOLE_MESSAGE)
+    device = heard(Device(hass, ADDRESS, MODELS["H6199"]))
+    await device.submit(BLUE_RHYTHM)
+    lamp.write_started, lamp.write_gate = asyncio.Event(), asyncio.Event()
+    blocker = asyncio.create_task(device.submit(Power(True)))
+    await asyncio.wait_for(lamp.write_started.wait(), 1)
+    replaced = asyncio.create_task(device.submit(MusicIntent("rhythm", sensitivity=7, colour=(255, 0, 0))))
+    await asyncio.sleep(0)
+    second = asyncio.create_task(device.submit(MusicIntent("spectrum")))
+    await asyncio.sleep(0)
+    lamp.write_gate.set()
+    assert list(await asyncio.gather(blocker, replaced, second)) == [True, False, True]
+    assert _last_music(lamp) == "33 05 13 04 2a 00 01 00 00 ff"
+    await device.link.release()

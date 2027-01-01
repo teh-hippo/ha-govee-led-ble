@@ -33,6 +33,7 @@ from ..status import (
 )
 from ..vocab import (
     EVERY_EFFECT,
+    KEPT,
     NO_COLOUR,
     NO_EFFECT,
     RED,
@@ -396,11 +397,11 @@ def _editors(
         start_mode="energetic",
         upload_reply="status",
         carry=CarryOver(
-            sensitivity=True, style=NO_EFFECT, colour_mode=NO_EFFECT, colour=NO_EFFECT, colour_under_automatic=False
+            sensitivity=KEPT, style=NO_EFFECT, colour_mode=NO_EFFECT, colour=NO_EFFECT, colour_under_automatic=False
         )
         if own or uploaded_music
         else CarryOver(
-            sensitivity=True,
+            sensitivity=KEPT,
             style=EVERY_EFFECT,
             colour_mode=EVERY_EFFECT,
             colour=EVERY_EFFECT,

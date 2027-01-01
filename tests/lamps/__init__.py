@@ -7,7 +7,7 @@ from importlib.util import module_from_spec, spec_from_file_location
 from pathlib import Path
 
 from custom_components.ha_govee_led_ble.models.layered_presets import LayerCounts
-from custom_components.ha_govee_led_ble.models.music import NO_EFFECT, CarryOver, Span
+from custom_components.ha_govee_led_ble.models.music import KEPT, NO_EFFECT, CarryOver, Span
 from custom_components.ha_govee_led_ble.models.music_replies import described_music
 from custom_components.ha_govee_led_ble.models.product import (
     Declaration,
@@ -85,7 +85,7 @@ def _strip(unit: Unit, spec: Specification, via: Operations, read: Reports) -> I
         sensitivity=Span(0, 99, 99),
         confirm=read.mode,
         carry=CarryOver(
-            sensitivity=False,
+            sensitivity=KEPT,
             style=NO_EFFECT,
             colour_mode=NO_EFFECT,
             colour=NO_EFFECT,

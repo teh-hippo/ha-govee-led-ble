@@ -7,7 +7,7 @@ from typing import Any
 
 from ...models.appearance import PlayLook, SettingEdit, SourceEdit
 from ...models.effects import WAIT_AS_SCENES
-from ...models.music import MusicInForce, passes
+from ...models.music import KEPT, MusicInForce, passes
 from ...models.product import Resolved
 from ...models.scenes import SceneRoute
 from ...models.upload_terms import UploadTerms
@@ -366,7 +366,7 @@ def _carried[I: MusicIntent](intent: I, reported: Callable[[FieldKey], object], 
     if music is None or mode is None or not isinstance(kept := reported(MUSIC_IN_FORCE), MusicInForce):
         return intent
     carry, slug = music.carry, mode.slug
-    if carry.sensitivity is True and intent.sensitivity is None and kept.sensitivity is not None:
+    if carry.sensitivity == KEPT and intent.sensitivity is None and kept.sensitivity is not None:
         level = min(max(kept.sensitivity, music.sensitivity_min), music.sensitivity_max)
         intent = replace(intent, sensitivity=level)
     if intent.calm is None and kept.calm is not None and passes(carry.style, slug):

@@ -316,11 +316,8 @@ def _carry(music: Music) -> dict[str, Any]:
     carry = music.carry
     slugs = [mode.slug for mode in music.modes]
     return {
-        "sensitivity": carry.sensitivity is not False,
-        **{
-            name: [slug for slug in slugs if passes(among, slug)]
-            for name, among in (("style", carry.style), ("colour_mode", carry.colour_mode), ("colour", carry.colour))
-        },
+        name: [slug for slug in slugs if passes(among, slug)]
+        for name, among in (("style", carry.style), ("colour_mode", carry.colour_mode), ("colour", carry.colour))
     }
 
 

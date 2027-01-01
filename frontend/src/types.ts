@@ -178,7 +178,7 @@ export interface MusicCatalogue {
   sensitivity_max: number;
   sensitivity_start: number;
   /** What picking another effect keeps; each list names the effects a value passes between. */
-  carry: { sensitivity: boolean; style: string[]; colour_mode: string[]; colour: string[] };
+  carry: { style: string[]; colour_mode: string[]; colour: string[] };
 }
 
 export interface VideoCatalogue {

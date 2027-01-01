@@ -6,7 +6,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from custom_components.ha_govee_led_ble.models.layered_presets import LayerCounts
-from custom_components.ha_govee_led_ble.models.music import NO_EFFECT, CarryOver
+from custom_components.ha_govee_led_ble.models.music import KEPT, NO_EFFECT, CarryOver
 from custom_components.ha_govee_led_ble.models.music_replies import described_music
 from custom_components.ha_govee_led_ble.models.product import (
     Declaration,
@@ -155,7 +155,7 @@ def _studio(unit: Unit, spec: Specification, via: Operations, read: Reports) -> 
         sensitivity=Span(0, 99, 99),
         confirm=read.mode,
         carry=CarryOver(
-            sensitivity=False,
+            sensitivity=KEPT,
             style=NO_EFFECT,
             colour_mode=NO_EFFECT,
             colour=NO_EFFECT,
@@ -250,7 +250,7 @@ def _compact(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         sensitivity=Span(0, 99, 99),
         confirm=read.mode,
         carry=CarryOver(
-            sensitivity=False,
+            sensitivity=KEPT,
             style=NO_EFFECT,
             colour_mode=NO_EFFECT,
             colour=NO_EFFECT,
@@ -285,7 +285,7 @@ def _counted(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         sensitivity=Span(0, 99, 99),
         confirm=read.mode,
         carry=CarryOver(
-            sensitivity=False,
+            sensitivity=KEPT,
             style=NO_EFFECT,
             colour_mode=NO_EFFECT,
             colour=NO_EFFECT,
@@ -321,7 +321,7 @@ def _standard(unit: Unit, spec: Specification, via: Operations, read: Reports) -
         sensitivity=Span(0, 99, 99),
         confirm=read.mode,
         carry=CarryOver(
-            sensitivity=False,
+            sensitivity=KEPT,
             style=NO_EFFECT,
             colour_mode=NO_EFFECT,
             colour=NO_EFFECT,

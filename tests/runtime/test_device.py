@@ -22,7 +22,7 @@ from custom_components.ha_govee_led_ble.models.geometry import capped_or_normal
 from custom_components.ha_govee_led_ble.models.identity import connect_reads
 from custom_components.ha_govee_led_ble.models.lamp_presets import PresetEdit
 from custom_components.ha_govee_led_ble.models.layered_presets import LayerCounts
-from custom_components.ha_govee_led_ble.models.music import NO_EFFECT, CarryOver, Span
+from custom_components.ha_govee_led_ble.models.music import KEPT, NO_EFFECT, CarryOver, Span
 from custom_components.ha_govee_led_ble.models.music_replies import described_music
 from custom_components.ha_govee_led_ble.models.product import Music as MusicDeclaration
 from custom_components.ha_govee_led_ble.models.product import Observations, Sections, Video, as_picked
@@ -203,7 +203,7 @@ def _counted(unit, spec, via, read, *, fixed=False, capacity=20):
             sensitivity=Span(0, 99, 99),
             confirm=read.mode,
             carry=CarryOver(
-                sensitivity=False,
+                sensitivity=KEPT,
                 style=NO_EFFECT,
                 colour_mode=NO_EFFECT,
                 colour=NO_EFFECT,
@@ -361,48 +361,6 @@ async def test_independent_music_target_requests_survive_queueing(hass, lamp) ->
     lamp.write_gate.set()
     assert all(await asyncio.gather(blocker, first, second))
     assert [packet[7] for packet in lamp.written if packet[:3] == b"\x33\x05\x13"][1:] == [1, 16]
-    await device.link.release()
-
-
-def _last_music(lamp) -> str:
-    return [packet for packet in lamp.written if packet[:2] == b"\x33\x05"][-1][:10].hex(" ")
-
-
-H6199_LAMP = pytest.mark.parametrize("lamp", ["H6199"], indirect=True)  # protocol 2/1
-WHOLE_MESSAGE = slice(2, 19)  # what the H6199 reports of a music command
-BLUE_RHYTHM = MusicIntent("rhythm", sensitivity=42, calm=False, colour=(0, 0, 255))
-
-
-@H6199_LAMP
-async def test_a_queued_music_pick_keeps_what_the_pick_before_it_sent(hass, lamp, monkeypatch) -> None:
-    monkeypatch.setattr("tests.fake_lamp._MODE_ECHO", WHOLE_MESSAGE)
-    device = heard(Device(hass, ADDRESS, MODELS["H6199"]))
-    lamp.write_started, lamp.write_gate = asyncio.Event(), asyncio.Event()
-    first = asyncio.create_task(device.submit(BLUE_RHYTHM))
-    await asyncio.wait_for(lamp.write_started.wait(), 1)
-    second = asyncio.create_task(device.submit(MusicIntent("spectrum")))
-    await asyncio.sleep(0)
-    lamp.write_gate.set()
-    await asyncio.gather(first, second)
-    assert _last_music(lamp) == "33 05 13 04 2a 00 01 00 00 ff"
-    await device.link.release()
-
-
-@H6199_LAMP
-async def test_a_queued_music_pick_ignores_a_pick_that_was_never_sent(hass, lamp, monkeypatch) -> None:
-    monkeypatch.setattr("tests.fake_lamp._MODE_ECHO", WHOLE_MESSAGE)
-    device = heard(Device(hass, ADDRESS, MODELS["H6199"]))
-    await device.submit(BLUE_RHYTHM)
-    lamp.write_started, lamp.write_gate = asyncio.Event(), asyncio.Event()
-    blocker = asyncio.create_task(device.submit(Power(True)))
-    await asyncio.wait_for(lamp.write_started.wait(), 1)
-    replaced = asyncio.create_task(device.submit(MusicIntent("rhythm", sensitivity=7, colour=(255, 0, 0))))
-    await asyncio.sleep(0)
-    second = asyncio.create_task(device.submit(MusicIntent("spectrum")))
-    await asyncio.sleep(0)
-    lamp.write_gate.set()
-    assert await asyncio.gather(blocker, replaced, second) == [True, False, True]
-    assert _last_music(lamp) == "33 05 13 04 2a 00 01 00 00 ff"
     await device.link.release()
 
 
@@ -2476,7 +2434,7 @@ async def test_fixed_sections_observe_both_count_directions_against_factory_geom
                 sensitivity_max=99,
                 sensitivity_start=99,
                 carry=CarryOver(
-                    sensitivity=False,
+                    sensitivity=KEPT,
                     style=NO_EFFECT,
                     colour_mode=NO_EFFECT,
                     colour=NO_EFFECT,
