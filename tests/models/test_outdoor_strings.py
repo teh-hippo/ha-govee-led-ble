@@ -16,6 +16,7 @@ from custom_components.ha_govee_led_ble.models.editing import EffectError
 from custom_components.ha_govee_led_ble.models.h7046.drawing import DRAWING
 from custom_components.ha_govee_led_ble.models.h7046.palette import set_speed
 from custom_components.ha_govee_led_ble.models.registry import MODELS
+from custom_components.ha_govee_led_ble.models.upload_terms import UploadTerms
 from custom_components.ha_govee_led_ble.models.vocab import Register
 from custom_components.ha_govee_led_ble.protocol.transport import uploads, word_indexed_uploads
 from custom_components.ha_govee_led_ble.runtime.commands import RejectedError
@@ -31,6 +32,7 @@ from custom_components.ha_govee_led_ble.runtime.intents import (
     SegmentColour,
     SetRegister,
     frames,
+    upload_terms,
 )
 from custom_components.ha_govee_led_ble.runtime.status import Ack, decode
 from custom_components.ha_govee_led_ble.studio import Studio
@@ -246,6 +248,17 @@ async def test_bulb_ack_checks_status_after_prefix_before_activation(setup_entry
         assert any(packet[:2] == bytes((BYTE_INDEX_UPLOAD_PREFIX, FINAL_BYTE_INDEX)) for packet in lamp.written)
         activations = [packet[:5] for packet in lamp.written if packet[:3] == bytes.fromhex("33050a")]
         assert activations == ([] if status else [bytes.fromhex("33050a1700")])
+
+
+@pytest.mark.parametrize(("hardware", "wait"), [("1.00.01", 0.12), ("2.01.00", 0.12), ("3.00.00", 0.0)])
+def test_h7025_uploads_hand_made_layers_and_starts_them(hardware: str, wait: float) -> None:
+    model = resolve_for(MODELS["H7025"], protocol="1/1", hardware=hardware)
+    layer = catalogue(model)["layered"]["default_layer"]
+    intent = compile_content(model, {"kind": "layered", "layers": [layer]}).intent
+    assert upload_terms(model, intent) == UploadTerms("status", wait)
+    packets = frames(model, intent)
+    assert packets[0][:4] == bytes.fromhex("a3000102")
+    assert packets[-1][:5] == bytes.fromhex("3305049201")
 
 
 def test_studio_offers_bulb_settings() -> None:
