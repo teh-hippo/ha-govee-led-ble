@@ -150,7 +150,10 @@ export function blankCustomEffect(
 
 type Range = [number, number];
 /** What the user changed in one editor session; each section and bulb group keeps its own. */
-export interface CarriedChoices { speed?: { value: number; range: Range }; palette?: RGB[]; secondary?: RGB[]; parts?: CarriedChoices[] }
+export interface CarriedChoices {
+  speed?: { value: number; range: Range }; palette?: RGB[]; secondary?: RGB[]; parts?: CarriedChoices[];
+  music?: { calm?: boolean; automatic?: boolean; colour?: RGB; target?: string };
+}
 
 export function carrySpeed(value: number, [min, max]: Range, [low, high]: Range): number {
   const scaled = max > min ? Math.round(low + (value - min) / (max - min) * (high - low)) : value;
