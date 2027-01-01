@@ -252,6 +252,9 @@ class Lamp:
     defer_notifications = False
     on_write: Callable[[bytes], None] | None = None  # told each frame as the lamp takes it
     _sections_named_last = False  # the last colour message named its sections, rather than a group
+    # Stated by each simulated lamp, apart from its folder, so that a folder sending the other kind fails.
+    numbered_levels: int | None = None  # the levels in a message that starts with its group's number; None: in order
+    plain_levels_after_named_sections = False  # levels after a colour message naming its sections carry no number
 
     def __init__(self, speaks: Speaks) -> None:
         self.speaks = speaks
@@ -771,10 +774,9 @@ class Lamp:
 
     def _apply_levels(self, values: list[int]) -> None:
         """Levels in order, or a group number then that group's levels on a lamp that numbers them."""
-        sku = self.speaks.model.product.sku
-        size = _NUMBERED_LEVELS.get(sku)
+        sku, size = self.speaks.model.sku, self.numbered_levels
         first = 0
-        if size is not None and not (self._sections_named_last and sku in _PLAIN_LEVELS_AFTER_NAMED_SECTIONS):
+        if size is not None and not (self._sections_named_last and self.plain_levels_after_named_sections):
             group, values, rest = values[0], values[1 : 1 + size], values[1 + size :]
             assert 1 <= group <= -(-len(self.segments) // size), f"{sku} takes a group number first, not {group}"
             assert not any(rest), f"{sku} takes {size} levels in a message"
@@ -895,13 +897,6 @@ class Lamp:
         return frame(QUERY_PREFIX, domain, value)
 
 
-# What each lamp takes, stated apart from its folder so that a folder sending the other kind fails.
-# A level message that starts with its group's number, and the levels it then carries:
-_NUMBERED_LEVELS = dict.fromkeys(
-    ("H1771", "H1AB2", "H607C", "H6099", "H60A4", "H60A6", "H61F5", "H66A0", "H705F", "H8604"), 14
-)
-# Of those, the lamps whose levels come in order, with no number, after a colour message that names its sections:
-_PLAIN_LEVELS_AFTER_NAMED_SECTIONS = frozenset(("H607C", "H6099", "H66A0", "H705F", "H8604"))
 _BRIGHTNESS_FIELDS = ("register", "percent", "value")
 _WHOLE_SUBS = ("show_upload", "grouped_colours", "levels")
 

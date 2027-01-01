@@ -95,4 +95,17 @@ class SourceLamp(Lamp):
                 )
 
 
-SIMULATED: dict[str, type[Lamp]] = {"H6020": SpeakerLamp, "H60B0": SourceLamp}
+class NumberedLevelsLamp(Lamp):
+    numbered_levels = 14
+
+
+class NumberedOrPlainLevelsLamp(NumberedLevelsLamp):
+    plain_levels_after_named_sections = True
+
+
+SIMULATED: dict[str, type[Lamp]] = {
+    "H6020": SpeakerLamp,
+    "H60B0": SourceLamp,
+    **dict.fromkeys(("H1771", "H1AB2", "H60A4", "H60A6", "H61F5"), NumberedLevelsLamp),
+    **dict.fromkeys(("H607C", "H6099", "H66A0", "H705F", "H8604"), NumberedOrPlainLevelsLamp),
+}
