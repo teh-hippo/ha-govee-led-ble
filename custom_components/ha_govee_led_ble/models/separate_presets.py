@@ -117,4 +117,4 @@ def separate_presets(
             return [_frame(COMMAND_PREFIX, operations.delete, record.payload[:SCENE_CODE_BYTES])]
         return _colour_list(split(current[:index] + current[index + 1 :])[0])
 
-    return DevicePresets(colours + scenes, request, decode, add, reorder, delete, upload=upload, combined=False)
+    return DevicePresets(request, decode, add, reorder, delete, upload=upload, combined=False)
