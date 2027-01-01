@@ -6,6 +6,7 @@ from ..identity import Advertised, Decision, as_reported, connect_reads, listed_
 from ..layered_presets import LayerCounts
 from ..music_replies import described_music
 from ..product import Declaration, Operations, Reports, Specification, Unit, as_picked
+from ..refusals import SectionLevelOnWhite, SectionsOfPartOff, every_section_the_same_white
 from ..status import EVERY_SECTION, REREAD_EVERYTHING, Addresses, Connection, Pacing, Read
 from ..vocab import (
     ACK,
@@ -135,6 +136,11 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         white_reach=as_picked,
         brightness_reach=as_picked,
     )
+    yield SectionLevelOnWhite(
+        "Segment brightness can't be changed while the whole lamp shows one white.", every_section_the_same_white
+    )
+    yield SectionsOfPartOff("Turn the pole on to change its segments.", {0: range(1, 9)})
+    yield SectionsOfPartOff("Turn the base on to change its segments.", {1: range(9, 14)})
     yield spec.settings(
         via.gradual(
             GRADUAL_CONTROL,

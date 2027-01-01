@@ -6,7 +6,7 @@ from enum import IntEnum
 from functools import cached_property, partial
 from itertools import product
 from types import MappingProxyType
-from typing import Any, Literal
+from typing import Any, Literal, get_args
 
 from ..protocol.converters import PERCENT_SCALE, BrightnessRegister, BrightnessScale, KelvinRange, Rgb
 from ..protocol.transport import Transfer
@@ -57,6 +57,7 @@ from .music import CarryOver, Span, bind_music
 from .music_replies import ReadMusic
 from .own_protocol import OwnProtocol
 from .preset_list import no_sound, paged_presets, preset_list
+from .refusals import Refusal
 from .remote import Remote
 from .report_routes import bind_reports
 from .scene_groups import SceneGrouping
@@ -918,6 +919,7 @@ type Declaration = (
     | Brush
     | AfterLastPacket
     | FromFirstPacket
+    | Refusal
     | ReadsAnswered
     | Remote
 )
@@ -1396,6 +1398,10 @@ class Resolved:
             if isinstance(item, (Part, tuple))
             for part in ((item,) if isinstance(item, Part) else item)
         )
+
+    @property
+    def refusals(self) -> tuple[Refusal, ...]:
+        return tuple(item for item in self.declarations if isinstance(item, get_args(Refusal.__value__)))
 
     @property
     def designs(self) -> tuple[Design, ...]:

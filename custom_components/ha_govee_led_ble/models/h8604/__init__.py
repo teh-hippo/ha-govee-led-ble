@@ -8,6 +8,7 @@ from ..geometry import capped_or_normal
 from ..identity import Advertised, Decision, as_reported, connect_reads, listed_rules
 from ..layered_presets import LayerCounts
 from ..product import Declaration, Operations, Reports, Specification, Unit, as_picked
+from ..refusals import VideoSettingWhileOn
 from ..scenes import ALL_LAYERED_OPERATIONS, ANY_FORMAT, SceneColours
 from ..status import EVERY_SECTION, REREAD_EVERYTHING, Addresses, Connection, Pacing, Read
 from ..vocab import (
@@ -153,6 +154,9 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         confirm_brightness=Read.SEGMENTS,
         white_reach=as_picked,
         brightness_reach=as_picked,
+    )
+    yield VideoSettingWhileOn(
+        "Turn off Sound Effects to change Sensitivity.", "video_sensitivity", switch="sound_effects"
     )
     yield spec.settings(
         via.installation_diagram(

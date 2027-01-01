@@ -19,6 +19,7 @@ from ..models.product import Resolved
 from ..models.vocab import Capability
 from ..runtime import intents
 from ..runtime.commands import CompiledSubmission, DeviceCommandError
+from ..runtime.refusals import BlockedError
 from ..storage import Document, StorageError
 from .playback import pending
 from .saved import ACTIVATION_MATCH, SavedEffects, loaded_entry
@@ -63,6 +64,8 @@ def operation_error(err: DeviceCommandError | ValueError | SessionError | Storag
     """Public code and message for Apply and Live failures."""
     if isinstance(err, SessionError):
         return err.code, str(err)
+    if isinstance(err, BlockedError):
+        return "invalid_format", str(err)
     if isinstance(err, StorageError):
         return "storage_failed", "Effect Studio could not save the playback state."
     if isinstance(err, DeviceCommandError):

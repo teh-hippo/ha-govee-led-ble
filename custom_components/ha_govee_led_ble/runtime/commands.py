@@ -32,7 +32,7 @@ from ..protocol.frame import guard
 from ..protocol.transport import (
     BulkAssembly,
 )
-from . import intents, operations, policy, status
+from . import intents, operations, policy, refusals, status
 from .exchange import (
     MAX_CONSECUTIVE_MISSES,
     CalibrationUncertainError,
@@ -174,6 +174,7 @@ class Commands:
         trace = self.link.trace
         token = trace.begin(self.link.generation, type(intent).__name__)
         try:
+            self.allow(intent)
             confirmed = await self._submit(intent, owner, when, still_current, selector_when, submission)
         except BaseException as err:
             outcome = (
@@ -306,6 +307,10 @@ class Commands:
         if m.commands.writers.part_mask or m.status.part_status.replies:
             guarded.update(key for key in values if isinstance(key, tuple) and key[0] == "part")
         return self.state.request(values, guarded=guarded or None, generation=token)
+
+    def allow(self, *changes: Intent) -> None:
+        """Raise for a change the lamp's present state refuses."""
+        refusals.allow(self.identity.current, changes, self.state.value)
 
     def check(self, intent: Intent) -> None:
         """Build an intent as `submit` would, sending nothing: raises what it would refuse."""

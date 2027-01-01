@@ -76,6 +76,9 @@ class Device:
         self.identity.observe(pair, name)
         self.link.observe_advertisement(encrypted=encrypted)
 
+    def allow(self, *changes: Intent) -> None:
+        self.commands.allow(*changes)
+
     def check(self, intent: Intent) -> None:
         self.commands.check(intent)
 

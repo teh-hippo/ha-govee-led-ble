@@ -10,6 +10,7 @@ from ..identity import Advertised, Decision, as_reported, connect_reads, listed_
 from ..layered_presets import LayerCounts
 from ..music_replies import described_music
 from ..product import Declaration, Operations, Reports, Specification, Unit, as_picked
+from ..refusals import SectionLevelOnWhite, picked_section_white
 from ..scenes import EVERY_SCENE_OPERATION, SceneColours
 from ..status import EVERY_SECTION, REREAD_EVERYTHING, Addresses, Connection, Pacing, Read
 from ..vocab import (
@@ -150,6 +151,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         white_reach=as_picked,
         brightness_reach=as_picked,
     )
+    yield SectionLevelOnWhite("A segment showing white has no separate brightness.", picked_section_white)
     yield spec.settings(
         via.gradual(
             GRADUAL_CONTROL,
