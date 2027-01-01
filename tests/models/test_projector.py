@@ -588,7 +588,9 @@ def test_projector_observes_source_flags_independently_of_levels_and_palette(pal
     assert not projector.observed(b"\xff" + appearance[1:])["stars"]
     reported = bytes.fromhex("0132 0032 0032 0100640400") + palette
     if rgb:  # cut short after a whole colour, which is kept
-        assert projector.edit(reported, SourceEdit("stars", False)) == bytes.fromhex("0032 0032 0032 0100640400 01040506")
+        assert projector.edit(reported, SourceEdit("stars", False)) == bytes.fromhex(
+            "0032 0032 0032 0100640400 01040506"
+        )
     else:
         with pytest.raises(ValueError, match="invalid projector appearance"):
             projector.edit(reported, SourceEdit("stars", False))

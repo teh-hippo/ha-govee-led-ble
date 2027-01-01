@@ -16,8 +16,8 @@ from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.content import PALETTE_KIND, content_document
 from custom_components.ha_govee_led_ble.models import h70b1
 from custom_components.ha_govee_led_ble.models.editing import EffectError
-from custom_components.ha_govee_led_ble.models.h70b1.scenes import upload
 from custom_components.ha_govee_led_ble.models.h70b1 import gif
+from custom_components.ha_govee_led_ble.models.h70b1.scenes import upload
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.protocol.transport import uploads
 from custom_components.ha_govee_led_ble.protocol.writers.drawing import png
