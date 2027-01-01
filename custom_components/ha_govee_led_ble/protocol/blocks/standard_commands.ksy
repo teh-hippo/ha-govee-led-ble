@@ -72,6 +72,7 @@ enums:
   static_sub:
     0x01: colour
     0x02: brightness
+    0x04: grouped_colours
     0x05: gradient
 types:
   configured_strings_cmd:
@@ -126,6 +127,7 @@ types:
           any-of:
             - static_sub::colour
             - static_sub::brightness
+            - static_sub::grouped_colours
       - id: static_body
         size: 15
         type:
@@ -133,6 +135,22 @@ types:
           cases:
             'static_sub::colour': static_colour
             'static_sub::brightness': static_brightness
+            'static_sub::grouped_colours': static_grouped_colours
+  static_grouped_colours:
+    doc: Four consecutive sections; groups count from 1, and places past the last section hold zeros.
+    seq:
+      - id: group
+        type: u1
+        valid:
+          min: 1
+      - id: colours
+        type: shared_values::rgb
+        repeat: expr
+        repeat-expr: 4
+      - id: padding
+        type: u1
+        valid: 0
+        repeat: eos
   segment_mask:
     doc: >
       Least-significant-bit-first selection of logical segments, little endian over every byte

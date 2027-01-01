@@ -79,6 +79,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             confirm_brightness=Read.SEGMENTS if levels else None,
             white_reach=as_picked,
             brightness_reach=as_picked,
+            every_section=via.one_by_one,
         )
     yield spec.part(
         "panel",
@@ -183,6 +184,7 @@ def _accumulation(unit: Unit, spec: Specification, via: Operations, read: Report
         brightness_reach=as_picked,
         lowest_brightness=None,
         unlit=(0, 0, 0),
+        every_section=via.one_by_one,
     )
     yield spec.settings(
         via.power_return(

@@ -209,6 +209,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         confirm_brightness=trusted_section if levels else None,
         white_reach=as_picked,
         brightness_reach=as_picked,
+        every_section=via.one_by_one,
     )
     if pair is None:
         yield spec.settings(

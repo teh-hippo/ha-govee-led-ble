@@ -56,6 +56,7 @@ from .light_routes import bind_commands
 from .music import CarryOver, Span, bind_music
 from .music_replies import ReadMusic
 from .own_protocol import OwnProtocol
+from .painting import EverySection, GroupedColours, one_by_one
 from .preset_list import no_sound, paged_presets, preset_list
 from .refusals import Refusal
 from .remote import Remote
@@ -267,6 +268,7 @@ class Sections:
     unlit: Rgb = field(kw_only=True)  # what a section picked black is sent as
     white_reach: Reach = field(kw_only=True)
     brightness_reach: Reach = field(kw_only=True)
+    every_section: EverySection = field(kw_only=True)  # what painting every section in several colours sends
 
     def sent(self, colour: Rgb) -> Rgb:
         return self.unlit if colour == BLACK else colour
@@ -668,6 +670,9 @@ def _setting(name: str, writer: Callable[..., Any], query: Callable[[], bytes] |
 @dataclass(frozen=True, slots=True)
 class Operations(SceneRoutes):
     reports: Reports
+
+    one_by_one = staticmethod(one_by_one)
+    grouped_colours = GroupedColours
 
     bar_switch = PartSwitch(parts.combined, combined=True)
 

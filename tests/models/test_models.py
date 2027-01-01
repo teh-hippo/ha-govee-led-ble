@@ -2461,6 +2461,7 @@ def test_configured_strings_resolves_the_layout_without_a_physical_count(variabl
             brightness_reach=as_picked,
             lowest_brightness=None,
             unlit=(0, 0, 0),
+            every_section=via.one_by_one,
         )
         yield spec.settings(installation)
 

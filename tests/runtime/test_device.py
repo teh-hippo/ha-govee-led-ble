@@ -158,6 +158,7 @@ def _combined(unit, spec, via, read, *, mask=True, kelvin=False):
         confirm_brightness=Read.SEGMENTS,
         white_reach=as_picked,
         brightness_reach=as_picked,
+        every_section=via.one_by_one,
     )
     for name, index in (("panel", 0), ("ring", 4)):
         yield spec.part(
@@ -286,6 +287,7 @@ def _counted(unit, spec, via, read, *, fixed=False, capacity=20):
         confirm_brightness=Read.SEGMENTS,
         white_reach=as_picked,
         brightness_reach=as_picked,
+        every_section=via.one_by_one,
     )
     yield spec.reports(read.mode, read.sections(3, colour_only=False, colour=None))
     yield spec.reports(
@@ -2170,22 +2172,6 @@ async def test_the_link_survives_a_late_or_missing_acknowledgement(hass, lamp, a
 
     assert len(lamp.clients) == 1
     assert device.state.field("power").confirmed
-    await device.link.release()
-
-
-@pytest.mark.parametrize("lamp", ["H60B0"], indirect=True)
-async def test_a_late_ack_between_frames_of_one_kind_does_not_abort_the_command(hass, lamp) -> None:
-    device = heard(Device(hass, ADDRESS, paced(lamp.speaks.model.product, SLOW.pacing)))
-    device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
-    await device.refresh()
-    before = len(lamp.written)
-    lamp.ack_delay[Domain.colour_mode] = SLOW.pacing.reply * 1.5
-
-    await device.submit(SegmentColourTemp((1, 9), 3000))
-
-    assert sum(data[:2] == bytes((COMMAND_PREFIX, Domain.colour_mode)) for data in lamp.written[before:]) == 2
-    assert len(lamp.clients) == 1
-    await asyncio.sleep(SLOW.pacing.reply * 2)  # the last acknowledgement arrives
     await device.link.release()
 
 

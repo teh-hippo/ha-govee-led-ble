@@ -77,6 +77,7 @@ def _strip(unit: Unit, spec: Specification, via: Operations, read: Reports) -> I
         confirm_brightness=Read.SEGMENTS,
         white_reach=as_picked,
         brightness_reach=as_picked,
+        every_section=via.one_by_one,
     )
     yield spec.reports(read.music(described_music))
     yield spec.music(

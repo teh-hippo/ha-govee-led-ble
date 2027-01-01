@@ -216,6 +216,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             confirm_brightness=(trusted_section if shared_reader else read.ack) if dimmed else None,
             white_reach=as_picked,
             brightness_reach=as_picked,
+            every_section=via.one_by_one,
         )
         yield spec.settings(
             via.gradual(

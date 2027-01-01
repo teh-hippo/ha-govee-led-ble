@@ -63,6 +63,7 @@ def _conditional(unit: Unit, spec: Specification, via: Operations, read: Reports
             brightness_reach=as_picked,
             lowest_brightness=None,
             unlit=(0, 0, 0),
+            every_section=via.one_by_one,
         )
 
 
@@ -113,6 +114,7 @@ def _installed(unit: Unit, spec: Specification, via: Operations, read: Reports) 
         brightness_reach=as_picked,
         lowest_brightness=None,
         unlit=(0, 0, 0),
+        every_section=via.one_by_one,
     )
 
 

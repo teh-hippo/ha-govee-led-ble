@@ -1,6 +1,6 @@
 """Writer for the standard "33" command frame and the selectors it carries."""
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from typing import Any
 
 from .. import load_generated_class
@@ -15,6 +15,7 @@ _COLOUR_MASK = 7
 _BRIGHTNESS_MASK = 14
 _BREATHING_PADDING = 15  # zero bytes after the start or stop action
 _VIDEO_TAIL = 10  # zero bytes after a video selector, up to the checksum
+_GROUP_PADDING = 2  # zero bytes after a group's four colours, up to the checksum
 _FLAG_PADDING = 16  # validated zero bytes after the register value, up to the checksum
 
 
@@ -110,6 +111,15 @@ def static_brightness(percent: int, mask: int) -> bytes:
     root, body = _static(Cmd.StaticSub.brightness, Cmd.StaticBrightness)
     body.percent = percent
     body.mask = _mask(body, mask, _BRIGHTNESS_MASK)
+    return serialize_frame(root)
+
+
+def grouped_colours(group: int, colours: Sequence[Rgb], *, size: int) -> bytes:
+    """One group of `size` consecutive sections, counted from 1; a short last group is filled with zeros."""
+    root, body = _static(Cmd.StaticSub.grouped_colours, Cmd.StaticGroupedColours)
+    body.group = group
+    body.colours = [rgb_node(body, colour) for colour in (*colours, *[(0, 0, 0)] * (size - len(colours)))]
+    body.padding = [0] * _GROUP_PADDING
     return serialize_frame(root)
 
 

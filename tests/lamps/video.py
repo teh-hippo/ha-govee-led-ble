@@ -220,6 +220,7 @@ def describe(
         confirm_brightness=Read.SEGMENTS,
         white_reach=as_picked,
         brightness_reach=as_picked,
+        every_section=via.one_by_one,
     )
     yield spec.settings(
         via.camera_position(
@@ -422,6 +423,7 @@ def _picture(unit: Unit, spec: Specification, via: Operations, read: Reports, *,
         confirm_brightness=Read.SEGMENTS,
         white_reach=as_picked,
         brightness_reach=as_picked,
+        every_section=via.one_by_one,
     )
     yield spec.video(
         (("movie", "Movie"), ("game", "Game")),

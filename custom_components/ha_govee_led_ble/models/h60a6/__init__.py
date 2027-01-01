@@ -141,6 +141,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             brightness_reach=brightness_reach if section_white else as_picked,
             confirm=Read.SEGMENTS,
             confirm_brightness=Read.SEGMENTS,
+            every_section=via.grouped_colours(4, first_group=1) if pair == "1/2" else via.one_by_one,
         )
         yield from map(spec.actions, RING_CALIBRATION)
     yield spec.settings(
