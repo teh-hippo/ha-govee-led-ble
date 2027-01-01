@@ -203,10 +203,10 @@ class Commands:
         if isinstance(intent, intents.VideoIntent) and video is not None and video.fresh:
             return await self._submit_fresh_video(intent, owner, when, still_current, submission)
         mode, m = self.state.value("mode"), self.identity.current
-        intent = intents.complete(intent, self.state.reported, self.saved, model=m)
+        asked, intent = intent, intents.complete(intent, self.state.reported, self.saved, model=m)
         steps = [] if (deferred := policy.build_under_lock(m, intent)) else self._built(m, intent)
         values = operations.expected_state(m, intent, steps)
-        key = operations.control(m, intent)
+        key = operations.control(m, asked)
         token = self._latest[key] = self.state.next_generation()
         generations = {} if deferred or intents.recall(m, intent) else self._request(m, values, token)
         attempts = None
@@ -224,6 +224,7 @@ class Commands:
                             if still_current is not None and not still_current():
                                 return self._skip(generations)
                             m, deferred, choice = self._ready_model(m, intent, deferred, submission)
+                            intent, deferred = self._refill(m, asked, intent, deferred)
                             intent, steps = self._ready_steps(m, intent, steps, new, deferred, selector_when)
                             fresh = operations.expected_state(m, intent, steps) if deferred or new else values
                             if deferred or fresh != values or intents.recall(m, intent):
@@ -449,6 +450,13 @@ class Commands:
         if submission is not None:
             submission.check(current)
         return current, deferred or current != m, self.identity.choice_generation
+
+    def _refill(self, m: Resolved, asked: Intent, intent: Intent, deferred: bool) -> tuple[Intent, bool]:
+        """Fill a music pick's open choices again: a pick sent while this one waited may have changed them."""
+        if not isinstance(asked, intents.MusicIntent):
+            return intent, deferred
+        filled = intents.complete(asked, self.state.reported, self.saved, model=m)
+        return filled, deferred or filled != intent
 
     def _ready_steps(
         self,
