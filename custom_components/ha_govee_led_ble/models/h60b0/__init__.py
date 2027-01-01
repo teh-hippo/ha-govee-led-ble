@@ -1,4 +1,7 @@
-"""H60B0 top, side and independent white light."""
+"""H60B0 top, side and independent white light.
+
+Not offered: choosing what a music group plays. Only Govee's cloud has the list, so use the Govee app.
+"""
 
 from collections.abc import Iterator
 

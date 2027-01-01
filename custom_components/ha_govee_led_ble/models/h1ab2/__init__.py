@@ -1,4 +1,7 @@
-"""H1AB2 strip light."""
+"""H1AB2 strip light.
+
+Not offered: choosing what a music group plays. Only Govee's cloud has the list, so use the Govee app.
+"""
 
 from collections.abc import Iterator
 

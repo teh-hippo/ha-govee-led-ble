@@ -1,4 +1,7 @@
-"""H6093 Star Light Projector."""
+"""H6093 Star Light Projector.
+
+Not offered: choosing another sound for a scene. Each scene plays its own.
+"""
 
 from collections.abc import Iterator
 from dataclasses import replace

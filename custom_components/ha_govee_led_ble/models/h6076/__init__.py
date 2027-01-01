@@ -1,4 +1,7 @@
-"""H6076 Floor Lamp Basic."""
+"""H6076 Floor Lamp Basic.
+
+Not offered: choosing what a music group plays. Only Govee's cloud has the list, so use the Govee app.
+"""
 
 from collections.abc import Iterator
 

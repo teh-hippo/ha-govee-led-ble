@@ -1,4 +1,7 @@
-"""H60A6 Ceiling Light."""
+"""H60A6 Ceiling Light.
+
+Uploads use 20-byte messages. The reference can send bigger ones, which only saves time.
+"""
 
 from collections.abc import Iterator
 

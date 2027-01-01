@@ -1,4 +1,9 @@
-"""H6020 Table Lamp 2 Pro x Sound by JBL."""
+"""H6020 Table Lamp 2 Pro x Sound by JBL.
+
+Uploads use 20-byte messages. The reference can send bigger ones, which only saves time.
+Not offered: choosing another sound for a scene. Each scene plays its own.
+Not offered: choosing what a music group plays. Only Govee's cloud has the list, so use the Govee app.
+"""
 
 from collections.abc import Iterator
 

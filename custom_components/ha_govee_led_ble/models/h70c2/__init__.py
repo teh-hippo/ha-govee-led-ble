@@ -1,4 +1,7 @@
-"""H70C2 RGBIC string lights."""
+"""H70C2 RGBIC string lights.
+
+Not offered: choosing what a music group plays. Only Govee's cloud has the list, so use the Govee app.
+"""
 
 from collections.abc import Iterator
 
