@@ -94,12 +94,6 @@
     "kelvin_out_of_range": {
       "message": "Choose a colour temperature between {minimum} K and {maximum} K for this device."
     },
-    "remote_needs_lamp_on": {
-      "message": "Turn the light on, then try again."
-    },
-    "remote_not_paired": {
-      "message": "No remote was paired. Try again, and press any button on the remote while the light is waiting."
-    },
     "calibration_uncertain": {
       "message": "White balance calibration may have started, but completion was not reported. The command was not repeated."
     },
@@ -389,7 +383,64 @@
     }
   },
   "options": {
+    "progress": {
+      "pairing": "Waiting for the remote. Press any button on it."
+    },
     "step": {
+      "menu": {
+        "title": "Device options",
+        "menu_options": {
+          "device_options": "Device options",
+          "pair_remote": "Pair remote",
+          "unpair_remote": "Unpair remote"
+        }
+      },
+      "pair_remote": {
+        "title": "Pair remote",
+        "description": "Turn the light on. Select Submit, then press any button on the remote. After pairing, other remotes can't control this light."
+      },
+      "pairing": {
+        "title": "Pair remote"
+      },
+      "pair_not_found": {
+        "title": "No remote found",
+        "description": "No remote was paired. Select Try again, then press any button on the remote.",
+        "menu_options": {
+          "try_again": "Try again"
+        }
+      },
+      "pair_lamp_off": {
+        "title": "The light is off",
+        "description": "Turn the light on, then try again.",
+        "menu_options": {
+          "try_again": "Try again"
+        }
+      },
+      "pair_unreachable": {
+        "title": "Can't reach the light",
+        "description": "Home Assistant couldn't communicate with the light. Check that it has power and is in Bluetooth range, then try again.",
+        "menu_options": {
+          "try_again": "Try again"
+        }
+      },
+      "pair_busy": {
+        "title": "Already pairing",
+        "description": "This light is already being asked to pair a remote. Wait for that to finish, then try again.",
+        "menu_options": {
+          "try_again": "Try again"
+        }
+      },
+      "pair_refused": {
+        "title": "The light refused",
+        "description": "The light didn't accept the request to pair.",
+        "menu_options": {
+          "try_again": "Try again"
+        }
+      },
+      "unpair_remote": {
+        "title": "Unpair remote",
+        "description": "Select Submit to unpair the remote. Other remotes can then control this light."
+      },
       "init": {
         "title": "Device options",
         "description": "Choose whether to register the shared Effect Studio panel and which categories appear in the Studio and on the light entity.",
@@ -418,6 +469,12 @@
       }
     },
     "abort": {
+      "remote_paired": "Paired. Other remotes can't control this light until you unpair this one.",
+      "remote_unpaired": "The remote is unpaired.",
+      "remote_still_paired": "The light didn't confirm that the remote is unpaired.",
+      "remote_lamp_off": "The light is off. Turn it on, then try again.",
+      "remote_unreachable": "Home Assistant couldn't communicate with the light.",
+      "remote_refused": "The light didn't accept the request to unpair.",
       "not_supported": "This device is not a supported Govee model"
     }
   },
@@ -697,12 +754,6 @@
       },
       "disconnect_speaker": {
         "name": "Disconnect speaker"
-      },
-      "pair_remote": {
-        "name": "Pair remote"
-      },
-      "unpair_remote": {
-        "name": "Unpair remote"
       },
       "forget_phone": {
         "name": "Forget This Device"

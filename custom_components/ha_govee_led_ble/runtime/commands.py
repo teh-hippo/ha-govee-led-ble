@@ -40,7 +40,6 @@ from .exchange import (
     Exchange,
     LampOffError,
     RejectedError,
-    RemoteNotPairedError,
     UnansweredError,
 )
 from .identity import Identity
@@ -58,7 +57,6 @@ __all__ = [
     "DeviceCommandError",
     "LampOffError",
     "RejectedError",
-    "RemoteNotPairedError",
     "UnansweredError",
 ]
 
@@ -109,16 +107,6 @@ class CompiledSubmission:
 APPEARANCE_EDITS = "appearance_edits"  # orders saved copies of an appearance the lamp cannot report
 
 
-@dataclass(frozen=True, slots=True)
-class _RemoteWait:
-    """A pairing the lamp is waiting to finish. It holds no lock and owes no reply."""
-
-    paired: asyncio.Future[bool]
-    press: asyncio.Task[object] | None  # the press that reports how it ended
-    leave: bytes
-    within: float  # seconds the user has to press a button on the remote
-
-
 class Commands:
     """One operation at a time per device. The first request starts at once; queued requests for the
     same control are skipped when a newer one arrives before their turn, so the latest wins."""
@@ -139,14 +127,13 @@ class Commands:
         self.extra_sections: ExtraSections | None = None
         self._previous_total: int | None = None
         self._after_connect_link: int | None = None
-        self._pairing: _RemoteWait | None = None
         # Who made the last state-changing request, sent or not; reads never change it. None: Home Assistant.
         self.owner: object = None
         self.saved: intents.Saved = intents.unsaved
 
     def observe(self, event: Ack | Reply) -> bool:
         if isinstance(event, Reply) and event.key == (status.REPORT, Read.REMOTE_PAIRING):
-            self._end_pairing(event.fields[Read.REMOTE_PAIRING] is True)
+            self.end_remote_wait()
         if isinstance(event, Reply) and event.fields:
             for setting in self.identity.current.own.settings.values():
                 if setting.recall and type(value := event.fields.get(setting.recall.field)) is int:
@@ -161,7 +148,7 @@ class Commands:
         self._exchange.reset()
         self._finish_outputs(success=False)
         self._session_sections = None
-        self._end_pairing(False)
+        self.end_remote_wait()
 
     @property
     def read_sections(self) -> int | None:
@@ -199,9 +186,6 @@ class Commands:
             trace.end(token, self.link.generation, outcome, err)
             raise
         trace.end(token, self.link.generation, "success" if confirmed else "unconfirmed")
-        wait = self._pairing
-        if isinstance(intent, intents.RemotePairing) and wait is not None and wait.press is asyncio.current_task():
-            await self._await_remote(wait)
         return confirmed
 
     async def _submit(
@@ -230,9 +214,7 @@ class Commands:
             async with self._lock:
                 if self._latest.get(key) == token and (when is None or when()):
                     if not isinstance(intent, Query):
-                        self.owner = owner
-                        if not (isinstance(intent, intents.RemotePairing) and intent.pair):
-                            await self.leave_remote_pairing()
+                        await self._claim(owner)
                     try:
                         self.link.trace.stage("session")
                         async with self._session() as new:
@@ -340,6 +322,7 @@ class Commands:
         return steps, {key: value for op in steps for key, value in operations.requested_fields(m, op.intent).items()}
 
     async def _claim(self, owner: object) -> None:
+        """Take the lamp for `owner`'s change, which ends any wait for a remote first."""
         self.owner = owner
         await self.leave_remote_pairing()
 
@@ -998,7 +981,7 @@ class Commands:
             await self._refresh_configured_segments(True)
 
     async def _remote_pairing(self, m: Resolved, intent: intents.RemotePairing, op: operations.Operation) -> None:
-        """Ask the lamp to pair its own remote, or to forget it. The wait for a button is left running."""
+        """Ask the lamp to pair its own remote, or to forget it. The caller waits for the lamp to report the result."""
         remote = m.remote
         assert remote is not None
         if self.state.value(Read.POWER) is not True:
@@ -1007,47 +990,28 @@ class Commands:
             await self._acknowledged(m, "forget the remote", op)
             await self.read([Query(Read.REMOTE_PAIRING)], once=True)
             return
-        waiting = self._pairing is not None and not self._pairing.paired.done()
-        if waiting or self.state.value(Read.REMOTE_PAIRING) is True:
-            return
-        paired = asyncio.get_running_loop().create_future()
-        self._pairing = _RemoteWait(paired, asyncio.current_task(), remote.leave(), remote.wait)
         self.state.observe({REMOTE_WAITING: True})
         try:
             await self._acknowledged(m, "pair a remote", op)
-        except RejectedError:
-            self._end_pairing(False)
-            raise
         except BaseException:
             await self.leave_remote_pairing()  # the lamp may be waiting
             raise
 
-    async def _await_remote(self, wait: _RemoteWait) -> None:
-        """Keep the press pending, outside the command lock, until its wait ends."""
-        try:
-            await asyncio.wait((wait.paired,), timeout=wait.within)
-        finally:
-            if not wait.paired.done():
-                async with self._lock:
-                    if self._pairing is wait:
-                        await self.leave_remote_pairing()
-        if not wait.paired.result():
-            raise RemoteNotPairedError(f"{self.identity.current.sku} did not pair a remote")
-
-    def _end_pairing(self, paired: bool) -> None:
-        if self._pairing is not None and not self._pairing.paired.done():
-            self._pairing.paired.set_result(paired)
-            self.state.observe({REMOTE_WAITING: False})
+    def end_remote_wait(self) -> bool:
+        """Whether the lamp was waiting for a remote, which it no longer is."""
+        if self.state.value(REMOTE_WAITING) is not True:
+            return False
+        self.state.observe({REMOTE_WAITING: False})
+        return True
 
     async def leave_remote_pairing(self) -> None:
-        """End a wait nobody completed, and tell the lamp while the link is there."""
-        wait = self._pairing
-        if wait is None or wait.paired.done():
+        """End a wait nobody completed, and tell the lamp while the link is there, without waiting for an answer."""
+        if not self.end_remote_wait() or not self.link.connected:
             return
-        self._end_pairing(False)  # first: nothing raised by the send may leave it waiting
-        if self.link.connected:
-            with suppress(Exception):  # what the user asked for next still goes out
-                await self._exchange.send([wait.leave], self.identity.current.pacing.reply, upload=None)
+        with suppress(Exception):  # what the user asked for next still goes out
+            remote = self.identity.current.remote
+            assert remote is not None
+            await self._exchange.write(remote.leave())
 
     async def _acknowledged(self, m: Resolved, words: str, op: operations.Operation) -> None:
         if op.confirm_start:
@@ -1433,8 +1397,13 @@ class Commands:
                     self._output_reply = event
                 extra = extra or event.extra_section
                 fresh.update(event.fields)
-            elif event is None and query.read is Read.REMOTE_PAIRING and (remote := self.identity.current.remote):
-                self.state.observe({Read.REMOTE_PAIRING: remote.unanswered})
+            elif (
+                query.read is Read.REMOTE_PAIRING
+                and self.link.connected
+                and self.state.value(query.read) is None
+                and (remote := self.identity.current.remote)
+            ):
+                self.state.observe({query.read: remote.unanswered})
         if settle and extra is not None and self._reads_more_sections(extra, fresh):
             fresh |= await self.read(self._queries(self.identity.current, Read.SEGMENTS), poll=poll)
         return fresh

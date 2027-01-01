@@ -99,9 +99,9 @@ Home Assistant stays connected to each light, using one connection slot on its a
 While it is connected, the vendor's app may be unable to connect.  To use the app, disable the light's entry in Home Assistant first.
 Some settings changed outside Home Assistant only show after it reconnects.
 
-Some lamps can pair their own handheld remote.  Enable **Pair remote**, **Unpair remote** and the **Remote** status on the
-light's device page.  Turn the light on, select **Pair remote**, then press any button on the remote.
-After pairing, other remotes can't control this lamp; **Unpair remote** undoes it.
+Some lamps can pair their own handheld remote.  Turn the light on, select **Configure** for it, choose **Pair remote**,
+then press any button on the remote.  After pairing, other remotes can't control this lamp; **Unpair remote** in the same
+window undoes it.  To see whether a remote is paired, enable the **Remote** status on the light's device page.
 
 Use **Reconfigure** to correct the model.  Changing model removes model-specific effect options.
 To remove a light, open its entry's menu under **Devices & services**, choose **Delete** and confirm.

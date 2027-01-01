@@ -20,6 +20,14 @@ _.async_step_bluetooth  # config_flow.py
 _.async_step_user  # config_flow.py
 _.async_step_reconfigure  # config_flow.py
 _.async_step_init  # config_flow.py
+_.async_step_pair_remote  # config_flow.py
+_.async_step_try_again  # config_flow.py
+_.async_step_unpair_remote  # config_flow.py
+_.async_step_pair_not_found  # config_flow.py
+_.async_step_pair_lamp_off  # config_flow.py
+_.async_step_pair_unreachable  # config_flow.py
+_.async_step_pair_busy  # config_flow.py
+_.async_step_pair_refused  # config_flow.py
 _._async_update_data  # coordinator.py
 _._async_migrate_func  # storage.py
 PARALLEL_UPDATES  # light.py
