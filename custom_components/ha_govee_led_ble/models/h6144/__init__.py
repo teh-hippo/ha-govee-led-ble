@@ -228,7 +228,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.reports(read.music(described_music))
     yield spec.music(
         (*inline, *uploaded_effects(lights)) if uploaded_music else inline,
-        short_energetic_selector if protocol_1 else via.music,
+        # The newer menu sends Energetic with no colour flag; the older one sends the colour kept.
+        via.music if not protocol_1 else short_energetic_selector if uploaded_music else via.masked_music,
         sensitivity=Span(0, 99, 99),
         before_write_interval=0.3 if unit.hardware_1x and protocol_1 and fw.at_least("1.07.00") else 0.0,
         confirm=read.mode,

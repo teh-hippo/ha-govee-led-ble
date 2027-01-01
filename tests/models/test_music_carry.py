@@ -73,6 +73,7 @@ def _is(sent: bytes, expected: str) -> None:
         ("H6144", "1/1", {"firmware": "1.04.00"}, "rhythm", True, "spectrum", "33 05 11 12 2a 01 00 00 ff"),
         ("H6102", "10/1", {"firmware": "1.04.00"}, "rhythm", True, "spectrum", "33 05 13 04 2a 01 01 00 00 ff"),
         ("H6144", "2/1", {"firmware": "1.04.00"}, "rhythm", True, "spectrum", "33 05 13 04 2a 01 01 00 00 ff"),
+        ("H6144", "1/1", {"firmware": "1.04.00"}, "spectrum", None, "energetic", "33 05 11 10 2a 01 00 00 ff"),
         # Sensitivity and colour, on the message that holds no more.
         (
             "H6117",
