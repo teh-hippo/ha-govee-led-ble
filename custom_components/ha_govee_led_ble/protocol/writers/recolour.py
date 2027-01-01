@@ -1,7 +1,8 @@
 """Turning the hue of the colours in a catalogue scene body.
 
 Each `Recolour` reads one body format, as the catalogue ships it, and refuses anything else with `ValueError`.
-Every RGB entry of the format's palettes turns, whether or not it counts; white channels and every other byte are kept.
+Every RGB entry of the format's palettes turns, whether or not it counts.  A turned layer also has each movement's flags
+written afresh; white channels and every other byte are kept.
 The formats several lamps use are here; a format only one lamp has is in its folder.
 """
 
@@ -38,6 +39,7 @@ class Found:
     listed: list[Rgb] = field(default_factory=list)  # in the order they count, before the filter
     unfiltered: list[Rgb] = field(default_factory=list)  # count after the rest, whatever their colour
     pictures: list[Picture] = field(default_factory=list)
+    movements: list[tuple[int, int]] = field(default_factory=list)  # where a movement's flags are, and its last kind
 
 
 class Cursor:
@@ -226,6 +228,8 @@ class Recolour:
         out = bytearray(body)
         for at in found.turned:
             out[at : at + RGB_SIZE] = turned((body[at], body[at + 1], body[at + 2]), degrees)
+        for at, last_kind in found.movements:
+            out[at] = _movement_flags(body[at], last_kind)
         for picture in reversed(found.pictures):  # from the end, so earlier positions still hold
             image = png([turned(each, degrees) for each in picture.pixels], picture.width)
             out[picture.at : picture.at + picture.length] = image
@@ -276,6 +280,12 @@ _AREA_SIZE = 6
 _LAYER_AFTER_AREAS = 3  # bytes between the areas and the colour count
 _LAYER_MOVEMENT = 7  # in-area and area movement after the colours
 _COMPOSE_MARKER = 0x0A
+_MOVEMENTS = ((0, 7), (3, 3))  # where each movement's flags are within them, and the last kind it has
+
+
+def _movement_flags(flags: int, last_kind: int) -> int:
+    """The flags as a turned scene is written out again: whether it moves, and how, with nothing else kept."""
+    return (0x10 if flags >> 4 == 1 else 0) | min(flags & 0x0F, last_kind)
 
 
 def _layer(found: Found, layer: Cursor) -> None:
@@ -283,7 +293,8 @@ def _layer(found: Found, layer: Cursor) -> None:
     layer.skip(layer.byte() * _AREA_SIZE + _LAYER_AFTER_AREAS)
     for _ in range(layer.byte()):
         layer.colour(found)
-    layer.skip(_LAYER_MOVEMENT)
+    movement = layer.skip(_LAYER_MOVEMENT)
+    found.movements.extend((movement + offset, last_kind) for offset, last_kind in _MOVEMENTS)
 
 
 def _layered(body: bytes) -> Found:

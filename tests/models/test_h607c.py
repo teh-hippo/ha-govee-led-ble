@@ -1,6 +1,9 @@
 """Floor Lamp 2 part switches, DreamView and effect uploads."""
 
+import base64
+import json
 from dataclasses import replace
+from pathlib import Path
 
 import pytest
 
@@ -9,6 +12,7 @@ from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.models.authoring import SAME_FAMILIES
 from custom_components.ha_govee_led_ble.models.editing import EffectError
 from custom_components.ha_govee_led_ble.models.h607c.effects import PALETTE
+from custom_components.ha_govee_led_ble.models.h607c.recolour import COMPOSED_SCENE
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import Read
 from custom_components.ha_govee_led_ble.protocol.transport import uploads
@@ -238,3 +242,13 @@ def test_sections_are_each_checked_with_shared_defaults() -> None:
     ):
         with pytest.raises(EffectError, match=reason):
             compile_content(MODEL, {**draft, "effects": parts}, diy_code=24)
+
+
+def test_a_turned_quiet_scene_writes_its_movement_flags_afresh() -> None:
+    folder = Path(__file__).parents[2] / "custom_components/ha_govee_led_ble/models/h607c"
+    catalogue = json.loads((folder / "scenes.json").read_text())
+    [quiet] = [effect for effect in catalogue["effects"] if effect["name"] == "Quiet"]
+    body = base64.b64decode(quiet["param"])
+    assert body[77] == 0xC2
+    assert COMPOSED_SCENE.shifted(body, 120)[77] == 0x02
+    assert COMPOSED_SCENE.shifted(body, 0) == body
