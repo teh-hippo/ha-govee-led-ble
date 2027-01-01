@@ -58,7 +58,7 @@ def _resolved() -> Iterator[tuple[str, Resolved]]:
     for sku, product in MODELS.items():
         for protocol in product.protocols or (None,):
             model = resolve_for(product, protocol=protocol)
-            if model.sections is not None and model.segments:
+            if model.sections is not None and model.sections.rgb is not None and model.segments:
                 yield f"{sku} {protocol}", model
 
 

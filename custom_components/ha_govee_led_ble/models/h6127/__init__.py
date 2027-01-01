@@ -184,7 +184,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield from (
         spec.put_back(
             via.ordinary_look(
-                levels=via.levels_together(15) if levels else None,
+                levels=via.levels_together(15) if (levels or (not segmented and pair == "10/3")) else None,
                 smooth_change=segmented or pair == "10/3",
                 switches=via.no_switches,
             ),
@@ -201,15 +201,16 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             power_is_on=read.exactly_one,
         ),
     )
-    if segmented:
+    if segmented or pair == "10/3":
+        # Below 1.03.01, protocol 10/3 dims the lamp as one section and takes its colour whole.
         yield spec.sections(
-            15,
-            rgb=colour,
-            brightness=via.set_section_levels if levels else None,
-            lowest_brightness=1 if levels else None,
+            15 if segmented else 1,
+            rgb=colour if segmented else None,
+            brightness=via.set_section_levels if levels or not segmented else None,
+            lowest_brightness=1 if levels or not segmented else None,
             unlit=NO_COLOUR,
             confirm=trusted_section,
-            confirm_brightness=trusted_section if levels else None,
+            confirm_brightness=trusted_section if levels or not segmented else None,
             white_reach=as_picked,
             brightness_reach=as_picked,
             every_section=via.one_by_one,
@@ -330,17 +331,17 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         *(
             (*_POWER_HEARTBEAT, read.light_count)
             if heartbeat_only
-            else _state_reads(read, pages=segmented and not unit.name_chosen)
+            else _state_reads(read, pages=(segmented or pair == "10/3") and not unit.name_chosen)
         )
     )
     if segmented:
         yield BRIGHTNESS_REPORTS_FLOOR_ZERO
-    if segmented and not unit.name_chosen:
+    if (segmented or pair == "10/3") and not unit.name_chosen:
         yield spec.reports(
             read.sections(
-                3 if levels else 4,
-                colour=read.sections_show_white_rgb,
-                colour_only=not levels,
+                3 if levels or not segmented else 4,
+                colour=read.sections_show_white_rgb if segmented else None,
+                colour_only=segmented and not levels,
             ),
             read.section_level_zero_shows(100),
         )
