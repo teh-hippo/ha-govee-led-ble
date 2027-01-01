@@ -64,8 +64,8 @@ def kelvin_report_rgb(kelvin: int) -> Rgb | None:
 
 
 def rgb_kelvin(rgb: Rgb) -> int | None:
-    """The temperature whose mode report is this colour."""
-    return _RGB_KELVIN.get(rgb)
+    """The temperature of this colour, from a mode report or a picker."""
+    return _RGB_KELVIN.get(rgb) or _PALETTE_KELVIN.get(rgb)
 
 
 def shown_rgb(rgb: Rgb, kelvin: int, preview: Rgb) -> Rgb:
