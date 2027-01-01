@@ -18,7 +18,7 @@ from ..layered_presets import (
     TemplateEditor,
 )
 from ..music import BY_LAMP, MusicCode
-from ..music_replies import MusicReading, described_music, without_style
+from ..music_replies import MusicReading, described_music, teaching, without_style
 from ..vocab import (
     BLUE,
     CYAN,
@@ -315,6 +315,10 @@ def music_selector(mode_id: int, sensitivity: int, *, calm: bool, colour: Rgb | 
 
 
 def music_reply(data: Any) -> MusicReading:
-    """The style byte of the other effects is the 0 sent with them."""
+    """Only Rhythm shows a style, and only Spectrum's reply passes one on."""
     reading = described_music(data)
-    return reading if reading.mode == MusicCode.rhythm else without_style(reading)
+    if reading.mode == MusicCode.rhythm:
+        return teaching(reading, without_style(reading))
+    if reading.mode == MusicCode.spectrum:
+        return teaching(without_style(reading), reading)
+    return without_style(reading)

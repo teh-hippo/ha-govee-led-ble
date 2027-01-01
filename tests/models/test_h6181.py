@@ -243,6 +243,7 @@ async def test_rejected_style_keeps_the_last_accepted_selection(lamp, setup_entr
     assert await coordinator.submit(MusicIntent("soft", 50))
     if reconnect:
         await coordinator.device.link.release()
+        lamp.drop[0x05] = 1  # the next pick asks what the lamp plays, and hears nothing
     handle = lamp.handle
 
     def reject(client, packet):

@@ -19,6 +19,8 @@ class InlineMusicObservation:
     zero_is_calm: bool = field(kw_only=True)  # which style byte means calm
     forgets_colour: bool = field(kw_only=True)  # no colour is in force after this reply
     colours_by_target: Mapping[int | None, Rgb] | None = None  # by lights chosen; None: one colour for all of them
+    # What the reply teaches the next effect, unless it only confirms our own pick; None: what it shows, always.
+    taught: InlineMusicObservation | None = None
 
 
 @dataclass(frozen=True, slots=True)
@@ -79,10 +81,18 @@ def without_style(reading: MusicReading) -> MusicReading:
     return reading if detail is None else replace(reading, detail=replace(detail, style=None))
 
 
+def teaching(shown: MusicReading, taught: MusicReading) -> MusicReading:
+    """Show one reading, and pass another on unless the reply only confirms our own pick."""
+    detail = shown.detail
+    return shown if detail is None else replace(shown, detail=replace(detail, taught=taught.detail))
+
+
 def sensitivity_alone(reading: MusicReading) -> MusicReading:
-    """Whatever follows the sensitivity in this reply says nothing about the values in force."""
+    """Show nothing after the sensitivity; what follows it still passes on, unless it was our own pick."""
     detail = without_style(reading).detail
-    return reading if detail is None else replace(reading, detail=replace(detail, colour=None, complete=False))
+    if detail is None:
+        return reading
+    return teaching(replace(reading, detail=replace(detail, colour=None, complete=False)), reading)
 
 
 def described_music(data: Any) -> MusicReading:

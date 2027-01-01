@@ -386,6 +386,26 @@ def _carried[I: MusicIntent](intent: I, reported: Callable[[FieldKey], object], 
     return intent
 
 
+def leaves_open(m: Resolved, asked: MusicIntent, saved: Saved) -> bool:
+    """Whether what the lamp plays can change what this pick sends."""
+    if (music := m.music) is None:
+        return False
+    intent, carry, slug = complete(asked, lambda _key: None, saved, model=m), music.carry, asked.mode
+    coloured = passes(carry.colour, slug)
+    return (
+        intent.sensitivity is None
+        or carry.sensitivity != KEPT
+        or (intent.calm is None and passes(carry.style, slug))
+        or (
+            intent.colour is None
+            and (
+                (coloured and carry.colour_under_automatic)
+                or (not intent.auto_colour and (coloured or passes(carry.colour_mode, slug)))
+            )
+        )
+    )
+
+
 def complete[I: Intent](
     intent: I, reported: Callable[[FieldKey], object], saved: Saved = unsaved, *, model: Resolved | None = None
 ) -> I:

@@ -223,6 +223,7 @@ class Commands:
                             await self._check_scene_layout(m, intent)
                             if still_current is not None and not still_current():
                                 return self._skip(generations)
+                            await self._read_mode_first(m, asked)
                             m, deferred, choice = self._ready_model(m, intent, deferred, submission)
                             intent, deferred = self._refill(m, asked, intent, deferred)
                             intent, steps = self._ready_steps(m, intent, steps, new, deferred, selector_when)
@@ -450,6 +451,16 @@ class Commands:
         if submission is not None:
             submission.check(current)
         return current, deferred or current != m, self.identity.choice_generation
+
+    async def _read_mode_first(self, m: Resolved, asked: Intent) -> None:
+        """A pick that leaves choices to the lamp asks what it plays, if this link has not said yet."""
+        if (
+            isinstance(asked, intents.MusicIntent)
+            and not self.state.mode_read
+            and Read.COLOUR_MODE in m.reads
+            and intents.leaves_open(m, asked, self.saved)
+        ):
+            await self.read(self._queries(m, Read.COLOUR_MODE), once=True)
 
     def _refill(self, m: Resolved, asked: Intent, intent: Intent, deferred: bool) -> tuple[Intent, bool]:
         """Fill a music pick's open choices again: a pick sent while this one waited may have changed them."""
@@ -1097,8 +1108,8 @@ class Commands:
             raise RejectedError(f"{m.sku} refused {type(intent).__name__}")
         if combined:
             self.state.require(generations, expected)
-        self._record_music(intent)
-        acknowledged = bool(acks) and len(acks) == sum(key is not None for key in op.keys)
+        if acknowledged := bool(acks) and len(acks) == sum(key is not None for key in op.keys):
+            self._record_music(intent)  # unacknowledged, only the lamp's reply says what it took
         if acknowledged and not indexed:
             self._delivered(intent, values, expected)
         if (evidence := intents.evidence(m, intent)) == ACK:
@@ -1276,6 +1287,8 @@ class Commands:
         before_write: Callable[[], None] | None = None,
     ) -> list[Ack | Reply | None]:
         intent, frames = op.intent, list(op.frames)
+        if isinstance(intent, intents.MusicIntent):
+            self.state.own_music_pick = None
         if op.confirm_start:
             generation = self.link.generation
             events = await self._exchange.send(

@@ -1,12 +1,14 @@
 """What picking another music effect keeps, as the reference keeps it on each lamp."""
 
 import asyncio
+import contextlib
 from typing import Any
 
 import pytest
 
 from custom_components.ha_govee_led_ble.models.product import Resolved
 from custom_components.ha_govee_led_ble.models.registry import MODELS
+from custom_components.ha_govee_led_ble.runtime.commands import UnansweredError
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.intents import MusicIntent, Power, complete, frames
 from custom_components.ha_govee_led_ble.runtime.state import DeviceState
@@ -165,6 +167,7 @@ def test_a_reported_effect_passes_its_values_on(sku: str, protocol: str, reply: 
 def test_a_reply_without_style_or_colour_forgets_neither(sku: str, protocol: str, expected: str) -> None:
     lamp = Picks(sku, protocol)
     lamp.pick("rhythm", sensitivity=LEVEL, colour=BLUE, calm=True)
+    lamp.pick("energetic")
     lamp.report("05 13 05 2a")
     _is(lamp.pick("spectrum"), expected)
 
@@ -236,7 +239,7 @@ def test_h6199_on_1_1_keeps_the_style_and_colour_its_energetic_does_not_report()
         ("H6102", "1/1", {"firmware": "1.04.00"}, "05 11 10 2a 01 00 00 ff", "spectrum", "33 05 11 12 2a 01 00 00 ff"),
         ("H7020", "1/1", {}, "05 13 06 2a 00 01 00 00 ff", "rhythm", "33 05 13 03 2a 01 01 00 00 ff"),
         ("H7020", "1/1", {}, "05 13 05 2a 00 01 00 00 ff", "spectrum", "33 05 13 04 2a 00 01 00 00 ff"),
-        ("H7020", "1/1", {}, "05 13 03 2a 00 01 00 00 ff", "rhythm", "33 05 13 03 2a 00 01 00 00 ff"),
+        ("H7020", "1/1", {}, "05 13 03 2a 00 01 00 00 ff", "rhythm", "33 05 13 03 2a 01 01 00 00 ff"),
         ("H7020", "1/1", {}, "05 13 04 2a 00 01 00 00 ff", "rolling", "33 05 13 06 2a 00 01 00 00 ff"),
     ],
 )
@@ -256,13 +259,115 @@ def test_h7020_echoing_what_it_was_sent_changes_nothing(first: str, then: str) -
     assert lamp.pick(then) == Picks("H7020", "1/1").pick(then)
 
 
-def _last_music(lamp) -> str:
-    return [packet for packet in lamp.written if packet[:2] == b"\x33\x05"][-1][:10].hex(" ")
+@pytest.mark.parametrize(
+    ("reply", "expected"),
+    [
+        # Spectrum's reply passes its style byte on.
+        ("05 13 04 2a 00 01 00 00 ff", "33 05 13 03 2a 00 01 00 00 ff"),
+        ("05 13 04 2a 01 01 00 00 ff", "33 05 13 03 2a 01 01 00 00 ff"),
+        # Any other reply leaves the style as it was, here the starting one.
+        ("05 13 03 2a 00 01 00 00 ff", "33 05 13 03 2a 01 01 00 00 ff"),
+        ("05 13 06 2a 00 01 00 00 ff", "33 05 13 03 2a 01 01 00 00 ff"),
+    ],
+)
+def test_h7020_takes_a_style_from_a_spectrum_reply_alone(reply: str, expected: str) -> None:
+    lamp = Picks("H7020", "1/1")
+    lamp.report(reply)
+    _is(lamp.pick("rhythm"), expected)
 
 
+@pytest.mark.parametrize("calm", [True, False])
+def test_h7020_keeps_its_style_when_the_lamp_confirms_spectrum(calm: bool) -> None:
+    lamp = Picks("H7020", "1/1")
+    first = lamp.pick("rhythm", calm=calm)
+    echo = lamp.pick("spectrum")[1:-1].hex(" ")
+    lamp.report(echo)
+    lamp.report(echo)
+    assert lamp.pick("rhythm") == first
+
+
+@pytest.mark.parametrize(
+    ("sku", "reply", "expected"),
+    [
+        ("H605C", "05 13 05 2a 00 01 ff 00 00", "33 05 13 04 2a 00 01 ff"),
+        ("H8604", "05 13 05 2a 00 00 01 ff 00 00", "33 05 13 04 2a 00 00 01 ff"),
+    ],
+)
+def test_an_energetic_reply_passes_on_what_follows_it_unless_it_confirms_our_pick(
+    sku: str, reply: str, expected: str
+) -> None:
+    lamp = Picks(sku, "1/1")
+    lamp.pick("rhythm", sensitivity=LEVEL, colour=BLUE, calm=True)
+    lamp.report(reply)  # of an effect we did not pick
+    _is(lamp.pick("spectrum"), expected)
+    lamp.pick("rhythm", colour=BLUE, calm=True)
+    lamp.pick("energetic")
+    lamp.report(reply)
+    kept = lamp.pick("spectrum")
+    assert tuple(kept[kept.index(0x2A) + (3 if sku == "H605C" else 4) :][:3]) == BLUE, kept.hex(" ")
+    lamp.pick("energetic")
+    lamp.state.invalidate_mode()  # a new link: whoever picked it, the lamp's reply counts
+    lamp.report(reply)
+    _is(lamp.pick("spectrum"), expected)
+
+
+BLUE_RHYTHM = MusicIntent("rhythm", sensitivity=42, calm=False, colour=(0, 0, 255))
 H6199_LAMP = pytest.mark.parametrize("lamp", ["H6199"], indirect=True)  # protocol 2/1
 WHOLE_MESSAGE = slice(2, 19)  # what the H6199 reports of a music command
-BLUE_RHYTHM = MusicIntent("rhythm", sensitivity=42, calm=False, colour=(0, 0, 255))
+PHONE_GREEN = bytes.fromhex("13 03 11 00 01 00 ff 00").ljust(17, b"\0")  # rhythm, 17, green
+
+
+@pytest.mark.parametrize("unanswered", [False, True])
+@H6199_LAMP
+async def test_a_pick_that_opens_the_link_asks_what_the_lamp_plays(
+    hass, lamp, monkeypatch, quick_reads, unanswered
+) -> None:
+    monkeypatch.setattr("tests.fake_lamp._MODE_ECHO", WHOLE_MESSAGE)
+    device = heard(Device(hass, ADDRESS, MODELS["H6199"]))
+    await device.submit(BLUE_RHYTHM)
+    await device.link.release()
+    lamp.mode = PHONE_GREEN
+    if unanswered:
+        lamp.drop[0x05] = 1
+    assert await device.submit(MusicIntent("spectrum"))
+    expected = "33 05 13 04 2a 00 01 00 00 ff" if unanswered else "33 05 13 04 11 00 01 00 ff 00"
+    assert _last_music(lamp) == expected
+    await device.link.release()
+
+
+@H6199_LAMP
+async def test_a_pick_that_states_everything_asks_nothing_first(hass, lamp, monkeypatch) -> None:
+    monkeypatch.setattr("tests.fake_lamp._MODE_ECHO", WHOLE_MESSAGE)
+    device = heard(Device(hass, ADDRESS, MODELS["H6199"]))
+    await device.submit(BLUE_RHYTHM)
+    asked = [packet[:2] for packet in lamp.written]
+    assert asked.index(b"\x33\x05") < asked.index(b"\xaa\x05")
+    await device.link.release()
+
+
+@H6199_LAMP
+async def test_a_pick_that_was_not_acknowledged_is_left_to_the_lamps_reply(
+    hass, lamp, monkeypatch, quick_reads
+) -> None:
+    monkeypatch.setattr("tests.fake_lamp._MODE_ECHO", WHOLE_MESSAGE)
+    device = heard(Device(hass, ADDRESS, MODELS["H6199"]))
+    await device.submit(BLUE_RHYTHM)
+    lamp.ack_delay[0x05] = None
+    lamp.drop[0x05] = 100
+    with contextlib.suppress(UnansweredError):
+        assert not await device.submit(MusicIntent("rhythm", sensitivity=7, colour=(255, 0, 0)))
+    assert device.state.music_in_force.sensitivity == 42
+    assert device.state.music_in_force.colour == BLUE
+    lamp.ack_delay.clear()
+    lamp.drop.clear()
+    await device.refresh()
+    assert device.state.music_in_force.sensitivity == 7
+    assert device.state.music_in_force.colour == RED
+    await device.link.release()
+
+
+def _last_music(lamp) -> str:
+    return [packet for packet in lamp.written if packet[:2] == b"\x33\x05"][-1][:10].hex(" ")
 
 
 @H6199_LAMP
