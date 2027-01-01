@@ -164,7 +164,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield BAR_POWER
     yield PartStatus(
         individual=False,
-        wakes_alone=False,
+        wakes_alone=True,
         remembers_appearance=False,
         query=None,
         confirm=Read.PARTS,

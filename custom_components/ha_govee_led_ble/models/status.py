@@ -190,7 +190,7 @@ class PartStatus:
     )  # each switch settles on its acknowledgement, and whole power follows the switches
     wakes_alone: bool = field(
         kw_only=True
-    )  # switching a part on wakes a lamp that is off with that part alone; whole power would light every part
+    )  # switching a part on while the lamp is off sends the part's switch alone, with no whole power
     refuses: Callable[[Sequence[bool], bool], str | None] | None = None  # why not, given the switches and the request
     remembers_appearance: bool = field(
         kw_only=True

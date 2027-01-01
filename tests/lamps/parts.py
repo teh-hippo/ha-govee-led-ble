@@ -141,7 +141,7 @@ def _indexed(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
     for index, name in enumerate(("bottom", "middle", "top")):
         yield spec.part(name, index, title=name, sections=(index + 1,), power=via.indexed_switch)
-    yield individual_switches(remembers_appearance=False, confirm=ACK)
+    yield individual_switches(wakes_alone=True, remembers_appearance=False, confirm=ACK)
     yield spec.reports(
         read.on_connect(Read.POWER, Read.PARTS),
         read.polled(every_poll=(Read.POWER,), state=(), segments=()),

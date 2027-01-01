@@ -29,6 +29,7 @@ def _indexed_query() -> bytes:
 
 def individual_switches(
     *,
+    wakes_alone: bool,
     remembers_appearance: bool,
     confirm: Evidence,
 ) -> PartStatus:
@@ -37,7 +38,7 @@ def individual_switches(
         query=_indexed_query,
         replies={"indexed_parts": listed_switches},
         individual=True,
-        wakes_alone=True,
+        wakes_alone=wakes_alone,
         remembers_appearance=remembers_appearance,
         confirm=confirm,
     )

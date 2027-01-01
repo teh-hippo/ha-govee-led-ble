@@ -253,7 +253,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
     yield PartStatus(
         individual=False,
-        wakes_alone=pair == "1/4",  # seen on a lamp; the other protocols are untried
+        wakes_alone=True,
         remembers_appearance=False,
         query=READ_BY_NAME,
         confirm=Read.PARTS,
