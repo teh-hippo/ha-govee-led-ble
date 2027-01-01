@@ -115,8 +115,16 @@ async def test_each_ceiling_light_dims_only_its_own_sections(hass, setup_entry, 
     assert lamp.brightness == 100
 
 
-@pytest.mark.parametrize("lamp", [_ceiling("1/4")], ids=["1/4"], indirect=True)
-@pytest.mark.parametrize(("woken", "dark", "number"), [("panel", "ring", 0), ("ring", "panel", 1)])
+CEILING_PARTS = (("panel", "ring", 0), ("ring", "panel", 1))
+
+
+@pytest.mark.parametrize(
+    "lamp",
+    [_ceiling(protocol) for protocol in ("1/1", "1/2", "1/3", "1/4")],
+    ids=["1/1", "1/2", "1/3", "1/4"],
+    indirect=True,
+)
+@pytest.mark.parametrize(("woken", "dark", "number"), CEILING_PARTS)
 async def test_waking_one_ceiling_light_leaves_the_other_off(hass, setup_entry, lamp, woken, dark, number) -> None:
     lamp.power = True
     await setup_loaded(setup_entry, lamp.speaks.model.product)
@@ -138,21 +146,32 @@ async def test_waking_one_ceiling_light_leaves_the_other_off(hass, setup_entry, 
     assert hass.states.get(main).state == STATE_OFF
 
 
-@pytest.mark.parametrize("part", ["panel", "ring"])
 @pytest.mark.parametrize(
-    "lamp", [_ceiling("1/1"), _ceiling("1/2"), _ceiling("1/3")], ids=["1/1", "1/2", "1/3"], indirect=True
+    ("lamp", "woken", "dark", "sent"),
+    [
+        ("H1771", "source_0", "source_1", "33360001"),
+        ("H6046", "left_bar", "right_bar", "333301"),
+        ("H6053", "right_bar", "left_bar", "333310"),
+    ],
+    indirect=["lamp"],
 )
-async def test_a_ceiling_light_not_known_to_wake_the_lamp_sends_whole_power(hass, setup_entry, lamp, part) -> None:
+async def test_waking_one_part_sends_its_switch_alone(hass, setup_entry, lamp, woken, dark, sent) -> None:
     lamp.power = True
     await setup_loaded(setup_entry, lamp.speaks.model.product)
     registry = er.async_get(hass)
-    main, light = (registry.async_get_entity_id("light", DOMAIN, unique) for unique in (_ADDR, f"{_ADDR}_{part}"))
-    assert main and light
+    main, light, other = (
+        registry.async_get_entity_id("light", DOMAIN, unique)
+        for unique in (_ADDR, f"{_ADDR}_{woken}", f"{_ADDR}_{dark}")
+    )
+    assert main and light and other
     await call(hass, main, "turn_off")
     lamp.written.clear()
 
     assert (await call(hass, light)).state == STATE_ON
-    assert lamp.written[0][:3] == bytes([0x33, 0x01, 1])
+    assert hass.states.get(main).state == STATE_ON
+    assert hass.states.get(other).state == STATE_OFF
+    (command,) = [packet.hex() for packet in lamp.written if packet[0] == 0x33]
+    assert command.startswith(sent)
 
 
 @pytest.mark.parametrize(
@@ -208,7 +227,7 @@ async def test_waking_one_bar_preserves_the_other_bars_fresh_state(hass, setup_e
     assert (await call(hass, left)).state == STATE_ON
     assert hass.states.get(main).state == STATE_ON
     assert hass.states.get(right).state == STATE_ON
-    assert [packet[:3] for packet in lamp.written if packet[0] == 0x33] == [b"\x33\x01\x01", b"\x33\x33\x11"]
+    assert [packet[:3] for packet in lamp.written if packet[0] == 0x33] == [b"\x33\x33\x11"]
 
 
 @BAR_LAMP

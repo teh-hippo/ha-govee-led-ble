@@ -216,6 +216,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     )
 
     yield individual_switches(
+        wakes_alone=True,
         remembers_appearance=False,
         confirm=ACK,
     )

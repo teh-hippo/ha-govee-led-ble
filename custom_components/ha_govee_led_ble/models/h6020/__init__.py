@@ -108,6 +108,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.part("top", 0, title="light_body", power=via.part_switch)
     yield spec.part("base", 1, title="base", power=via.part_switch)
     yield individual_switches(
+        wakes_alone=True,
         remembers_appearance=False,
         confirm=ACK,
     )

@@ -57,6 +57,7 @@ from custom_components.ha_govee_led_ble.runtime.status import Reply, decode
 from tests import ADDRESS
 from tests.frames import frame
 from tests.identified import identified
+from tests.models.powered_by_parts import POWERED_BY_PARTS
 lazy from tests.lamps import SYNTHETIC_MODELS
 
 LIGHT_SERVICE_UUID = "00010203-0405-0607-0809-0a0b0c0d1910"
@@ -159,6 +160,8 @@ class Speaks:
     section_count: int | None = None
     marker: bytes | None = None  # characteristic 2b12 payload when the lamp exposes it
     music_reply_selector: int | None = None
+    # Its whole power is the parts': it switches every part, and one part switched on in the dark lights it alone.
+    powered_by_parts: bool = False
 
     def __post_init__(self) -> None:
         if self.advertised is _CHOSEN:
@@ -225,6 +228,7 @@ def lamp_for(sku: str) -> Speaks:
         "colour_segments" if resolved.status.queries.segments is colour_segments else "segments",
         resolved.status.segment_group_size or 3,
         part_count=len(resolved.parts) or None,
+        powered_by_parts=sku in POWERED_BY_PARTS,
         native=bool(
             resolved.native_families
             or (resolved.palette and any(isinstance(family, OwnPaletteFamily) for family in resolved.palette.families))
@@ -634,15 +638,17 @@ class Lamp:
 
     def apply_power(self, on: bool) -> None:
         self.power = on
-        if self.speaks.model.status.part_status.wakes_alone:
+        if self.speaks.powered_by_parts:
             self.parts = [on] * len(self.parts)
 
     def switch_part(self, part: int, on: bool) -> None:
-        wakes_alone = self.speaks.model.status.part_status.wakes_alone
-        if wakes_alone and not self.power:
+        if self.speaks.powered_by_parts and not self.power:
             self.parts = [False] * len(self.parts)
         self.parts[part] = on
-        if wakes_alone:
+        self._follow_parts()
+
+    def _follow_parts(self) -> None:
+        if self.speaks.powered_by_parts:
             self.power = any(self.parts)
 
     def apply_command(self, command: Any, data: bytes) -> None:
@@ -658,6 +664,7 @@ class Lamp:
             self.switch_part(command.body.part - self.first_part, bool(command.body.enabled))
         elif _named(command.opcode) == "combined_enable":
             self.parts = [bool(command.body.mask & (1 << part.enable)) for part in self.speaks.model.parts]
+            self._follow_parts()
         elif _named(command.opcode) == "swap":
             self.segments.reverse()
         elif int(command.opcode) in _VALUE_REGISTERS:
