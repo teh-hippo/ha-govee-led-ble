@@ -15,7 +15,7 @@ from custom_components.ha_govee_led_ble.models.vocab import VideoSetting
 from custom_components.ha_govee_led_ble.protocol.writers import standard_commands
 from custom_components.ha_govee_led_ble.runtime import intents
 from custom_components.ha_govee_led_ble.runtime.status import FieldKey, Reply, decode
-from tests.fake_lamp import Lamp, lamp_for, parse
+from tests.fake_lamp import Lamp, lamp_for, parse, schema_root
 from tests.frames import frame
 from tests.identified import resolve_for
 
@@ -186,4 +186,4 @@ def test_the_fake_lamp_refuses_levels_of_the_kind_it_does_not_take() -> None:
     numbered = Lamp(lamp_for("H1771"))
     plain_levels = standard_commands.section_levels([100] * 15, group=None)
     with pytest.raises(AssertionError, match="group number"):
-        numbered.apply_command(parse(numbered._write, plain_levels).body, plain_levels)
+        numbered.apply_command(parse(schema_root(numbered.speaks.model.schema).Write, plain_levels).body, plain_levels)
