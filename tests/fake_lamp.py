@@ -25,6 +25,7 @@ from custom_components.ha_govee_led_ble.models.static_colour import Flagged, Fla
 from custom_components.ha_govee_led_ble.models.status import EVERY_SECTION, Read
 from custom_components.ha_govee_led_ble.models.vocab import Control, OwnPaletteFamily, SwitchSpec
 from custom_components.ha_govee_led_ble.protocol.advertisement import ProtocolId
+from custom_components.ha_govee_led_ble.protocol.converters import KelvinRange
 from custom_components.ha_govee_led_ble.protocol.encryption import (
     SCHEMA,
     Encryption,
@@ -85,6 +86,7 @@ def _open_v2(key: bytes, nonce: bytes, sealed: bytes, header: bytes, tag_length:
 
 WHITE = (255, 255, 255)
 Domain = Query.Domain
+_WHITES = KelvinRange(1000, 10000, palette_aliases=False)
 HARDWARE_PREFIX = b"\x03"  # standard_status.ksy hardware_version_body
 WHOLE_METRES = 5  # cut_length.ksy action whole_metres
 _MODE_SUBS = {
@@ -469,13 +471,19 @@ class Lamp:
 
     def _show_uploaded_sections(self) -> None:
         self.mode, self.kelvin = None, 0
-        _marker, _frames, _subtype, records, *rest = self._upload_data
-        for _record in range(records):
-            _kind, count, red, green, blue, *rest = rest
-            for n in rest[:count]:
-                self.segments[n] = (self.segments[n][0], (red, green, blue))
+        upload = parse(schema_root(self.speaks.model.schema).UploadBody, bytes(self._upload_data))
+        for record in upload.body.records:
+            if (rgb := getattr(record, "rgb", None)) is not None:
+                look, targets = [(rgb.red, rgb.green, rgb.blue)], record.sections
+            elif (parts := getattr(record, "colours", None)) is not None:
+                look, targets = [(part.red, part.green, part.blue) for part in parts], record.bulbs
+            else:
+                look, targets = [_WHITES(record.kelvin)[1]], record.bulbs
+            for n in targets:
+                self.segments[n] = (self.segments[n][0], look[0])
                 self.lower_colours.pop(n, None)
-            rest = rest[count:]
+                if len(look) > 1:
+                    self.lower_colours[n] = tuple(look[1:])
 
     def _declined(self, client: FakeClient, data: bytes, opcode: Any) -> bool:
         declined = self.declines(data) if self.declines else None

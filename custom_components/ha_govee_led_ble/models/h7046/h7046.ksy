@@ -17,6 +17,9 @@ meta:
     - ../../protocol/blocks/bulk_status
 doc: Outdoor Chromatic String Lights with two strings of ten bulbs, individually adjustable colours, tunable white and scenes.
 enums:
+  bulb_look:
+    2: white
+    3: three_colours
   flow_direction:
     0: forward
     1: reverse
@@ -284,6 +287,7 @@ types:
             - effect_bodies::upload_subtype::layered_effect
             - effect_bodies::upload_subtype::native_layers
             - effect_bodies::upload_subtype::music_body
+            - effect_bodies::upload_subtype::section_colours
       - id: body
         size-eos: true
         type:
@@ -292,6 +296,7 @@ types:
             'effect_bodies::upload_subtype::layered_effect': layered_effect
             'effect_bodies::upload_subtype::native_layers': native_body
             'effect_bodies::upload_subtype::music_body': chromatic_music_body
+            'effect_bodies::upload_subtype::section_colours': bulb_colour_upload
   word_indexed_upload_body:
     seq:
       - id: header
@@ -350,6 +355,7 @@ types:
         enum: standard_commands::static_sub
         valid:
           any-of:
+            - standard_commands::static_sub::show_upload
             - standard_commands::static_sub::colour
             - standard_commands::static_sub::brightness
             - standard_commands::static_sub::gradient
@@ -358,9 +364,58 @@ types:
         type:
           switch-on: static_sub
           cases:
+            'standard_commands::static_sub::show_upload': static_show_upload
             'standard_commands::static_sub::colour': static_colour
             'standard_commands::static_sub::brightness': static_brightness
             'standard_commands::static_sub::gradient': static_gradient
+  static_show_upload:
+    doc: Show the bulb colours just uploaded.
+    seq:
+      - id: padding
+        type: u1
+        valid: 0
+        repeat: eos
+  bulb_colour_upload:
+    doc: Bulbs of three colours, then bulbs of one white, each look once with the bulbs that take it, counted from 0.
+    seq:
+      - id: num_records
+        type: u1
+      - id: records
+        type: bulb_record
+        repeat: expr
+        repeat-expr: num_records
+      - id: padding
+        type: u1
+        valid: 0
+        repeat: eos
+  bulb_record:
+    seq:
+      - id: kind
+        type: u1
+        enum: bulb_look
+        valid:
+          in-enum: true
+      - id: num_bulbs
+        type: u1
+      - id: colours
+        type: shared_values::rgb
+        repeat: expr
+        repeat-expr: 3
+        if: kind == bulb_look::three_colours
+      - id: kelvin
+        type: u2be
+        if: kind == bulb_look::white
+      - id: separator
+        type: u1
+        valid: 0
+        if: kind == bulb_look::white
+      - id: kelvin_again
+        type: u2be
+        if: kind == bulb_look::white
+      - id: bulbs
+        type: u1
+        repeat: expr
+        repeat-expr: num_bulbs
   static_colour:
     doc: >
       A Kelvin write carries constant white as its direct RGB; the device stores the preview colour as the rendered companion.
@@ -1002,10 +1057,10 @@ types:
       template_status:
         doc: Absolute byte 3 when byte 2 is a template upload prefix.
         value: unknown_tail[0]
-        if: is_upload and opcode == effect_bodies::upload_subtype::layered_effect.to_i
+        if: is_upload and (opcode == effect_bodies::upload_subtype::layered_effect.to_i or opcode == effect_bodies::upload_subtype::section_colours.to_i)
       template_success:
         value: template_status == 0
-        if: is_upload and opcode == effect_bodies::upload_subtype::layered_effect.to_i
+        if: is_upload and (opcode == effect_bodies::upload_subtype::layered_effect.to_i or opcode == effect_bodies::upload_subtype::section_colours.to_i)
   bulk_status_power_reply:
     seq:
       - id: is_on

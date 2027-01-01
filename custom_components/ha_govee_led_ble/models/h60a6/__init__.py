@@ -22,7 +22,7 @@ from ..vocab import (
     white_swatch_sent_with_kelvin,
 )
 from .calibration import RING_CALIBRATION
-from .colour import PANEL, RING, brightness_reach, section_colour, white_reach
+from .colour import PANEL, RING, PanelAndRing, brightness_reach, section_colour, white_reach
 from .effects import DRAWING, LARGE_PACKET_GAP, NATIVE, PAINT
 from .spatial import SPATIAL
 
@@ -141,7 +141,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             brightness_reach=brightness_reach if section_white else as_picked,
             confirm=Read.SEGMENTS,
             confirm_brightness=Read.SEGMENTS,
-            every_section=via.grouped_colours(4, first_group=1) if pair == "1/2" else via.one_by_one,
+            every_section=PanelAndRing(whites.kelvin) if section_white else via.grouped_colours(4, first_group=1),
         )
         yield from map(spec.actions, RING_CALIBRATION)
     yield spec.settings(

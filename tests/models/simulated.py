@@ -5,7 +5,7 @@ from typing import Any, ClassVar
 from tests.fake_lamp import Domain, Lamp
 from tests.frames import frame
 
-_WHITE, _TOP = 3, 1  # H60B0's source numbers
+_WHITE, _TOP, _SECTIONS = 3, 1, 5  # H60B0's source numbers
 _BRIGHTNESS, _RIPPLE = 2, 3  # what a write to a source sets
 
 
@@ -68,6 +68,11 @@ class SourceLamp(Lamp):
         if self.ignore_writes:
             return
         self.mode = None
+        if body.source == _SECTIONS:
+            for n, rgb in enumerate(body.colours, (body.group - 1) * len(body.colours)):
+                if n < len(self.segments):
+                    self.segments[n] = (self.segments[n][0], (rgb.red, rgb.green, rgb.blue))
+            return
         if body.source == _WHITE:
             if body.operation == _BRIGHTNESS:
                 self.white_level = body.level
