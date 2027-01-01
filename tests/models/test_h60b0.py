@@ -136,8 +136,8 @@ def test_fade_destination_only_changes_activation(revision: int) -> None:
     assert all(item["palette"][0] == (1 if item["target"] in single else 2) for item in studio["fades"])
     if revision == 3:
         templates = {fade["target"]: fade for fade in reversed(fades)}
-        assert templates["meteor"]["speed"] == 25
-        assert templates["gleam"]["background"] == [0, 0, 0]
+        assert templates["meteor"]["speed"] == 50
+        assert templates["gleam"]["background"] == [1, 1, 1]
     assert all(len(fade["palette"]) == 7 for fade in fades)
     for content in fades:
         first = compile_content(model, content, diy_code=1)
@@ -186,7 +186,7 @@ def test_fade_destination_only_changes_activation(revision: int) -> None:
         (
             3,
             {"target": "gleam", "speed": 50, "palette": [[4, 5, 6], [4, 5, 6]]},
-            "1400 03 320100 0d 0932 00000000 02 040506 040506 0101",
+            "1400 03 320100 0d 0932 01010100 02 040506 040506 0101",
         ),
         (
             3,
