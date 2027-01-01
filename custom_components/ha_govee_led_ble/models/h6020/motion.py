@@ -8,6 +8,7 @@ from ...protocol.converters import Rgb
 from ...protocol.frame import rgb_node, schema_root, serialize
 from ...protocol.writers.effect_bodies import Subtype
 from ..editing import Editor, EffectError, integer, rgb
+from ..vocab import BLUE, CYAN, GREEN, ORANGE, RED, VIOLET, YELLOW
 
 _WIRE = schema_root("h6020")
 
@@ -44,15 +45,8 @@ def _body(
     return serialize(root, root.encoded_size)
 
 
-_COLOURS = {
-    "r": (255, 0, 0),
-    "o": (255, 127, 0),
-    "y": (255, 255, 0),
-    "g": (0, 255, 0),
-    "b": (0, 0, 255),
-    "c": (0, 255, 255),
-    "v": (139, 0, 255),
-}
+_STARTING_COLOURS: tuple[Rgb, ...] = (RED, ORANGE, YELLOW, GREEN, BLUE, CYAN, VIOLET)  # every new motion's
+_BACKGROUND = BLUE
 _VERTICAL = ("up", "down")
 _SHAPES = ("circle", "square", "diamond")
 _WIDTHS = (1, 2, 3, 4)
@@ -63,7 +57,6 @@ _MAX_SPEED = 100
 
 @dataclass(frozen=True)
 class _Motion:
-    colours: str
     palette_min: int = 1
     speed_min: int = 1
     background: bool = False
@@ -91,27 +84,27 @@ class _Motion:
 
 
 _MOTIONS = {
-    "breathe": _Motion("roygc", speed_min=0),
-    "gradient": _Motion("royg", 2, speed_min=0),
-    "fire": _Motion("royg", speed_min=0),
-    "rainbow": _Motion("roygbcv", 2, speed_min=0),
-    "dream": _Motion("roygb", speed_min=0, direction=_VERTICAL),
-    "hopping": _Motion("roygbvc", background=True),
-    "fireworks": _Motion("roygv", 2, background=True),
-    "smudge": _Motion("roygc", 2, direction=("down", "up")),
-    "ripple": _Motion("rygcvo", background=True),
-    "flexing": _Motion("roygb", 2, direction=_VERTICAL),
-    "alternate": _Motion("royg", direction=("horizontal", "vertical")),
-    "alternate_shape": _Motion("rygb"),
-    "flexing_shape": _Motion("rygbcv", 2, shape="diamond"),
-    "kaleidoscope": _Motion("royg", 2, direction=("diffuse", "gather"), shape="circle", width=1),
-    "stacking": _Motion("roygc", direction=("down", "up"), width=2),
-    "stacking_shape": _Motion("royb", direction=("gather", "diffuse"), shape="diamond", width=2),
-    "bouncing_ball": _Motion("rygbcv", background=True, count=3, trail=True),
-    "snake": _Motion("rvygvo", background=True, count=2),
-    "candy_crush": _Motion("rygbcv", 3, cube=1),
+    "breathe": _Motion(speed_min=0),
+    "gradient": _Motion(2, speed_min=0),
+    "fire": _Motion(speed_min=0),
+    "rainbow": _Motion(2, speed_min=0),
+    "dream": _Motion(speed_min=0, direction=_VERTICAL),
+    "hopping": _Motion(background=True),
+    "fireworks": _Motion(2, background=True),
+    "smudge": _Motion(2, direction=("down", "up")),
+    "ripple": _Motion(background=True),
+    "flexing": _Motion(2, direction=_VERTICAL),
+    "alternate": _Motion(direction=("horizontal", "vertical")),
+    "alternate_shape": _Motion(),
+    "flexing_shape": _Motion(2, shape="diamond"),
+    "kaleidoscope": _Motion(2, direction=("diffuse", "gather"), shape="circle", width=1),
+    "stacking": _Motion(direction=("down", "up"), width=2),
+    "stacking_shape": _Motion(direction=("gather", "diffuse"), shape="diamond", width=2),
+    "bouncing_ball": _Motion(background=True, count=3, trail=True),
+    "snake": _Motion(background=True, count=2),
+    "candy_crush": _Motion(3, cube=1),
     "stripes": _Motion(
-        "roygb", speed_min=0, direction=(*_VERTICAL, "clockwise", "anticlockwise"), width=3, widths=(*_WIDTHS, 5)
+        speed_min=0, direction=(*_VERTICAL, "clockwise", "anticlockwise"), width=1, widths=(*_WIDTHS, 5)
     ),
 }
 
@@ -200,12 +193,12 @@ def defaults() -> list[dict[str, Any]]:
             "kind": "spatial",
             "motion": name,
             "speed": 50,
-            "palette": [list(_COLOURS[key]) for key in spec.colours],
+            "palette": [list(colour) for colour in _STARTING_COLOURS],
         }
         for key, choices in spec.options().items():
             content[key] = choices[0] if key == "direction" else getattr(spec, key)
         if spec.background:
-            content["background"] = list(_COLOURS["b"])
+            content["background"] = list(_BACKGROUND)
         if spec.trail:
             content["trail"] = True
         values.append(content)

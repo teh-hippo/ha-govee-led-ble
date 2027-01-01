@@ -42,9 +42,15 @@ def test_motion_controls(name: str, changes: dict[str, Any], expected: str) -> N
     assert encode(_motion(name) | changes | {"palette": [[18, 52, 86]]}) == bytes.fromhex(expected)
 
 
+def test_every_motion_starts_on_seven_colours() -> None:
+    seven = [[255, 0, 0], [255, 127, 0], [255, 255, 0], [0, 255, 0], [0, 0, 255], [0, 255, 255], [139, 0, 255]]
+    assert all(content["palette"] == seven for content in defaults())
+    assert _motion("stripes")["width"] == 1
+
+
 def test_flexing_shape_has_fixed_direction_and_reserved_fields() -> None:
     assert encode(_motion("flexing_shape")) == bytes.fromhex(
-        "1a00 0c 32 04 03 0000 00 06 ff0000 ffff00 00ff00 0000ff 00ffff 8b00ff"
+        "1d00 0c 32 04 03 0000 00 07 ff0000 ff7f00 ffff00 00ff00 0000ff 00ffff 8b00ff"
     )
 
 

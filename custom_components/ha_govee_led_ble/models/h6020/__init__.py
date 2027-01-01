@@ -122,7 +122,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     ):
         yield spec.settings(SWITCHES["shield_mode"])
     yield spec.settings(*SPEAKER)
-    yield spec.actions(DISCONNECT_SPEAKER)
+    if unit.firmware.at_least("1.00.25"):
+        yield spec.actions(DISCONNECT_SPEAKER)
     yield spec.actions(FORGET_PHONE)
     yield spec.sections(
         6,
