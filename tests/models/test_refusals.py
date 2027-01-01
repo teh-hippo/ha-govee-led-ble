@@ -120,3 +120,14 @@ def test_sensitivity_is_refused_while_sound_effects_is_on(sound_now, sound_asked
             allow(model, [change], shown)
     else:
         allow(model, [change], shown)
+
+
+@pytest.mark.parametrize("lamp", ["H8604"], indirect=True)
+async def test_sensitivity_is_refused_from_what_the_lamp_reports(hass, setup_entry, lamp) -> None:
+    lamp.power, lamp.mode = True, bytes([0, 0, 9, 50, 1, 2, 50])  # video, with sound effects on
+    entry = await setup_entry("H8604")
+    change = intents.VideoIntent("movie", whole_screen=True, settings=(intents.VideoRegister("video_sensitivity", 25),))
+    lamp.written.clear()
+    with pytest.raises(BlockedError):
+        await entry.runtime_data.submit(change)
+    assert not lamp.written
