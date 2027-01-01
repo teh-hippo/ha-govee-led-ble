@@ -3,15 +3,24 @@
 from collections.abc import Mapping, Sequence
 from typing import TYPE_CHECKING, Any
 
-from ...protocol.converters import Rgb
-from ...protocol.frame import child, rgb_node, schema_root, serialize_frame
+from ...protocol.converters import KelvinRange, Rgb
+from ...protocol.frame import child, rgb_node, schema_root, serialize, serialize_frame
+from ...protocol.transport import fragment_byte_indexed
+from ...protocol.writers import standard_commands
 from ..own_protocol import OwnProtocol
+from ..painting import SectionPaint, Sent, section_values
 from ..static_colour import BulbChoices, rgb
+from ..upload_terms import UploadTerms
 
 if TYPE_CHECKING:
     from ..product import Resolved
 
 _MASK_SIZE = 6
+# Painting every bulb takes a white by its temperature, over a wider range than the lamp's own control.
+_PAINTED_WHITES = KelvinRange(1000, 10000, palette_aliases=True)
+_UPLOAD = UploadTerms("prefix_status", before_write_interval=0.0)
+_COLOUR_HEAD = 11  # kind, num_bulbs, three colours
+_WHITE_HEAD = 7  # kind, num_bulbs, kelvin, separator, kelvin again
 
 
 def three_per_bulb(colours: Sequence[Rgb], mask: int) -> bytes:
@@ -29,6 +38,58 @@ def three_per_bulb(colours: Sequence[Rgb], mask: int) -> bytes:
     body.mask = child(wire.SegmentMask, body)
     body.mask.bits = mask.to_bytes(_MASK_SIZE, "little")
     return serialize_frame(root)
+
+
+def _bulb(colour: SectionPaint) -> tuple[Rgb, Rgb, Rgb]:
+    match colour:
+        case (int() as red, int() as green, int() as blue):
+            whole = (red, green, blue)
+            return whole, whole, whole
+    top, middle, bottom = colour
+    return top, middle, bottom
+
+
+def _upload(threes: Mapping[tuple[Rgb, ...], list[int]], whites: Mapping[int, list[int]]) -> list[bytes]:
+    wire = schema_root("h7046")
+    root = wire.BulbColourUpload()
+    root.num_records = len(threes) + len(whites)
+    root.records, root.padding = [], []
+    for colours, bulbs in threes.items():
+        record = child(wire.BulbRecord, root)
+        record.kind, record.num_bulbs, record.bulbs = wire.BulbLook.three_colours, len(bulbs), bulbs
+        record.colours = [rgb_node(record, colour) for colour in colours]
+        root.records.append(record)
+    for kelvin, bulbs in whites.items():
+        record = child(wire.BulbRecord, root)
+        record.kind, record.num_bulbs, record.bulbs = wire.BulbLook.white, len(bulbs), bulbs
+        record.kelvin, record.separator, record.kelvin_again = kelvin, 0, kelvin
+        root.records.append(record)
+    size = 1 + sum(_COLOUR_HEAD + len(bulbs) for bulbs in threes.values())
+    size += sum(_WHITE_HEAD + len(bulbs) for bulbs in whites.values())
+    subtype = schema_root("effect_bodies").UploadSubtype.section_colours
+    return fragment_byte_indexed(subtype, serialize(root, size))
+
+
+def paint_bulbs(m: Resolved, colours: Sequence[SectionPaint]) -> Sent:
+    """One upload of every bulb: a bulb that is one white by its temperature, any other by its three colours."""
+    threes: dict[tuple[Rgb, ...], list[int]] = {}
+    whites: dict[int, list[int]] = {}
+    held: list[object] = []
+    gradients: dict[Any, object] = {}
+    for index, colour in enumerate(colours):
+        three = _bulb(colour)
+        top = three[0]
+        one = len(set(three)) == 1
+        if one and (kelvin := _PAINTED_WHITES.kelvin_of(top)):
+            whites.setdefault(kelvin, []).append(index)
+        else:
+            threes.setdefault(three, []).append(index)
+        own = m.settable_colour.white_of(top, 1) if one else None
+        held.append(top if own is None else own)
+        if not one:
+            gradients["gradient", index + 1] = three
+    frames = (*_upload(threes, whites), standard_commands.show_uploaded_sections())
+    return Sent(frames, {**section_values(held), **gradients}, _UPLOAD)
 
 
 def _read_bulbs(m: Resolved, page: Any) -> Mapping[Any, object]:

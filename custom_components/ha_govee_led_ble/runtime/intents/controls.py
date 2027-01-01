@@ -130,6 +130,12 @@ def _sent(sections: Sections, colour: Rgb | BulbColours) -> Rgb | BulbColours:
     return sections.sent(colour)
 
 
+def _evened(colour: SectionPaint) -> SectionPaint:
+    """A bulb whose parts are all one colour is that colour."""
+    first = colour[0]
+    return first if isinstance(first, tuple) and len(set(colour)) == 1 else colour
+
+
 def every_section(m: Resolved, intent: SegmentColour) -> Sent | None:
     """What a paint of every section in two or more colours sends, where the lamp sends them together."""
     if m.sections is None:
@@ -138,7 +144,7 @@ def every_section(m: Resolved, intent: SegmentColour) -> Sent | None:
     for segments, colour in as_sent(m, intent).groups:
         colours.update(dict.fromkeys(segments, colour))  # a section named twice takes the later colour
     every = range(1, m.segments + 1)
-    if colours.keys() != set(every) or len(set(colours.values())) == 1:
+    if colours.keys() != set(every) or len(set(map(_evened, colours.values()))) == 1:
         return None
     return m.sections.every_section(m, tuple(colours[n] for n in every))
 

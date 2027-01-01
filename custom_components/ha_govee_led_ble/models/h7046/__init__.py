@@ -31,7 +31,7 @@ from ..vocab import (
     white_swatch_sent_as_kelvin,
 )
 from .blank_layer import BLANK_LAYER, FILL_PATTERNS, MOVE_DISTANCE
-from .colour import BULB_COLOURS, BULBS, three_per_bulb
+from .colour import BULB_COLOURS, BULBS, paint_bulbs, three_per_bulb
 from .drawing import DRAWING
 from .effects import PALETTE
 from .grouped import DRAWING_GROUPS, PALETTE_GROUPS
@@ -155,7 +155,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         confirm_brightness=Read.SEGMENTS,
         white_reach=as_picked,
         brightness_reach=as_picked,
-        every_section=via.one_by_one,
+        every_section=paint_bulbs,
     )
     yield spec.settings(
         via.power_return(

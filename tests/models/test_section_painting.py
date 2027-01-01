@@ -153,6 +153,74 @@ async def test_an_uploaded_painting_is_shown_only_once_the_lamp_has_taken_it(has
     await device.link.release()
 
 
+TRI = (RED, BLUE, (0, 255, 0))
+OWN_FORMS = {
+    "H7046 a white, three colours and a colour": (
+        "H7046",
+        "1/1",
+        ((tuple(range(1, 19)), WARM), ((19,), TRI), ((20,), RED)),
+        (
+            "a300010440030301ff00000000ff00ff00120309",
+            "a30101ff0000ff0000ff00001302120fa0000fff",
+            "a302a0000102030405060708090a0b0c0d0e0f01",
+            "a3ff10110000000000000000000000000000005d",
+            SHOW_UPLOAD,
+        ),
+    ),
+    "H7046 a white outside its own range": (
+        "H7046",
+        "1/1",
+        (((1,), RED), (tuple(range(2, 21)), (255, 141, 11))),
+        (
+            "a300010340020301ff0000ff0000ff000000021c",
+            "a3011307d00007d00102030405060708090a0bb1",
+            "a3ff0c0d0e0f101112130000000000000000005c",
+            SHOW_UPLOAD,
+        ),
+    ),
+    "H60B0": (
+        "H60B0",
+        "1/2",
+        ((tuple(range(1, 5)), RED), (tuple(range(5, 10)), WARM)),
+        (
+            "33052c050301ff0000ff0000ff0000ff0000001d",
+            "33052c050302ffd5a1ffd5a1ffd5a1ffd5a1001e",
+            "33052c050303ffd5a10000000000000000000094",
+        ),
+    ),
+    "H60A6 white ring": (
+        "H60A6",
+        "1/3",
+        ((tuple(range(1, 13)), WARM), ((13,), RED)),
+        ("33051501ffffff0a8cff000000100000000000b4", "33051501ffffff0fa0ffd5a1ff0f000000000009"),
+    ),
+    "H60A6 white panel": (
+        "H60A6",
+        "1/3",
+        (((13,), WARM), (tuple(range(1, 7)), RED), (tuple(range(7, 13)), BLUE)),
+        (
+            "33051501ffffff0fa0ffd5a100100000000000e9",
+            "3305150401ff0000ff0000ff0000ff0000000026",
+            "3305150402ff0000ff00000000ff0000ff000025",
+            "33051504030000ff0000ff0000ff0000ff000024",
+        ),
+    ),
+}
+
+
+@pytest.mark.parametrize("case", OWN_FORMS)
+def test_a_lamp_with_its_own_form_paints_every_section_in_it(case) -> None:
+    sku, protocol, groups, expected = OWN_FORMS[case]
+    model = resolve_for(MODELS[sku], protocol=protocol)
+    assert [frame.hex() for frame in frames(model, SegmentColour(groups))] == list(expected)
+
+
+def test_a_bulb_of_one_colour_three_times_is_that_colour() -> None:
+    model = resolve_for(MODELS["H7046"])
+    intent = SegmentColour((((1,), (RED, RED, RED)), (_everywhere(model)[1:], RED)))
+    assert frames(model, intent) == frames(_as_before(model), intent)
+
+
 @pytest.mark.parametrize("case", PAINTINGS)
 def test_every_section_in_several_colours_goes_in_groups_of_four(case) -> None:
     groups, expected = PAINTINGS[case]
@@ -213,4 +281,19 @@ async def test_nothing_follows_a_group_the_lamp_does_not_take(hass, lamp, answer
     assert any(data[:2] == bytes((QUERY_PREFIX, Domain.segments)) for data in written)
     assert device.state.field(("colour", 1)).observed == RED
     assert device.state.field(("colour", 5)).requested is None
+    await device.link.release()
+
+
+@pytest.mark.parametrize("lamp", ["H7046", "H60B0", "H60A6"], indirect=True)
+async def test_the_lamp_confirms_a_painting_in_its_own_form(hass, lamp) -> None:
+    product = lamp.speaks.model.product
+    pacing = replace(product.pacing, reply=0.05, read=0.1, state_poll=0, segment_poll=0)
+    device = heard(Device(hass, ADDRESS, paced(product, pacing)))
+    device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
+    await device.refresh()
+
+    await device.submit(SegmentColour((((1,), RED), (tuple(range(2, len(lamp.segments) + 1)), BLUE))))
+
+    assert device.state.field(("colour", 1)).observed == RED
+    assert device.state.field(("colour", 2)).observed == BLUE
     await device.link.release()

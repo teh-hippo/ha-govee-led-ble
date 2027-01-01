@@ -2,12 +2,14 @@
 
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
+from itertools import batched
 from typing import TYPE_CHECKING, Any
 
 from ...protocol.converters import PERCENT_MAX, KelvinRange, Rgb, segment_mask_lsb
 from ...protocol.frame import child, rgb_node, schema_root, serialize_frame
 from ...protocol.writers import standard_queries
 from ..own_protocol import OwnProtocol, OwnSetting
+from ..painting import SectionPaint, Sent, one_colour, section_values
 from ..part_status import packed_switches
 from ..status import PartStatus, Read
 
@@ -21,6 +23,7 @@ _TOP, _BOTTOM = 1, 3
 _REPORTED_KELVIN = KelvinRange(1000, 10000, palette_aliases=False)
 _SIDE_SECTIONS = tuple(("colour", n) for n in range(1, 9))
 _TOP_SECTION = 9
+_GROUP = 4  # sections one painting message names
 
 
 def _write(source: int, operation: int, value: int, rgb: Rgb | None = None, mask: int = 0) -> bytes:
@@ -37,6 +40,24 @@ def _write(source: int, operation: int, value: int, rgb: Rgb | None = None, mask
         body.mask = mask
     body.padding = bytes(body.len_padding)
     return serialize_frame(root)
+
+
+def _write_group(group: int, colours: Sequence[Rgb]) -> bytes:
+    root = _WIRE.SourceWrite()
+    body = root.body = child(_WIRE.Command, root)
+    body.source, body.group = Light.sections, group
+    body.layout = _WIRE.SectionLayout.groups
+    body.colours = [rgb_node(body, colour) for colour in (*colours, *[(0, 0, 0)] * (_GROUP - len(colours)))]
+    body.padding = bytes(body.len_padding)
+    return serialize_frame(root)
+
+
+def paint_places(m: Resolved, colours: Sequence[SectionPaint]) -> Sent:
+    """Every place at once, the side's eight then the top, each white as a plain colour."""
+    plain = [one_colour(m, colour) for colour in colours]
+    groups = batched(plain, _GROUP, strict=False)
+    frames = tuple(_write_group(group, members) for group, members in enumerate(groups, 1))
+    return Sent(frames, section_values(plain), None)
 
 
 def palette(mask: int, value: int, rgb: Rgb | None = None) -> list[bytes]:

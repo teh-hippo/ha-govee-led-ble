@@ -429,18 +429,36 @@ types:
       - id: operation
         type: u1
         enum: source_setting
+        if: source != light::sections
         valid:
           expr: _ == source_setting::colour or _ == source_setting::brightness or (_ == source_setting::ripple
             and source == light::top)
+      - id: layout
+        doc: Sections are named a group at a time.
+        type: u1
+        enum: section_layout
+        if: source == light::sections
+        valid: section_layout::groups
+      - id: group
+        type: u1
+        if: source == light::sections
+        valid:
+          min: 1
+      - id: colours
+        doc: Four consecutive sections, the side's then the top; places past the last hold zeros.
+        type: shared_values::rgb
+        repeat: expr
+        repeat-expr: 4
+        if: source == light::sections
       - id: rgb
         type: shared_values::rgb
-        if: source != light::white and operation == source_setting::colour
+        if: source != light::sections and source != light::white and operation == source_setting::colour
       - id: kelvin
         type: u2be
-        if: operation == source_setting::colour
+        if: source != light::sections and operation == source_setting::colour
       - id: level
         type: u1
-        if: operation != source_setting::colour
+        if: source != light::sections and operation != source_setting::colour
         valid:
           expr: 'operation == source_setting::ripple ? _ <= 100 : source != light::white or (_ >= 1 and _ <= 100)'
       - id: mask
@@ -453,8 +471,8 @@ types:
         size: len_padding
     instances:
       len_padding:
-        value: '14 - (operation == source_setting::colour ? (source == light::white ? 2 : 5) : 1) - (source
-          == light::side ? 2 : 0)'
+        value: 'source == light::sections ? 1 : 14 - (operation == source_setting::colour ? (source == light::white
+          ? 2 : 5) : 1) - (source == light::side ? 2 : 0)'
   zero_body:
     seq:
       - id: zeros
@@ -1432,6 +1450,9 @@ enums:
     1: top
     2: side
     3: white
+    5: sections
+  section_layout:
+    3: groups
   source_setting:
     1: colour
     2: brightness

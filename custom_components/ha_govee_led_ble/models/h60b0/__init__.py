@@ -29,7 +29,7 @@ from ..vocab import (
 from .effects import SECTION_FADES, SOURCE_FADES, scene_route
 from .music import MUSIC, NEBULA_MUSIC
 from .presets import PRESETS
-from .sources import OWN_PROTOCOL, PARTS, PARTS_WITH_EXCHANGE, shown_sections
+from .sources import OWN_PROTOCOL, PARTS, PARTS_WITH_EXCHANGE, paint_places, shown_sections
 
 DIY_SLOTS = (1, 240)
 
@@ -125,7 +125,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         confirm_brightness=Read.SEGMENTS,
         white_reach=as_picked,
         brightness_reach=as_picked,
-        every_section=via.one_by_one,
+        every_section=paint_places,
     )
     yield spec.settings(
         via.power_return(
