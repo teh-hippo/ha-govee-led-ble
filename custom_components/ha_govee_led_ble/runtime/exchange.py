@@ -70,6 +70,12 @@ class _UploadProgress:
 
 
 @dataclass(frozen=True, slots=True)
+class Played:
+    refused: bool  # the lamp refused at least one message
+    answered: bool  # every answer owed came
+
+
+@dataclass(frozen=True, slots=True)
 class _Waiter:
     future: asyncio.Future[Ack | Reply | None]
     attribution: Event
@@ -85,6 +91,7 @@ class Exchange:
         self._owed: dict[ReplyKey, int] = {}
         self._owed_generation = 0
         self._settled: dict[ReplyKey, asyncio.Future[None]] = {}
+        self._played: list[Ack | Reply] | None = None  # answers to messages being played, as they are paid
         self.mutation_attempts = 0
         self.last_command = 0
         self._misses = 0
@@ -103,6 +110,8 @@ class Exchange:
     def observe(self, event: Ack | Reply) -> bool:
         """Return whether a current waiter will handle this event."""
         late = self._pay(event.key)
+        if late and self._played is not None:
+            self._played.append(event)
         pending = None if late else self._waiters.pop(event.key, None)
         if pending is not None and pending.future.done():
             pending = None
@@ -271,6 +280,47 @@ class Exchange:
             )
         elif isinstance(event, Ack) and not event.ok:
             trace.failure(generation, "wait_ended", "rejected", prefix=prefix, position=position)
+
+    async def play(
+        self,
+        frames: list[bytes],
+        gap: float,
+        wait: float,
+        *,
+        keys: tuple[ReplyKey | None, ...],
+        upload: UploadTerms | None,
+        geometry: Geometry,
+    ) -> Played:
+        """Write frames in order, `gap` seconds after one another, stopping for no answer.  After the last, wait once,
+        up to `wait` seconds, for the answers of its kind.  An answer that has still not come stays owed, so a later
+        request of that kind waits for it first."""
+        if any(map(_upload_ack, keys)) and (upload is None or upload.reply is None):
+            raise ValueError("an upload needs its lamp's terms")
+        heard = self._played = []
+        owed = 0
+        try:
+            for frame, key in zip(frames, keys, strict=True):
+                if self._guard is not None:
+                    self._guard()
+                if self.identity.current.geometry != geometry:
+                    raise UnansweredError("installed geometry changed before write")
+                self.link.trace.stage("upload" if frame[0] in _UPLOAD_PREFIXES else "send")
+                if key is not None:
+                    self._owe(key)
+                    owed += 1
+                await self.write(frame)
+                await asyncio.sleep(gap)
+            if (last := next((key for key in reversed(keys) if key is not None), None)) is not None:
+                await self._settle(last, wait)
+        finally:
+            self._played = None
+        by_status = upload is not None and upload.reply == "prefix_status"
+
+        def took(answer: Ack) -> bool:
+            return answer.template_ok is True if by_status and _upload_ack(answer.key) else answer.ok
+
+        refused = any(isinstance(event, Ack) and not took(event) for event in heard)
+        return Played(refused, len(heard) == owed)
 
     async def send(
         self,
