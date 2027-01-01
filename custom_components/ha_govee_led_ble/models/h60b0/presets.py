@@ -3,10 +3,11 @@
 from dataclasses import replace
 
 from ..editing import RefusedValueError
-from ..lamp_presets import LampPreset, PresetValue
+from ..lamp_presets import LampPreset, PresetValue, StoredSpeed
 from ..preset_list import no_sound
 from ..separate_presets import SCENE_CODE_BYTES, SHARED_OPERATIONS, as_uploaded, separate_presets
 from ..upload_terms import UploadTerms
+from .effects import stored_scene
 
 _LISTS = separate_presets(
     colours=8,
@@ -25,4 +26,5 @@ def _add(current: tuple[LampPreset, ...], value: PresetValue) -> tuple[tuple[Lam
     return _LISTS.add(current, value)
 
 
-PRESETS = replace(_LISTS, add=_add)
+# A scene whose speed was never chosen is kept at the first speed, not at the one it plays at.
+PRESETS = replace(_LISTS, add=_add, speed=StoredSpeed(0, stored_scene))

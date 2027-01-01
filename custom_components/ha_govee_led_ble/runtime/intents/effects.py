@@ -1,5 +1,6 @@
 """Build effect uploads and playback commands."""
 
+from collections.abc import Callable, Sequence
 from typing import Any
 
 from ...models.catalogue import Scene, SceneType
@@ -16,6 +17,7 @@ from ...protocol.transport import FRAGMENTS, Transfer, Upload, fragment_byte_ind
 from ...protocol.writers import (
     effect_bodies,
 )
+from ...protocol.writers.effect_bodies import SpeedPage
 from ...protocol.writers.recolour import Recolour
 from .requests import AuthoredUpload, Intent, LayeredEffect, NativeEffect, PaintDiy, PaletteDiy, Uploaded
 from .requests import Scene as SavedScene
@@ -168,7 +170,12 @@ def _native_scene(
 
 
 def scene_upload(
-    m: Resolved, key: str, speed_option: int | None = None, body: bytes | None = None, colour: int | None = None
+    m: Resolved,
+    key: str,
+    speed_option: int | None = None,
+    body: bytes | None = None,
+    colour: int | None = None,
+    compose: Callable[[bytes, Sequence[SpeedPage], int | None], Upload] | None = None,
 ) -> tuple[Scene, Upload | None]:
     """The lamp's scene and what it uploads before its selector."""
     assert m.scenes is not None
@@ -190,8 +197,8 @@ def scene_upload(
     if param and scene.scene_type in {SceneType.LAYERED, SceneType.COMPOSE}:
         layer_speed = None if body is not None and speed_option is None else speed
         composed = scene.scene_type is SceneType.COMPOSE
-        if composed and m.scenes.compose:
-            upload = m.scenes.compose(param, scene.speed_pages, layer_speed)
+        if composed and (writer := compose or m.scenes.compose):
+            upload = writer(param, scene.speed_pages, layer_speed)
         else:
             upload = effect_bodies.layered_scene(param, scene.speed_pages, layer_speed, compose=composed)
     elif param and scene.scene_type is SceneType.NATIVE:
@@ -214,7 +221,17 @@ def saved_upload(m: Resolved, key: str, saved: Intent | None) -> tuple[Scene, Up
 
 def preset_scene(m: Resolved, key: str, saved: Intent | None = None) -> StoredScene:
     """A scene as the lamp's own button keeps it: the user's saved version, else the catalogue's."""
-    scene, upload = saved_upload(m, key, saved)
+    kept = saved if isinstance(saved, SavedScene) else None
+    own = m.device_presets.speed if m.device_presets else None
+    if own is None or (kept and kept.body):
+        scene, upload = saved_upload(m, key, saved)
+    else:
+        assert m.scenes is not None
+        known = m.scenes.by_name.get(key)
+        speed = kept.speed if kept else None
+        if speed is None and known and known.speed_pages:
+            speed = own.unmoved
+        scene, upload = scene_upload(m, key, speed, colour=kept.colour if kept else None, compose=own.compose)
     return StoredScene(scene.code, upload)
 
 

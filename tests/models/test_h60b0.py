@@ -616,3 +616,13 @@ async def test_confirmed_source_intent_survives_reload(hass, setup_entry, lamp) 
 def test_a_source_write_needs_a_position() -> None:
     with pytest.raises(ValueError, match="source positions"):
         source_parts.palette(0, 50)
+
+
+def test_the_button_keeps_a_scene_at_the_first_speed_until_one_is_chosen() -> None:
+    model = _model(3)
+    untouched = intents.preset_scene(model, "meteor").upload
+    chosen = intents.preset_scene(model, "meteor", intents.Scene("meteor", speed=2)).upload
+    assert untouched is not None and chosen is not None
+    # The first layer's colour speed and the ripple's speed: the catalogue's first option, then its third.
+    assert bytes.fromhex("d814046a") in untouched.body and bytes.fromhex("0a02000128") in untouched.body
+    assert bytes.fromhex("f414046a") in chosen.body and bytes.fromhex("0a02000155") in chosen.body
