@@ -1240,7 +1240,7 @@ _MEMBERS = {"dreamview_members": (1, 2, 0, 0, 0, 0, 0, 0, 0, 0)}
                 ("ee 60 01 00", {"dreamview": False}),
             )
         ),
-        ("H8604", "ee 30 03 02 04 f5", {"hdmi_input": 4, "hdmi_connected": 245}),
+        ("H8604", "ee 30 03 02 04 f5", {"hdmi_input": 4, "hdmi_connected": 15}),
         ("H6020", "ee 30 01 00 01", {"power": True}),
         ("H6020", "ee 30 01 01 00", {"power": True}),
         ("H6020", "ee 30 01 00 00", {"power": False}),

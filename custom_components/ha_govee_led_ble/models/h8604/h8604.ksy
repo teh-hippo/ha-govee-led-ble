@@ -1221,9 +1221,9 @@ types:
     seq:
       - id: port
         type: u1
-      - id: reserved
-        type: b4
       - id: connected
+        type: b4
+      - id: reserved
         type: b4
   saturation_reply:
     seq:
@@ -1396,7 +1396,9 @@ types:
       - id: port
         type: u1
       - id: connected
-        type: u1
+        type: b4
+      - id: reserved
+        type: b4
       - id: unknown_tail
         size-eos: true
   light_status_reply:
