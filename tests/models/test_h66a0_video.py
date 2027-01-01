@@ -78,10 +78,13 @@ async def test_hdr_profile_verifies_only_an_active_matching_position(hass, lamp)
             assert lamp.hdr_contrast == bytes([1, position])
             assert lamp.mode[3] == 45
         lamp.ignore_writes = True
-        for reply in (bytes([1, 3]), bytes([0, 4]), bytes([1, 50])):
+        for reply in (bytes([1, 3]), bytes([1, 50])):
             lamp.hdr_contrast = reply
             assert not await device.submit(intent)
             assert not device.state.field("hdr_contrast").confirmed
+        lamp.hdr_contrast = bytes([0, 4])
+        assert await device.submit(intent)
+        assert device.state.reported("hdr_contrast") == 4
     finally:
         await device.link.release()
 
@@ -93,7 +96,8 @@ def test_hdr_and_border_have_independent_unconditional_grants(identity) -> None:
     for read, selector, payload, expected in (
         (Read.BLACK_BORDER, 0x0B, [1], True),
         ("hdr_contrast", 0x11, [1, 3], 3),
-        ("hdr_contrast", 0x11, [0, 3], None),
+        ("hdr_contrast", 0x11, [0, 3], 3),
+        ("hdr_contrast", 0x11, [1, 50], None),
     ):
         assert frames(model, Query(read)) == [frame(0xAA, 0xA9, selector)]
         event = decode(model, frame(0xAA, 0xA9, selector, 0, *payload))

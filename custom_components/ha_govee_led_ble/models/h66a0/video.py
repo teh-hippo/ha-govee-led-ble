@@ -137,8 +137,7 @@ def _display_setting(model: Resolved, reply: Any) -> Mapping[Any, object]:
     if setting != "hdr_contrast":
         return {}
     contrast = reply.payload
-    shown = contrast.enabled and contrast.position in _CONTRAST_POSITIONS
-    return {"hdr_contrast": contrast.position if shown else None}
+    return {"hdr_contrast": contrast.position if contrast.position in _CONTRAST_POSITIONS else None}
 
 
 OWN = OwnProtocol(
