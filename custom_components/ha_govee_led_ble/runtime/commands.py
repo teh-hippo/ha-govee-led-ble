@@ -945,6 +945,10 @@ class Commands:
         confirmed = False
         try:
             confirmed = await self._execute_step(m, op, generations, values)
+        except RejectedError, UnansweredError:
+            if isinstance(op.intent, intents.SegmentColour):
+                await self._show_kept_sections(m)
+            raise
         finally:
             if isinstance(op.intent, intents.SetSceneGroupLayout) and not confirmed and self.link.connected:
                 await self._read_scene_layout()  # what the lamp kept, whether or not it saved
@@ -1061,7 +1065,7 @@ class Commands:
             and Read.PHYSICAL_IC_COUNT in m.reads
         ):
             return await self._install_strings(m, intent, frames, generations)
-        ack_each = isinstance(intent, intents.SetLightCount)
+        calibrating = isinstance(intent, intents.SetLightCount)
         if combined := (
             (isinstance(intent, intents.PartPower) and m.commands.writers.part_mask is not None)
             or (isinstance(intent, intents.SetRegister) and m.register_read(intent.register) == Read.PARTS)
@@ -1078,18 +1082,18 @@ class Commands:
             events = await self._send_step(
                 m,
                 op,
-                ack_each=ack_each,
+                ack_each=calibrating or isinstance(intent, intents.SegmentColour),
                 before_write=partial(self._start_evidence, m, intent, generations),
                 on_ack=(lambda: self._indexed_switch(m, intent, generations, values)) if indexed else None,
             )
         except RejectedError as err:
             # Frame 0 (`start`) refused means calibration mode was never entered.
-            if ack_each and self._exchange.mutation_attempts > attempts + 1 and self.link.connected:
+            if calibrating and self._exchange.mutation_attempts > attempts + 1 and self.link.connected:
                 await self._cancel_light_count(m)
             self.state.withdraw(generations)
             raise err
         except UnansweredError:
-            if ack_each and self._exchange.mutation_attempts > attempts and self.link.connected:
+            if calibrating and self._exchange.mutation_attempts > attempts and self.link.connected:
                 await self._cancel_light_count(m)
             if self._exchange.last_command <= attempts or not any(
                 self.state.requires_fresh_position(key) for key in generations
@@ -1099,7 +1103,7 @@ class Commands:
         except BaseException:
             if self._exchange.last_command <= attempts:
                 self.state.withdraw(generations)
-            if ack_each and self._exchange.mutation_attempts > attempts and self.link.connected:
+            if calibrating and self._exchange.mutation_attempts > attempts and self.link.connected:
                 await self._cancel_light_count(m)
                 self.state.withdraw(generations)
             raise
@@ -1120,9 +1124,16 @@ class Commands:
         confirmed = await self._confirm(m, evidence, generations, expected)
         if evidence == Read.CONFIGURED_STRINGS:
             await self._refresh_configured_segments(confirmed)
-        if ack_each and not confirmed and self.link.connected:
+        if calibrating and not confirmed and self.link.connected:
             await self._cancel_light_count(m)
         return confirmed
+
+    async def _show_kept_sections(self, m: Resolved) -> None:
+        """Read what the lamp kept of a paint that stopped part way, where the link is still there."""
+        if not self.link.connected or Read.SEGMENTS not in m.reads:
+            return
+        with suppress(BleakError, TimeoutError, UnansweredError):
+            await self.read(self._queries(m, Read.SEGMENTS), once=True)
 
     async def _install_strings(
         self,
@@ -1321,7 +1332,8 @@ class Commands:
         if on_ack is None and intents.evidence(m, intent) == ACK:
             on_ack, before_write = before_write, None
         setting = m.setting(intent.register) if isinstance(intent, intents.SetRegister) else None
-        guard_layout = not ack_each and (len(frames) > 1 or policy.build_under_lock(m, intent))
+        guarded = not ack_each or isinstance(intent, intents.SegmentColour)
+        guard_layout = guarded and (len(frames) > 1 or policy.build_under_lock(m, intent))
         events = await self._exchange.send(
             frames,
             m.pacing.reply,
