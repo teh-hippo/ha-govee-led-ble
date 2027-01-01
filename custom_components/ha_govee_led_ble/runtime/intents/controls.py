@@ -3,7 +3,7 @@
 from collections.abc import Iterable, Sequence
 
 from ...models.own_protocol import OwnSetting, Recall
-from ...models.painting import SectionPaint, Sent, one_colour
+from ...models.painting import SectionPaint, Sent, colour_number, message_order, one_colour
 from ...models.product import Part, Resolved, Sections
 from ...models.vocab import (
     DISPLAY_SETTING_READS,
@@ -119,17 +119,24 @@ def _counts_text(counts: Sequence[int]) -> str:
 
 
 def as_sent(m: Resolved, intent: SegmentColour) -> SegmentColour:
-    """Each colour once, as it is sent: a section, or one part of a bulb, picked black takes the lamp's unlit colour,
-    and a section named twice takes the later colour."""
+    """Each colour once, as and in the order it is sent. A section, or one part of a bulb, picked black takes the
+    lamp's unlit colour, and a section named twice takes the later colour."""
     assert m.sections is not None  # the capability needs them
     colours: dict[int, Rgb | BulbColours] = {}
     for segments, colour in intent.groups:
         segment_mask_lsb(segments, m.segments)  # refuses a group that names no section, or one the lamp lacks
         colours.update(dict.fromkeys(segments, _sent(m.sections, colour)))
     groups: dict[Rgb | BulbColours, list[int]] = {}
-    for number, colour in colours.items():
-        groups.setdefault(colour, []).append(number)
-    return SegmentColour(tuple((tuple(numbers), colour) for colour, numbers in groups.items()))
+    for number in sorted(colours):
+        groups.setdefault(colours[number], []).append(number)
+    return SegmentColour(tuple((tuple(groups[colour]), colour) for colour in message_order(groups, _message_number)))
+
+
+def _message_number(colour: Rgb | BulbColours) -> int:
+    match colour:
+        case (int() as red, int() as green, int() as blue):
+            return colour_number((red, green, blue))
+    return 0  # parts of a bulb are not one colour, so stay in section order
 
 
 def _sent(sections: Sections, colour: Rgb | BulbColours) -> Rgb | BulbColours:

@@ -53,19 +53,6 @@ PAINTINGS = {
 }
 
 
-def _upload_entries(packets: list[str]) -> tuple[int, set[tuple[int, tuple[int, ...], tuple[int, ...]]]]:
-    """The upload's kind and, for each colour record, what it says; the order of the records means nothing."""
-    body = b"".join(bytes.fromhex(packet)[2:-1] for packet in packets)
-    kind, count, rest = body[2], body[3], body[4:]
-    entries = set()
-    for _record in range(count):
-        tag, sections, colour, rest = rest[0], rest[1], tuple(rest[2:5]), rest[5:]
-        positions, rest = tuple(rest[:sections]), rest[sections:]
-        entries.add((tag, colour, positions))
-    assert not any(rest)
-    return kind, entries
-
-
 def _resolved() -> Iterator[tuple[str, Resolved]]:
     for sku, product in MODELS.items():
         for protocol in product.protocols or (None,):
@@ -85,6 +72,7 @@ def _everywhere(m: Resolved) -> tuple[int, ...]:
     return tuple(range(1, m.segments + 1))
 
 
+SHOW_UPLOAD = "3305150000000000000000000000000000000023"
 UPLOADS = {
     "H612A": (
         {"lights": 20},
@@ -96,27 +84,24 @@ UPLOADS = {
         ((tuple(range(1, 9)), RED), (tuple(range(9, 16)), BLUE)),
         ("a300010240020008ff0000000102030405060715", "a3ff00070000ff08090a0b0c0d0e0000000000ab"),
     ),
+    "H7020": (
+        {"lights": 20},
+        (((1,), RED), (tuple(range(2, 16)), WARM)),
+        ("a30001024002000effd5a101020304050607086f", "a3ff090a0b0c0d0e0001ff0000000000000000a5"),
+    ),
+    "H705A": (
+        {"lights": 20},
+        (((1,), RED), (tuple(range(2, 6)), WARM)),
+        ("a300010240020004ffd5a1010203040001ff0097", "a3ff00000000000000000000000000000000005c"),
+    ),
 }
-SHOW_UPLOAD = "3305150000000000000000000000000000000023"
 
 
 @pytest.mark.parametrize("sku", UPLOADS)
 def test_every_section_in_several_colours_goes_in_one_upload_then_is_shown(sku) -> None:
     facts, groups, expected = UPLOADS[sku]
     model = resolve_for(MODELS[sku], **facts)
-    *packets, show = [frame.hex() for frame in frames(model, SegmentColour(groups))]
-    assert show == SHOW_UPLOAD
-    assert [packet[:4] for packet in packets] == [packet[:4] for packet in expected]
-    assert _upload_entries(packets) == _upload_entries(list(expected))
-
-
-@pytest.mark.parametrize("sku", ["H7020", "H705A"])
-def test_the_other_upload_lamps_name_each_colour_once(sku) -> None:
-    model = resolve_for(MODELS[sku], lights=20)
-    first, *others = _everywhere(model)
-    *packets, show = [frame.hex() for frame in frames(model, SegmentColour((((first,), RED), (tuple(others), WARM))))]
-    assert show == SHOW_UPLOAD
-    assert _upload_entries(packets) == (0x40, {(0, RED, (0,)), (0, WARM, tuple(range(1, model.segments)))})
+    assert [frame.hex() for frame in frames(model, SegmentColour(groups))] == [*expected, SHOW_UPLOAD]
 
 
 def test_only_the_newer_protocol_of_the_h6076_uploads_its_sections() -> None:
@@ -179,6 +164,25 @@ OWN_FORMS = {
             SHOW_UPLOAD,
         ),
     ),
+    "H7046 several of each kind of record": (
+        "H7046",
+        "1/1",
+        (
+            ((1,), TRI),
+            ((2,), (BLUE, RED, (0, 255, 0))),
+            ((3,), ((0, 255, 0), BLUE, RED)),
+            (tuple(range(4, 12)), WARM),
+            (tuple(range(12, 21)), (255, 141, 11)),
+        ),
+        (
+            "a300010540050301ff00000000ff00ff0000031c",
+            "a3010100ff000000ffff00000203010000ffff5c",
+            "a302000000ff000102080fa0000fa00304050651",
+            "a3030708090a020907d00007d00b0c0d0e0f10bc",
+            "a3ff11121300000000000000000000000000004c",
+            SHOW_UPLOAD,
+        ),
+    ),
     "H60B0": (
         "H60B0",
         "1/2",
@@ -219,11 +223,11 @@ def test_a_lamp_with_its_own_form_paints_every_section_in_it(case) -> None:
 WHITE_FORMS = {
     "H6053": (
         (((1, 2, 3, 4, 5, 6), RED), ((7, 8, 9, 10, 11, 12), (227, 233, 255))),
-        {"33051501ffffff1f40e3e9ffc00f0000000000b8", "33051501ff000000000000003f000000000000e2"},
+        ("33051501ffffff1f40e3e9ffc00f0000000000b8", "33051501ff000000000000003f000000000000e2"),
     ),
     "H6046": (
         (((1, 2, 3, 4, 5), RED), ((6, 7, 8, 9, 10), (255, 109, 0))),
-        {"33051501ff000000000000001f000000000000c2", "33051501ffffff05dcff6d00e003000000000075"},
+        ("33051501ff000000000000001f000000000000c2", "33051501ffffff05dcff6d00e003000000000075"),
     ),
 }
 
@@ -233,8 +237,34 @@ def test_any_white_painted_on_a_bar_lamp_goes_as_a_temperature(sku) -> None:
     groups, expected = WHITE_FORMS[sku]
     model = resolve_for(MODELS[sku], firmware="1.00.20", hardware="1.00.01")
     sent = [frame.hex() for frame in frames(model, SegmentColour(groups))]
-    assert len(sent) == len(expected)
-    assert set(sent) == expected
+    assert sent == list(expected)
+
+
+PER_COLOUR = {
+    "H617A": (
+        (((1, 4, 7, 10, 13), RED), ((2, 5, 8, 11, 14), BLUE), ((3, 6, 9, 12, 15), (0, 255, 0))),
+        [
+            "3305150100ff00000000000024490000000000b0",
+            "33051501ff000000000000004912000000000086",
+            "330515010000ff0000000000922400000000006b",
+        ],
+    ),
+    "H6046": (
+        (((1, 2, 3, 4, 5), BLUE), ((6, 7, 8, 9, 10), RED)),
+        ["330515010000ff00000000001f000000000000c2", "33051501ff00000000000000e00300000000003e"],
+    ),
+    "H6053": (
+        (((1,), BLUE), ((2,), RED)),
+        ["33050d010000ff000000000000000000000000c5", "33050d10ff0000000000000000000000000000d4"],
+    ),
+}
+
+
+@pytest.mark.parametrize("sku", PER_COLOUR)
+def test_the_messages_for_each_colour_keep_the_lamp_s_order(sku) -> None:
+    groups, expected = PER_COLOUR[sku]
+    model = resolve_for(MODELS[sku], firmware="1.00.01" if sku == "H6053" else "1.00.20", hardware="1.00.01")
+    assert [frame.hex() for frame in frames(model, SegmentColour(groups))] == expected
 
 
 def test_a_bulb_of_one_colour_three_times_is_that_colour() -> None:

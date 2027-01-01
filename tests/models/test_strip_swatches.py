@@ -81,8 +81,8 @@ def test_strip_swatches_keep_the_alias_and_selected_sections(sku, protocol, last
     assert frames(model, Colour(cool)) == [frame(bytes.fromhex("33051501ffffff2328d6e1ff" + whole_mask))]
     sections = SegmentColour(((ends, cool), ((3,), white)))
     assert frames(model, sections) == [
-        frame(bytes.fromhex("33051501ffffff2328d6e1ff" + ends_mask)),
         frame(bytes.fromhex("33051501ffffff000000000004")),
+        frame(bytes.fromhex("33051501ffffff2328d6e1ff" + ends_mask)),
     ]
     assert requested_fields(model, sections) == {("colour", 1): 9000, ("colour", last): 9000, ("colour", 3): white}
 

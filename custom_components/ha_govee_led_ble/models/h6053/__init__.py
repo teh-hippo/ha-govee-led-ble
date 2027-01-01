@@ -152,7 +152,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             brightness_reach=as_picked,
             lowest_brightness=None,
             unlit=NO_COLOUR,
-            every_section=via.one_by_one,
+            every_section=via.in_section_order,
         )
     yield spec.actions(
         via.swap_bars(then=(Read.COLOUR_MODE, Read.SEGMENTS), rearranges=True, button=False, confirm_start=False)
