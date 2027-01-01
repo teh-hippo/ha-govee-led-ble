@@ -55,6 +55,7 @@ def scene_route(before_write_interval: float) -> SceneRoute:
             18: FLAT_PALETTE,
             33: FLAT_PALETTE,
             389: FLAT_PALETTE,
+            390: FLAT_PALETTE,  # the reference misreads this palette; turning it is what its control offers
             464: FLAT_PALETTE,
             693: POINT_LAYERS,
         },
