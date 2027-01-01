@@ -164,7 +164,7 @@ types:
             'standard_status::colour_mode::static': static_reply
             'standard_status::colour_mode::scene': scene_reply
             'standard_status::colour_mode::diy': diy_reply
-            'standard_status::colour_mode::music': standard_status::outdoor_music_reply(false, 99)
+            'standard_status::colour_mode::music': standard_status::outdoor_music_reply(false, true, 99)
   upload_body:
     seq:
       - id: header

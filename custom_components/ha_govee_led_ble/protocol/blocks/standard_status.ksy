@@ -223,10 +223,13 @@ types:
           mode_id != selectors::music_mode::candy_crush and mode_id != selectors::music_mode::fusion and
           mode_id != selectors::music_mode::torch and mode_id != selectors::music_mode::shiny_palette
   outdoor_music_reply:
-    doc: Only spectrum includes a style. Combined reports can stop after the programme or sensitivity.
+    doc: Combined reports can stop after the programme or sensitivity.
     params:
       - id: permanent
         type: bool
+      - id: every_style
+        type: bool
+        doc: Every effect carries a style; otherwise only spectrum does.
       - id: max_sensitivity
         type: u1
     seq:
@@ -237,7 +240,7 @@ types:
         if: not _io.eof
       - id: style
         type: u1
-        if: mode_id == 4 and not _io.eof
+        if: (every_style or mode_id == 4) and not _io.eof
       - id: has_fixed_colour
         type: u1
         if: not uploaded and not _io.eof

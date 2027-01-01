@@ -7,7 +7,6 @@ from ...protocol.writers.recolour import LAYERED_SCENE
 from ..catalogue import SceneType
 from ..identity import Advertised, Decision, as_reported, connect_reads, listed_rules
 from ..layered_presets import LayerCounts
-from ..music_replies import described_music
 from ..product import Declaration, Operations, Reports, Specification, Unit, as_picked
 from ..scenes import EVERY_SCENE_OPERATION, SceneColours
 from ..status import EVERY_SECTION, REREAD_EVERYTHING, Addresses, Connection, Pacing, Read
@@ -24,7 +23,7 @@ from ..vocab import (
     white_swatch_sent_as_kelvin,
 )
 from .blank_layer import BLANK_LAYER, FILL_PATTERNS, MOVE_DISTANCE
-from .effects import LAYERS, MUSIC, PALETTE, music_selector
+from .effects import LAYERS, MUSIC, PALETTE, music_reply, music_selector
 from .power import POWER_MEMORY
 from .status import ON_CONNECT
 
@@ -157,7 +156,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         start=via.scene_selector,
         edited_start=via.scene_selector,
     )
-    yield spec.reports(read.music(described_music))
+    yield spec.reports(read.music(music_reply))
     yield spec.music(
         MUSIC,
         music_selector,

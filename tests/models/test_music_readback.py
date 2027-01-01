@@ -76,13 +76,13 @@ def test_panel_music_readback_distinguishes_short_and_styled_replies(sku, protoc
     ("sku", "code", "prefix", "style"),
     [
         ("H61F5", 5, (1,), None),
-        ("H7020", 4, (2, 1), 2),
+        ("H7020", 3, (2, 1), 2),
         ("H7046", 65, (1,), None),
         ("H705A", 5, (1,), None),
         ("H705F", 74, (1,), None),
         ("H66A0", 5, (2, 1), 2),
         ("H70C2", 5, (2, 1), 2),
-        ("H8604", 5, (2, 0, 1), 2),
+        ("H8604", 4, (2, 0, 1), 2),
     ],
 )
 def test_music_colour_changes_without_a_programme_change(sku, code, prefix, style) -> None:
@@ -191,8 +191,16 @@ def test_firmware_1_02_00_strip_music_replies(sku, selector, body, colour, compl
     assert (detail.sensitivity, detail.colour, detail.complete) == (99, colour, complete)
 
 
-def test_h605c_music_always_reports_its_style_and_colour() -> None:
-    for code in (3, 5):
+def test_h605c_music_reports_its_style_and_colour_but_not_with_energetic() -> None:
+    model = resolve_for(MODELS["H605C"], protocol="1/1")
+    energetic = decode(model, frame(0xAA, 5, 0x13, 5, 120, 0, 0))
+    assert isinstance(energetic, Reply) and energetic.inline_music is not None
+    assert (energetic.inline_music.style, energetic.inline_music.colour, energetic.inline_music.complete) == (
+        None,
+        None,
+        False,
+    )
+    for code in (3, 4):
         reply = decode(resolve_for(MODELS["H605C"], protocol="1/1"), frame(0xAA, 5, 0x13, code, 120, 1, 1, 11, 22, 33))
         assert isinstance(reply, Reply) and reply.inline_music is not None
         detail = reply.inline_music

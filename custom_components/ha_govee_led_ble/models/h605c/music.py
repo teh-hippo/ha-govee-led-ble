@@ -6,7 +6,7 @@ from ...protocol.converters import Rgb
 from ...protocol.frame import child, rgb_node, schema_root, serialize_frame
 from .. import music_labels
 from ..music import BY_LAMP
-from ..music_replies import MusicReading, described_music
+from ..music_replies import MusicReading, described_music, sensitivity_alone
 from ..vocab import RED, MusicCode, MusicMode
 
 MUSIC = (
@@ -80,4 +80,6 @@ def selector(mode_id: int, sensitivity: int, *, calm: bool, colour: Rgb | None, 
 
 
 def music_reply(data: Any) -> MusicReading:
-    return described_music(data)
+    """Energetic is sent with nothing but its sensitivity."""
+    reading = described_music(data)
+    return sensitivity_alone(reading) if reading.mode == MusicCode.energetic else reading

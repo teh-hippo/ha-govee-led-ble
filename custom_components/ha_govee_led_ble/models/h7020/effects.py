@@ -1,5 +1,7 @@
 """Music, palette and layered effects for the bulb string."""
 
+from typing import Any
+
 from ...protocol.writers import standard_commands
 from ...protocol.writers.effect_bodies import QuantitySelection, RandomSelection
 from .. import music_labels
@@ -16,6 +18,7 @@ from ..layered_presets import (
     TemplateEditor,
 )
 from ..music import BY_LAMP, MusicCode
+from ..music_replies import MusicReading, described_music, without_style
 from ..vocab import (
     BLUE,
     CYAN,
@@ -309,3 +312,9 @@ def music_selector(mode_id: int, sensitivity: int, *, calm: bool, colour: Rgb | 
     """Only Rhythm sends its style; the others send 0."""
     calm = calm and mode_id == MusicCode.rhythm
     return standard_commands.music_selector(mode_id, sensitivity, calm=calm, colour=colour)
+
+
+def music_reply(data: Any) -> MusicReading:
+    """The style byte of the other effects is the 0 sent with them."""
+    reading = described_music(data)
+    return reading if reading.mode == MusicCode.rhythm else without_style(reading)

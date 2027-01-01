@@ -73,6 +73,18 @@ def zero_is_calm(reading: MusicReading) -> MusicReading:
     return reading if detail is None else replace(reading, detail=replace(detail, zero_is_calm=True))
 
 
+def without_style(reading: MusicReading) -> MusicReading:
+    """The reply's style byte says nothing about the style in force."""
+    detail = reading.detail
+    return reading if detail is None else replace(reading, detail=replace(detail, style=None))
+
+
+def sensitivity_alone(reading: MusicReading) -> MusicReading:
+    """Whatever follows the sensitivity in this reply says nothing about the values in force."""
+    detail = without_style(reading).detail
+    return reading if detail is None else replace(reading, detail=replace(detail, colour=None, complete=False))
+
+
 def described_music(data: Any) -> MusicReading:
     """The lamp's schema names every field."""
     return described(data.mode_body)

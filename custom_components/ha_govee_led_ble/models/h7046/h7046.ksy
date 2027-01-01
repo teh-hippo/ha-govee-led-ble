@@ -257,7 +257,7 @@ types:
           switch-on: mode
           cases:
             'standard_status::colour_mode::static': static_reply(combined)
-            'standard_status::colour_mode::music': standard_status::outdoor_music_reply(false, 99)
+            'standard_status::colour_mode::music': standard_status::outdoor_music_reply(false, false, 99)
             'standard_status::colour_mode::scene': scene_reply
             'standard_status::colour_mode::diy': diy_reply
   static_reply:
