@@ -12,7 +12,7 @@ from ..actions import Action
 from ..own_protocol import OwnProtocol
 from ..status import Read, exactly_one
 from ..video import AreaNames, BlankScreenControl, VideoContract, VideoControl, VideoNames, VideoNumber, VideoSwitch
-from ..vocab import BlankScreenPolicy, SentDelay, VideoSettings
+from ..vocab import BlankScreenPolicy, SensorSpec, SentDelay, VideoSettings
 
 if TYPE_CHECKING:
     from ..product import Resolved
@@ -258,7 +258,21 @@ def _ask(setting: str) -> partial[bytes]:
     return partial(standard_queries.query, "display_setting", setting=setting)
 
 
+def _input_sensor(bit: int) -> SensorSpec:
+    """Whether an input has something plugged in; the inputs are reported together, the first in the highest bit."""
+    return SensorSpec(
+        "hdmi_input",
+        ("connected", "not_connected"),
+        state=lambda _port, inputs: (
+            ("connected" if inputs & bit else "not_connected") if isinstance(inputs, int) else None
+        ),
+        held=("hdmi_connected",),
+        enabled_default=False,
+    )
+
+
 OWN = OwnProtocol(
+    sensors={f"hdmi_{port}": _input_sensor(bit) for port, bit in enumerate((0x8, 0x4, 0x2, 0x1), 1)},
     queries={
         "hdmi_box_light": parts.device_info,
         Read.BLANK_SCREEN: _ask("hdmi_blank_screen"),

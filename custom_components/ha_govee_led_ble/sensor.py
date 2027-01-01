@@ -38,6 +38,7 @@ class GoveeDiagnosticSensor(GoveeEntity, SensorEntity):
         self._read, self._spec = spec.read, spec
         self._attr_translation_key = control
         self._attr_unique_id = f"{self.addr}_{control}"
+        self._attr_entity_registry_enabled_default = spec.enabled_default
         if spec.options:  # a name the lamp reports is free text
             self._attr_device_class = SensorDeviceClass.ENUM
             self._attr_options = list(spec.options)

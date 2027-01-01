@@ -792,6 +792,22 @@
       }
     },
     "sensor": {
+      "hdmi_1": {
+        "name": "HDMI 1",
+        "state": {"connected": "Connected", "not_connected": "Not connected"}
+      },
+      "hdmi_2": {
+        "name": "HDMI 2",
+        "state": {"connected": "Connected", "not_connected": "Not connected"}
+      },
+      "hdmi_3": {
+        "name": "HDMI 3",
+        "state": {"connected": "Connected", "not_connected": "Not connected"}
+      },
+      "hdmi_4": {
+        "name": "HDMI 4",
+        "state": {"connected": "Connected", "not_connected": "Not connected"}
+      },
       "logo": {
         "name": "Logo Effects",
         "state": {"auto": "Auto", "custom": "Custom"}
