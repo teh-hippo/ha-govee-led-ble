@@ -11,6 +11,7 @@ from ..models.authoring import SAME_FAMILIES
 from ..models.layered_presets import LayerLimits
 from ..models.music import NO_MUSIC, Music, MusicMode, MusicParameterSpec, Repeated, passes
 from ..models.product import Resolved
+from ..models.refusals import VideoSettingWhileOn
 from ..models.static_colour import BulbChoices
 from ..models.video import VIDEO_ZONES, BlankScreenControl, Video, VideoControl
 from ..models.vocab import (
@@ -381,12 +382,13 @@ def _video(model: Resolved) -> dict[str, Any] | None:
         "modes": [{"id": mode.slug, "label": mode.label} for mode in model.video.modes],
         "settings": [
             *(_video_setting(model.video, setting) for setting in video_settings(model)),
-            *(_own_video_setting(control) for control in model.video.controls),
+            *(_own_video_setting(model, control) for control in model.video.controls),
         ],
     }
 
 
-def _own_video_setting(control: VideoControl) -> dict[str, Any]:
+def _own_video_setting(model: Resolved, control: VideoControl) -> dict[str, Any]:
+    held = next((r for r in model.refusals if isinstance(r, VideoSettingWhileOn) and r.setting == control.read), None)
     return {
         "id": control.read,
         "label": control.label,
@@ -397,6 +399,7 @@ def _own_video_setting(control: VideoControl) -> dict[str, Any]:
         ],
         "blank_screen_policy": None,
         **({"partial": True} if control.partial else {}),
+        **({"off_while": held.switch, "off_reason": held.message} if held else {}),
     }
 
 

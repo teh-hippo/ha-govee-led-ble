@@ -478,6 +478,8 @@ export interface VideoScalarSetting {
   fields: VideoScalarField[];
   blank_screen_policy: VideoBlankScreenPolicySpec | null;
   partial?: boolean;
+  off_while?: string;
+  off_reason?: string;
 }
 export interface VideoZonesSetting {
   id: string;

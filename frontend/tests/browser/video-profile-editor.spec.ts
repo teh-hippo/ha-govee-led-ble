@@ -159,3 +159,27 @@ test("brightness edits leave unedited zones unset", async ({ page }) => {
     (editor as unknown as GoveeVideoProfileEditor).content?.relative_brightness
   )).toEqual({ left: 70, top: 70, right: 70, bottom: 70 });
 });
+
+test("a held setting is greyed out with its reason until the switch that holds it is off", async ({ page }) => {
+  await page.goto("/tests/browser/fixtures/video-profile-editor.html");
+  await page.evaluate(() => {
+    const editor = document.querySelector<GoveeVideoProfileEditor>("govee-video-profile-editor")!;
+    editor.content = { kind: "video", mode: "movie", sound_effects: true, video_sensitivity: 50 };
+    editor.settings = [
+      { id: "sound_effects", label: "Sound effects", kind: "scalar", blank_screen_policy: null,
+        fields: [{ key: "sound_effects", label: "Sound effects", section: "general",
+          control: { kind: "switch", default: false } }] },
+      { id: "video_sensitivity", label: "Sensitivity", kind: "scalar", blank_screen_policy: null,
+        off_while: "sound_effects", off_reason: "Turn off Sound Effects to change Sensitivity.",
+        fields: [{ key: "video_sensitivity", label: "Sensitivity", section: "image",
+          control: { kind: "number", default: 50, min: 0, max: 100 } }] },
+    ];
+  });
+  const slider = page.getByRole("slider", { name: "Sensitivity" });
+  const reason = page.getByText("Turn off Sound Effects to change Sensitivity.");
+  await expect(slider).toBeDisabled();
+  await expect(reason).toBeVisible();
+  await page.getByLabel("Sound effects", { exact: true }).uncheck();
+  await expect(slider).toBeEnabled();
+  await expect(reason).toHaveCount(0);
+});
