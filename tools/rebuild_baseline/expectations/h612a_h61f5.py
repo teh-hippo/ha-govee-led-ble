@@ -42,8 +42,16 @@ DAY_AND_NIGHT_MIN_PIECE = "master refused day_and_night at one light; the refere
 ZERO_COUNT_AT_FEW_LIGHTS = (
     "The reference sends zero pieces or keys where the light count rounds down to none; master sent one."
 )
+SECTION_NAMED_TWICE = (
+    "Master sent a colour for a section that a later group names again; the reference keeps one colour for each "
+    "section, so only the later one is sent."
+)
 LISTED_PROTOCOL_ONLY = "The reference offers music and DIY only to a lamp reporting its listed protocol."
 FAILURES: tuple[Failure, ...] = (
+    *(
+        (sku, "pact", "=geometry.ic1.segment.color.two_groups", "differs", SECTION_NAMED_TWICE)
+        for sku in ("H612A", "H61E5")
+    ),
     *(
         (
             "H6199",

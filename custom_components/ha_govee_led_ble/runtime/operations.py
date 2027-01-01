@@ -87,9 +87,9 @@ def _requested_fields(m: Resolved, intent: Intent) -> dict[FieldKey, object]:
             return {("colour", n): cmd.kelvin(kelvin)[0] for n in every}
         case intents.SegmentColour() if painted := intents.every_section(m, intent):
             return dict(painted.values)
-        case intents.SegmentColour(groups):
+        case intents.SegmentColour():
             fields: dict[FieldKey, object] = {}
-            for segments, colour in groups:
+            for segments, colour in intents.as_sent(m, intent).groups:
                 for n in segments:
                     if isinstance(colour[0], tuple):
                         fields["colour", n], fields["gradient", n] = colour[0], colour

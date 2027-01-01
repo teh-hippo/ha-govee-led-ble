@@ -119,9 +119,17 @@ def _counts_text(counts: Sequence[int]) -> str:
 
 
 def as_sent(m: Resolved, intent: SegmentColour) -> SegmentColour:
-    """A section, or one part of a bulb, picked black is sent as the lamp's own unlit colour."""
+    """Each colour once, as it is sent: a section, or one part of a bulb, picked black takes the lamp's unlit colour,
+    and a section named twice takes the later colour."""
     assert m.sections is not None  # the capability needs them
-    return SegmentColour(tuple((segments, _sent(m.sections, colour)) for segments, colour in intent.groups))
+    colours: dict[int, Rgb | BulbColours] = {}
+    for segments, colour in intent.groups:
+        segment_mask_lsb(segments, m.segments)  # refuses a group that names no section, or one the lamp lacks
+        colours.update(dict.fromkeys(segments, _sent(m.sections, colour)))
+    groups: dict[Rgb | BulbColours, list[int]] = {}
+    for number, colour in colours.items():
+        groups.setdefault(colour, []).append(number)
+    return SegmentColour(tuple((tuple(numbers), colour) for colour, numbers in groups.items()))
 
 
 def _sent(sections: Sections, colour: Rgb | BulbColours) -> Rgb | BulbColours:
@@ -140,9 +148,7 @@ def every_section(m: Resolved, intent: SegmentColour) -> Sent | None:
     """What a paint of every section in two or more colours sends, where the lamp sends them together."""
     if m.sections is None:
         return None
-    colours: dict[int, SectionPaint] = {}
-    for segments, colour in as_sent(m, intent).groups:
-        colours.update(dict.fromkeys(segments, colour))  # a section named twice takes the later colour
+    colours = {number: colour for segments, colour in as_sent(m, intent).groups for number in segments}
     every = range(1, m.segments + 1)
     if colours.keys() != set(every) or len(set(map(_evened, colours.values()))) == 1:
         return None
