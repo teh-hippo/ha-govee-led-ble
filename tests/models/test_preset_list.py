@@ -298,7 +298,7 @@ def test_the_h60b0_button_keeps_only_whites_from_2700_to_6500() -> None:
 def test_old_scenes_over_the_limit_leave_room_for_another_white(sku: str) -> None:
     model = resolve_for(MODELS[sku], protocol="1/1")
     presets = model.device_presets
-    assert presets is not None
+    assert presets is not None and model.scenes is not None
     names = [name for name, scene in model.scenes.by_name.items() if model.scenes.accepts(scene)]
     current: tuple[LampPreset, ...] = ()
     for name in names[:6]:
