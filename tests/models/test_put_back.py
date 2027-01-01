@@ -15,9 +15,10 @@ from custom_components.ha_govee_led_ble.models.vocab import VideoSetting
 from custom_components.ha_govee_led_ble.protocol.writers import standard_commands
 from custom_components.ha_govee_led_ble.runtime import intents
 from custom_components.ha_govee_led_ble.runtime.status import FieldKey, Reply, decode
-from tests.fake_lamp import Lamp, lamp_for, parse, schema_root
+from tests.fake_lamp import lamp_for, parse, schema_root
 from tests.frames import frame
 from tests.identified import resolve_for
+from tests.models.simulated import SIMULATED
 
 RED = (255, 0, 0)
 SHIPPED = tuple(MODELS)  # before a test registers its own lamps
@@ -183,7 +184,7 @@ async def test_a_section_level_reported_as_zero_is_shown_and_put_back_as_full(ha
 
 
 def test_the_fake_lamp_refuses_levels_of_the_kind_it_does_not_take() -> None:
-    numbered = Lamp(lamp_for("H1771"))
+    numbered = SIMULATED["H1771"](lamp_for("H1771"))
     plain_levels = standard_commands.section_levels([100] * 15, group=None)
     with pytest.raises(AssertionError, match="group number"):
         numbered.apply_command(parse(schema_root(numbered.speaks.model.schema).Write, plain_levels).body, plain_levels)
