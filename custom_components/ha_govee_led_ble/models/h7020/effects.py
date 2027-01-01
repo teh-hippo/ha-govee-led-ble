@@ -1,5 +1,6 @@
 """Music, palette and layered effects for the bulb string."""
 
+from ...protocol.writers import standard_commands
 from ...protocol.writers.effect_bodies import QuantitySelection, RandomSelection
 from .. import music_labels
 from ..authoring import SAME_FAMILIES
@@ -302,3 +303,9 @@ MUSIC = (
         starts=BY_LAMP,
     ),
 )
+
+
+def music_selector(mode_id: int, sensitivity: int, *, calm: bool, colour: Rgb | None) -> bytes:
+    """Only Rhythm sends its style; the others send 0."""
+    calm = calm and mode_id == MusicCode.rhythm
+    return standard_commands.music_selector(mode_id, sensitivity, calm=calm, colour=colour)

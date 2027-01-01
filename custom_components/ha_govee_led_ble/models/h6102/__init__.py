@@ -31,12 +31,16 @@ from ..status import (
     Read,
 )
 from ..vocab import (
+    EVERY_EFFECT,
     NO_COLOUR,
+    NO_EFFECT,
     RED,
     RGB_WHITE,
+    CarryOver,
     KelvinRange,
     PaletteSpec,
     Register,
+    Repeated,
     Span,
     StaticColour,
     SwitchSpec,
@@ -342,13 +346,17 @@ def _own_editors(unit: Unit, spec: Specification, via: Operations, *, confirm: O
         PLAIN_MUSIC,
         retained_selector,
         sensitivity=Span(0, 99, 99),
-        kept_sensitivity=0,
         confirm=confirm,
-        keeps_choices=False,
-        keeps_colour=False,
         start_mode="energetic",
         upload_reply="status",
         before_write_interval=0.0,
+        carry=CarryOver(
+            sensitivity=Repeated(0),
+            style=NO_EFFECT,
+            colour_mode=NO_EFFECT,
+            colour=EVERY_EFFECT,
+            colour_under_automatic=False,
+        ),
     )
     palettes = (
         unit.menu.palettes(PALETTE, combined=True)
@@ -408,11 +416,19 @@ def _editors(
         sensitivity=Span(0, 99, 99),
         before_write_interval=0.3 if unit.hardware_1x and not ten and fw.at_least("1.07.00") else 0.0,
         confirm=Reports.mode,
-        kept_sensitivity=None,
-        keeps_choices=False,
-        keeps_colour=False,
         start_mode="energetic",
         upload_reply="status",
+        carry=CarryOver(
+            sensitivity=True, style=NO_EFFECT, colour_mode=NO_EFFECT, colour=NO_EFFECT, colour_under_automatic=False
+        )
+        if uploaded_music
+        else CarryOver(
+            sensitivity=True,
+            style=EVERY_EFFECT,
+            colour_mode=EVERY_EFFECT,
+            colour=EVERY_EFFECT,
+            colour_under_automatic=False,
+        ),
     )
     yield spec.design(
         unit.menu.palettes(DEVICE_PAGE_PALETTE, combined=True),

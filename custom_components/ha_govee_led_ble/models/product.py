@@ -53,7 +53,7 @@ from .identity import (
 from .lamp_presets import DevicePresets
 from .layered_presets import LayerLimits
 from .light_routes import bind_commands
-from .music import Span, bind_music
+from .music import CarryOver, Span, bind_music
 from .music_replies import ReadMusic
 from .own_protocol import OwnProtocol
 from .preset_list import no_sound, paged_presets, preset_list
@@ -418,9 +418,7 @@ class Music:
     sensitivity: Span = field(kw_only=True)  # an effect starts here when no level is asked for
     start_mode: str = field(kw_only=True)  # the effect Studio starts a new design with
     confirm: Observation = field(kw_only=True)
-    kept_sensitivity: int | None = field(kw_only=True)
-    keeps_choices: bool = field(kw_only=True)
-    keeps_colour: bool = field(kw_only=True)
+    carry: CarryOver = field(kw_only=True)
     upload_reply: LayeredReply | None = field(kw_only=True)  # an effect upload's acknowledgement; None: none uploads
     before_write_interval: float = field(kw_only=True)  # seconds before each write of a music request
 

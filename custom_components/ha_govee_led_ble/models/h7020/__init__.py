@@ -12,9 +12,11 @@ from ..product import Declaration, Operations, Reports, Specification, Unit, as_
 from ..scenes import EVERY_SCENE_OPERATION, SceneColours
 from ..status import EVERY_SECTION, REREAD_EVERYTHING, Addresses, Connection, Pacing, Read
 from ..vocab import (
+    EVERY_EFFECT,
     NO_COLOUR,
     RED,
     RGB_WHITE,
+    CarryOver,
     Span,
     colour_from_section_pages,
     send_section_rgb_and_kelvin,
@@ -22,7 +24,7 @@ from ..vocab import (
     white_swatch_sent_as_kelvin,
 )
 from .blank_layer import BLANK_LAYER, FILL_PATTERNS, MOVE_DISTANCE
-from .effects import LAYERS, MUSIC, PALETTE
+from .effects import LAYERS, MUSIC, PALETTE, music_selector
 from .power import POWER_MEMORY
 from .status import ON_CONNECT
 
@@ -158,15 +160,19 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.reports(read.music(described_music))
     yield spec.music(
         MUSIC,
-        via.music,
+        music_selector,
         sensitivity=Span(0, 99, 99),
         confirm=read.mode,
-        kept_sensitivity=None,
-        keeps_choices=False,
-        keeps_colour=False,
         start_mode="energetic",
         upload_reply=None,
         before_write_interval=0.0,
+        carry=CarryOver(
+            sensitivity=True,
+            style=EVERY_EFFECT,
+            colour_mode=EVERY_EFFECT,
+            colour=EVERY_EFFECT,
+            colour_under_automatic=False,
+        ),
     )
     yield spec.design(
         unit.menu.palettes(PALETTE, combined=True),

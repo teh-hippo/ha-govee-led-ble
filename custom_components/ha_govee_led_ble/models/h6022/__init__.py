@@ -7,7 +7,9 @@ from ..music_replies import described_music
 from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..status import EVERY_SECTION, REREAD_EVERYTHING, Addresses, Connection, Pacing, Read
 from ..vocab import (
+    NO_EFFECT,
     RED,
+    CarryOver,
     Register,
     Span,
     SwitchSpec,
@@ -96,13 +98,13 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         MUSIC,
         sensitivity=Span(0, 99, 99),
         confirm=read.mode,
-        kept_sensitivity=None,
-        keeps_choices=False,
-        keeps_colour=False,
         start_mode="energetic",
         start=None,
         upload_reply="status",
         before_write_interval=0.0,
+        carry=CarryOver(
+            sensitivity=True, style=NO_EFFECT, colour_mode=NO_EFFECT, colour=NO_EFFECT, colour_under_automatic=False
+        ),
     )
     yield spec.design(
         unit.menu.drawing(editor=DRAWING),

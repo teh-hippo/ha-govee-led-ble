@@ -6,7 +6,7 @@ from dataclasses import replace
 from pathlib import Path
 
 from custom_components.ha_govee_led_ble.models.layered_presets import LayerCounts
-from custom_components.ha_govee_led_ble.models.music import Span
+from custom_components.ha_govee_led_ble.models.music import NO_EFFECT, CarryOver, Span
 from custom_components.ha_govee_led_ble.models.music_replies import described_music
 from custom_components.ha_govee_led_ble.models.product import (
     Declaration,
@@ -103,9 +103,13 @@ def describe(
         via.music,
         sensitivity=Span(0, 99, 99),
         confirm=read.mode,
-        kept_sensitivity=None,
-        keeps_choices=False,
-        keeps_colour=False,
+        carry=CarryOver(
+            sensitivity=False,
+            style=NO_EFFECT,
+            colour_mode=NO_EFFECT,
+            colour=NO_EFFECT,
+            colour_under_automatic=False,
+        ),
         start_mode="energetic",
         upload_reply="status",
         before_write_interval=0.0,

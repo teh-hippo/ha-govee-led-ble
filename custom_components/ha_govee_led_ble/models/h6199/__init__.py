@@ -13,9 +13,11 @@ from ..scenes import ALL_LAYERED_OPERATIONS, ANY_FORMAT, SceneColours
 from ..status import EVERY_SECTION, REREAD_EVERYTHING, Addresses, Connection, Pacing, Read
 from ..vocab import (
     ACK,
+    EVERY_EFFECT,
     NO_COLOUR,
     RED,
     RGB_WHITE,
+    CarryOver,
     Register,
     SelectSpec,
     SensorSpec,
@@ -223,13 +225,17 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         PROTOCOL_1_1_MUSIC if protocol_1_1 else STANDARD_MUSIC,
         reversed_rhythm_style_selector if protocol_1_1 else via.music,
         sensitivity=Span(0, 99, 99),
-        keeps_choices=not protocol_1_1,
         confirm=read.mode,
-        kept_sensitivity=None,
-        keeps_colour=False,
         start_mode="energetic",
         upload_reply=None,
         before_write_interval=0.0,
+        carry=CarryOver(
+            sensitivity=True,
+            style=EVERY_EFFECT,
+            colour_mode=EVERY_EFFECT,
+            colour=EVERY_EFFECT,
+            colour_under_automatic=False,
+        ),
     )
     yield from _describe_video(unit, spec, via, read, protocol_1_1, uploads_scenes_and_plays_video_sound)
     unread = (fw.value or 0) <= 0 or (hw.value or 0) <= 0  # as in the reference, a version not above 0 is unknown

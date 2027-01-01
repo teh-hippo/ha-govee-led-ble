@@ -15,8 +15,10 @@ from ..status import EVERY_SECTION, REREAD_EVERYTHING, Addresses, Connection, Pa
 from ..vocab import (
     ACK,
     NO_COLOUR,
+    NO_EFFECT,
     RED,
     RGB_WHITE,
+    CarryOver,
     Register,
     SelectSpec,
     Span,
@@ -203,13 +205,13 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         MUSIC,
         sensitivity=Span(0, 99, 99),
         confirm=read.mode,
-        kept_sensitivity=None,
-        keeps_choices=False,
-        keeps_colour=False,
         start_mode="energetic",
         start=None,
         upload_reply="status",
         before_write_interval=0.0,
+        carry=CarryOver(
+            sensitivity=True, style=NO_EFFECT, colour_mode=NO_EFFECT, colour=NO_EFFECT, colour_under_automatic=False
+        ),
     )
     yield spec.sync(
         via.music_group,

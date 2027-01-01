@@ -9,7 +9,7 @@ from ..effects.native import content as native_content
 from ..effects.templates import native_template_id
 from ..models.authoring import SAME_FAMILIES
 from ..models.layered_presets import LayerLimits
-from ..models.music import NO_MUSIC, MusicMode, MusicParameterSpec
+from ..models.music import NO_MUSIC, Music, MusicMode, MusicParameterSpec, Repeated, passes
 from ..models.product import Resolved
 from ..models.static_colour import BulbChoices
 from ..models.video import VIDEO_ZONES, BlankScreenControl, Video, VideoControl
@@ -304,10 +304,23 @@ def _music(model: Resolved) -> dict[str, Any] | None:
         "start_mode": model.music.start_mode,
         "settings": {mode.slug: _music_settings(mode) for mode in model.music.modes},
         "sensitivity_min": model.music.sensitivity_max
-        if model.music.kept_sensitivity is not None
+        if isinstance(model.music.carry.sensitivity, Repeated)
         else model.music.sensitivity_min,
         "sensitivity_max": model.music.sensitivity_max,
         "sensitivity_start": model.music.sensitivity_start,
+        "carry": _carry(model.music),
+    }
+
+
+def _carry(music: Music) -> dict[str, Any]:
+    carry = music.carry
+    slugs = [mode.slug for mode in music.modes]
+    return {
+        "sensitivity": carry.sensitivity is not False,
+        **{
+            name: [slug for slug in slugs if passes(among, slug)]
+            for name, among in (("style", carry.style), ("colour_mode", carry.colour_mode), ("colour", carry.colour))
+        },
     }
 
 

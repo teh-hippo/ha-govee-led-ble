@@ -6,7 +6,7 @@ from ...protocol.converters import Rgb
 from ...protocol.frame import child, rgb_node, schema_root, serialize_frame
 from .. import music_labels
 from ..music import BY_LAMP
-from ..music_replies import MusicReading, described_music, keeping_choices
+from ..music_replies import MusicReading, described_music
 from ..vocab import RED, MusicCode, MusicMode
 
 MUSIC = (
@@ -75,10 +75,9 @@ def selector(mode_id: int, sensitivity: int, *, calm: bool, colour: Rgb | None, 
     if music.has_inline_style:
         music.style = int(calm)
         music.has_fixed_colour = int(colour is not None)
-        colourless = mode_id == MusicCode.energetic  # it has no colour to keep
-        music.rgb = rgb_node(music, colour or ((0, 0, 0) if colourless else kept_colour))
+        music.rgb = rgb_node(music, colour or kept_colour)
     return serialize_frame(root)
 
 
 def music_reply(data: Any) -> MusicReading:
-    return keeping_choices(described_music(data), colour=True)
+    return described_music(data)

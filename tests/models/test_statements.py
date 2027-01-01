@@ -15,6 +15,7 @@ from custom_components.ha_govee_led_ble.models.h6093 import projection
 from custom_components.ha_govee_led_ble.models.music import (
     MusicMode,
     MusicParameterSpec,
+    Repeated,
     check_music_palette,
 )
 from custom_components.ha_govee_led_ble.models.preset_list import paged_presets, preset_list
@@ -94,7 +95,7 @@ def test_a_lamps_music_states_a_start_it_offers() -> None:
     with pytest.raises(ValueError, match="starting music sensitivity"):
         replace(music, sensitivity_start=music.sensitivity_max + 1)
     with pytest.raises(ValueError, match="fit in a byte"):
-        replace(music, kept_sensitivity=256)
+        Repeated(256)
 
 
 def _with_reports(model: Resolved, **changed: Observation | None) -> Resolved:

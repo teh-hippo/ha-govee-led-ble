@@ -12,9 +12,11 @@ from ..scenes import ALL_LAYERED_OPERATIONS, ANY_FORMAT, SceneColours
 from ..status import EVERY_SECTION, REREAD_EVERYTHING, Addresses, Connection, Pacing, Read
 from ..vocab import (
     ACK,
+    EVERY_EFFECT,
     NO_COLOUR,
     RED,
     RGB_WHITE,
+    CarryOver,
     Register,
     SensorSpec,
     Slider,
@@ -174,13 +176,17 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         MUSIC,
         selector,
         sensitivity=Span(0, 99, 99),
-        keeps_choices=True,
         confirm=read.mode,
-        kept_sensitivity=None,
-        keeps_colour=False,
         start_mode="energetic",
         upload_reply=None,
         before_write_interval=0.0,
+        carry=CarryOver(
+            sensitivity=True,
+            style=EVERY_EFFECT,
+            colour_mode=EVERY_EFFECT,
+            colour=EVERY_EFFECT,
+            colour_under_automatic=True,
+        ),
     )
     yield spec.video(
         (("movie", "Movie"), ("game", "Game")),

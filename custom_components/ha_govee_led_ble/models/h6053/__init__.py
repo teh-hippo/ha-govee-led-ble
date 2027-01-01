@@ -13,9 +13,11 @@ from ..status import EVERY_SECTION, REREAD_EVERYTHING, Addresses, Clock, Connect
 from ..vocab import (
     ACK,
     NO_COLOUR,
+    NO_EFFECT,
     RED,
     RGB_WHITE,
     BarColours,
+    CarryOver,
     PolledRead,
     Span,
 )
@@ -26,6 +28,8 @@ from .effects import PALETTE
 from .music import both_bars_selector, music, protocol_1_1_selector
 
 DIY_SLOTS = (1, 240)
+
+_BAR_EFFECTS = frozenset({"energetic", "rhythm", "impact", "spray"})
 
 hardware = as_reported
 protocols = ("1/1", "2/1")
@@ -192,13 +196,17 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         music(palette_modes=unit.firmware.at_least("1.08.00"), protocol_1_1=protocol_1_1),
         protocol_1_1_selector if protocol_1_1 else both_bars_selector,
         sensitivity=Span(0, 99, 99),
-        keeps_colour=True,
         confirm=read.mode,
-        kept_sensitivity=None,
-        keeps_choices=False,
         start_mode="energetic",
         upload_reply="status",
         before_write_interval=0.0,
+        carry=CarryOver(
+            sensitivity=True,
+            style=NO_EFFECT,
+            colour_mode=_BAR_EFFECTS,
+            colour=_BAR_EFFECTS,
+            colour_under_automatic=False,
+        ),
     )
     yield spec.sync(
         via.music_group,
@@ -237,7 +245,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield spec.reports(
         read.switch_mask,
         read.mode,
-        read.music(BarColours(black_left=RED)),
+        read.music(BarColours(unlit=RED)),
         read.on_connect(Read.POWER, Read.BRIGHTNESS, Read.COLOUR_MODE, Read.PARTS, *pages),
         read.polled(
             every_poll=(),

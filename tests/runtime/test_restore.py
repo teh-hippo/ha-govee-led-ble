@@ -109,7 +109,7 @@ def test_direct_and_music_power_follow_the_resolved_writer() -> None:
 def test_inline_music_detail_belongs_to_one_mode_observation_and_resolved_identity() -> None:
     model = SECTIONS
     state = DeviceState(lambda: model, section_pages_report_static_appearance_in_any_mode=False)
-    observed = InlineMusicObservation(37, RED, complete=True, style=0)
+    observed = InlineMusicObservation(37, RED, complete=True, style=0, zero_is_calm=False, forgets_colour=False)
     mode = {"mode": ("music", 0)}
     state.observe(mode, observed)
     state.observe({"brightness": 60})

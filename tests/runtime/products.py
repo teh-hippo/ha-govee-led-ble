@@ -4,7 +4,7 @@ from dataclasses import replace
 from functools import partial
 from typing import Any
 
-from custom_components.ha_govee_led_ble.models.music import Span
+from custom_components.ha_govee_led_ble.models.music import NO_EFFECT, CarryOver, Span
 from custom_components.ha_govee_led_ble.models.music_replies import style_by_flag
 from custom_components.ha_govee_led_ble.models.product import Product, as_picked
 from custom_components.ha_govee_led_ble.models.static_colour import (
@@ -50,9 +50,13 @@ def _pair(unit, spec, via, read, *, size=2, grouped=False, page=3, music_only=Fa
         _PAIR_MUSIC.start,
         sensitivity=Span(0, 99, 99),
         confirm=read.ack if music_only else None,
-        kept_sensitivity=None,
-        keeps_choices=False,
-        keeps_colour=False,
+        carry=CarryOver(
+            sensitivity=False,
+            style=NO_EFFECT,
+            colour_mode=NO_EFFECT,
+            colour=NO_EFFECT,
+            colour_under_automatic=False,
+        ),
         start_mode="energetic",
         upload_reply=None,
         before_write_interval=0.0,
