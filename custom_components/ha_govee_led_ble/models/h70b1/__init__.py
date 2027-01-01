@@ -1,4 +1,8 @@
-"""H70B1 RGBIC Curtain Lights."""
+"""H70B1 RGBIC Curtain Lights.
+
+Not offered: joining several curtains. Only Govee's cloud knows which are joined, so use the Govee app.
+Not offered: built-in GIFs. We don't distribute them, so upload your own.
+"""
 
 from collections.abc import Iterator
 

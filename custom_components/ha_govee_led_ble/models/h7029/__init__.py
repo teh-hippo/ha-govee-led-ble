@@ -1,4 +1,7 @@
-"""H7029 outdoor bulb strings."""
+"""H7029 outdoor bulb strings.
+
+A reported single bulb is laid out as 8: 1 is the factory value, which the reference replaces on adding the lamp.
+"""
 
 from collections.abc import Iterator
 

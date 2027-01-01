@@ -1,4 +1,7 @@
-"""H61E5 RGBIC COB Strip Light Pro."""
+"""H61E5 RGBIC COB Strip Light Pro.
+
+Not offered: choosing what a music group plays. Only Govee's cloud has the list, so use the Govee app.
+"""
 
 from collections.abc import Iterator
 

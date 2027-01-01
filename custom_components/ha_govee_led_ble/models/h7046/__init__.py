@@ -1,4 +1,7 @@
-"""H7046 Outdoor Chromatic String Lights."""
+"""H7046 Outdoor Chromatic String Lights.
+
+Uploads use 20-byte messages. The reference can send bigger ones, which only saves time.
+"""
 
 from collections.abc import Iterator
 
