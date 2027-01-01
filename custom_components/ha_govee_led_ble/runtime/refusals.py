@@ -31,8 +31,7 @@ def _changed(intent: intents.Intent) -> set[int]:
 
 def _refused(m: Resolved, rule: Refusal, intent: intents.Intent, shown: Callable[[FieldKey], object]) -> bool:
     match rule, intent:
-        case SectionLevelOnWhite(refuses=refuses), intents.SegmentBrightness(segments):
-            assert m.sections is not None
+        case SectionLevelOnWhite(refuses=refuses), intents.SegmentBrightness(segments) if m.sections and m.segments:
             every = [white_shown(shown(("colour", n))) for n in range(1, m.segments + 1)]
             return refuses([every[n - 1] for n in segments if 0 < n <= len(every)], every)
         case SectionsOfPartOff(sections=sections), _:
@@ -57,4 +56,5 @@ def allow(m: Resolved, changes: Sequence[intents.Intent], shown: Callable[[Field
         for rule in m.refusals:
             if _refused(m, rule, intent, lambda key: left[key] if key in left else shown(key)):
                 raise BlockedError(rule.message)
-        left.update(operations.requested_fields(m, intent))
+        if isinstance(intent, intents.PartPower | intents.SegmentColour | intents.SegmentColourTemp):
+            left.update(operations.requested_fields(m, intent))  # what a later change in the same action meets
