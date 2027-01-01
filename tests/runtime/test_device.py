@@ -2173,18 +2173,40 @@ async def test_the_link_survives_a_late_or_missing_acknowledgement(hass, lamp, a
     await device.link.release()
 
 
+@pytest.mark.parametrize("lamp", ["H60B0"], indirect=True)
 async def test_a_late_ack_between_frames_of_one_kind_does_not_abort_the_command(hass, lamp) -> None:
-    device = heard(Device(hass, ADDRESS, SLOW))
+    device = heard(Device(hass, ADDRESS, paced(lamp.speaks.model.product, SLOW.pacing)))
+    device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
     await device.refresh()
     before = len(lamp.written)
     lamp.ack_delay[Domain.colour_mode] = SLOW.pacing.reply * 1.5
 
-    await device.submit(SegmentColour((((1,), (255, 0, 0)), ((2,), (0, 0, 255)))))
+    await device.submit(SegmentColourTemp((1, 9), 3000))
 
     assert sum(data[:2] == bytes((COMMAND_PREFIX, Domain.colour_mode)) for data in lamp.written[before:]) == 2
     assert len(lamp.clients) == 1
     await asyncio.sleep(SLOW.pacing.reply * 2)  # the last acknowledgement arrives
     await device.link.release()
+
+
+@pytest.mark.parametrize(
+    ("answer", "error"), [("refused", RejectedError), ("unanswered", UnansweredError)], ids=["refused", "unanswered"]
+)
+async def test_painting_stops_at_the_first_message_the_lamp_does_not_take(device, lamp, answer, error) -> None:
+    await device.refresh()
+    before = len(lamp.written)
+    blue = bytes((0, 0, 255))
+    lamp.declines = lambda data: answer if data[4:7] == blue else None
+    painted = SegmentColour((((1,), (255, 0, 0)), ((2,), (0, 0, 255)), ((3,), (0, 255, 0))))
+
+    with pytest.raises(error):
+        await device.submit(painted)
+
+    written = lamp.written[before:]
+    assert [data[4:7] for data in written if data[0] == COMMAND_PREFIX] == [bytes((255, 0, 0)), blue]
+    assert any(data[:2] == bytes((QUERY_PREFIX, Domain.segments)) for data in written)
+    assert device.state.field(("colour", 1)).observed == (255, 0, 0)
+    assert device.state.field(("colour", 2)).requested is None
 
 
 async def test_a_late_read_reply_cannot_answer_the_next_poll(hass, lamp, monkeypatch) -> None:

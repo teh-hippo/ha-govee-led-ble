@@ -238,6 +238,8 @@ class Lamp:
     """Scriptable faults: delayed or dropped replies, ignored writes and failing GATT calls."""
 
     logo = bytes(5)
+    # How it answers a command it does not take; None takes it.
+    declines: Callable[[bytes], Literal["refused", "unanswered"] | None] | None = None
     first_part = 0  # the number of its first part
     upload_ack_prefix = 0
     upload_ack_delay = 0.0  # seconds before a finished byte-index upload is answered
@@ -422,6 +424,8 @@ class Lamp:
                 client.notify(frame(COUNTED_UPLOAD_PREFIX, COUNTED_UPLOAD_COMMAND, self.uploads == "refused"))
             return
         if write.header == COMMAND_PREFIX:
+            if self._declined(client, data, write.body.opcode):
+                return
             if _named(write.body.opcode) == "low_blue_light" and self.refuse_low_blue_light:
                 client.notify(frame(COMMAND_PREFIX, write.body.opcode, 1))
                 return
@@ -452,6 +456,12 @@ class Lamp:
                 client.notify(frame(REPORT_PREFIX, *LIGHT_STATUS, self.power, *self.parts))
             return
         self._handle_query(client, write.body)
+
+    def _declined(self, client: FakeClient, data: bytes, opcode: Any) -> bool:
+        declined = self.declines(data) if self.declines else None
+        if declined == "refused":
+            client.notify(frame(COMMAND_PREFIX, opcode, 1))
+        return declined is not None
 
     def _handle_query(self, client: FakeClient, query: Any) -> None:
         domain = query.domain
