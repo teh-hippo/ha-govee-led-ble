@@ -15,6 +15,16 @@ meta:
     - ../../protocol/blocks/effect_bodies
     - ../../protocol/blocks/dreamview_module
 doc: A slim floor lamp that casts multicoloured light onto a wall.
+enums:
+  command_op:
+    0x01: power
+    0x04: brightness
+    0x05: multi
+    0x60: dreamview_module
+    0xa3: gradual
+    0xa4: remote_pairing
+    0xa6: leave_remote_pairing
+    0xba: low_blue_light
 types:
   write:
     seq:
@@ -59,26 +69,30 @@ types:
     seq:
       - id: opcode
         type: u1
-        enum: standard_commands::command_op
+        enum: command_op
         valid:
           any-of:
-            - standard_commands::command_op::power
-            - standard_commands::command_op::brightness
-            - standard_commands::command_op::multi
-            - standard_commands::command_op::gradual
-            - standard_commands::command_op::low_blue_light
-            - standard_commands::command_op::dreamview_module
+            - command_op::power
+            - command_op::brightness
+            - command_op::multi
+            - command_op::gradual
+            - command_op::low_blue_light
+            - command_op::dreamview_module
+            - command_op::remote_pairing
+            - command_op::leave_remote_pairing
       - id: body
         size: 17
         type:
           switch-on: opcode
           cases:
-            'standard_commands::command_op::power': power_cmd
-            'standard_commands::command_op::brightness': brightness_cmd
-            'standard_commands::command_op::multi': multi
-            'standard_commands::command_op::low_blue_light': set_body
-            'standard_commands::command_op::gradual': flag_cmd
-            'standard_commands::command_op::dreamview_module': music_group_command
+            'command_op::power': power_cmd
+            'command_op::brightness': brightness_cmd
+            'command_op::multi': multi
+            'command_op::low_blue_light': set_body
+            'command_op::gradual': flag_cmd
+            'command_op::dreamview_module': music_group_command
+            'command_op::remote_pairing': flag_cmd
+            'command_op::leave_remote_pairing': zero_body
   multi:
     seq:
       - id: sub
@@ -217,6 +231,7 @@ types:
             - standard_queries::domain::firmware
             - standard_queries::domain::hardware
             - standard_queries::domain::gradual
+            - standard_queries::domain::remote_pairing
             - standard_queries::domain::low_blue_light
             - standard_queries::domain::segments
             - standard_queries::domain::colour_segments
@@ -233,6 +248,7 @@ types:
             'standard_queries::domain::hardware': hardware_query_body
             'standard_queries::domain::low_blue_light': query_body
             'standard_queries::domain::gradual': zero_body
+            'standard_queries::domain::remote_pairing': zero_body
             'standard_queries::domain::colour_segments': segment_query_body(3)
             'standard_queries::domain::segments': segment_query_body(3)
             'standard_queries::domain::dreamview_module': music_group_query
@@ -254,6 +270,7 @@ types:
             - standard_status::domain::firmware
             - standard_status::domain::hardware
             - standard_status::domain::gradual
+            - standard_status::domain::remote_pairing
             - standard_status::domain::low_blue_light
             - standard_status::domain::segments
             - standard_status::domain::colour_segments
@@ -270,6 +287,7 @@ types:
             'standard_status::domain::hardware': hardware_version_reply
             'standard_status::domain::low_blue_light': low_blue_light_reply
             'standard_status::domain::gradual': flag_reply
+            'standard_status::domain::remote_pairing': flag_reply
             'standard_status::domain::colour_segments': colour_segment_page_reply(segment_count, segment_group_size)
             'standard_status::domain::segments': segment_page_reply(segment_count, segment_group_size)
             'standard_status::domain::dreamview_module': music_group_reply
@@ -1120,6 +1138,7 @@ types:
             - lamp_reports::report::brightness
             - lamp_reports::report::detail
             - lamp_reports::report::dreamview
+            - lamp_reports::report::remote_pairing
       - id: body
         size-eos: true
         type:
@@ -1128,6 +1147,7 @@ types:
             'lamp_reports::report::brightness': lamp_reports_brightness_reply
             'lamp_reports::report::detail': detail_reply
             'lamp_reports::report::dreamview': music_group_report
+            'lamp_reports::report::remote_pairing': flag_reply
   lamp_reports_brightness_reply:
     seq:
       - id: value

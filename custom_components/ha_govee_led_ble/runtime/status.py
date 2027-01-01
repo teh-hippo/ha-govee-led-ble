@@ -145,6 +145,9 @@ def _decode(
                 return None
             geometry = factory_geometry() if factory_geometry is not None else model.geometry
             return _installed_lights(geometry, body.body, key)
+        if report == Read.REMOTE_PAIRING:
+            remote = model.remote
+            return Reply((REPORT, report), {report: remote.notice_paired(body.body.value)}) if remote else None
         if done := next((each.name for each in model.actions if each.completion and each.completion.ended(body)), None):
             return Reply((REPORT, done))
         return Reply(key, _report(model, body) | _own_fields(model, report, body.body))
@@ -263,6 +266,8 @@ def _decode_query(model: Resolved, body: Any, factory_geometry: Callable[[], Geo
             return Reply((domain, 0), {"brightness": model.status.brightness_reply(data.percent)})
         case Read.COLOUR_MODE:
             return _colour_mode_reply(model, data)
+        case Read.REMOTE_PAIRING if model.remote:
+            return Reply((domain, 0), {domain: model.remote.read_paired(data.value)})
         case Read.PROTOCOL_ID:
             return _schema_reply(domain, data)
         case _ if (switches := model.status.part_status.replies.get(domain, _no_switches)(model, data)) is not None:

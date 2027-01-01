@@ -2231,6 +2231,8 @@ def _used_command_ops(resolved_all: tuple[Resolved, ...]) -> set[int]:
                 ops.add(frames(m, SetRegister(register, min(m.register_values(register))))[0][1])
         if Control.LIGHT_COUNT in m.controls and (installation := m.installation) is not None:
             ops.add(frames(m, SetLightCount(installation.counts[0]))[0][1])
+        if m.remote:
+            ops.update(frame[1] for frame in (m.remote.write(True), m.remote.leave()))
         if "logo" in m.controls:
             ops.add(frames(m, SetOwn("logo", {"colour": None, "brightness": None}))[0][1])
         ops.update(frame[1] for action in m.actions for frame in action.frames() if frame[0] == COMMAND_PREFIX)

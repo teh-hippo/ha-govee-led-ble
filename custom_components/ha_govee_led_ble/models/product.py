@@ -57,6 +57,7 @@ from .music import Span, bind_music
 from .music_replies import ReadMusic
 from .own_protocol import OwnProtocol
 from .preset_list import no_sound, paged_presets, preset_list
+from .remote import Remote
 from .report_routes import bind_reports
 from .scene_groups import SceneGrouping
 from .scenes import SceneMenu, SceneOffer, SceneRoutes, Scenes, bind_scenes
@@ -920,6 +921,7 @@ type Declaration = (
     | AfterLastPacket
     | FromFirstPacket
     | ReadsAnswered
+    | Remote
 )
 
 
@@ -1351,6 +1353,10 @@ class Resolved:
         return None if declared is None else declared.colour
 
     @property
+    def remote(self) -> Remote | None:
+        return self._one(Remote)
+
+    @property
     def sections(self) -> Sections | None:
         return self._one(Sections)
 
@@ -1599,7 +1605,8 @@ class Resolved:
             )
         dreamview = self.dreamview.reads if self.dreamview else ()
         parts = (Read.PARTS,) if self.parts and Read.PARTS in self.status.bulk else ()
-        return tuple(dict.fromkeys((*controls, *video, *dreamview, *parts)))
+        remote = (Read.REMOTE_PAIRING,) if self.remote else ()
+        return tuple(dict.fromkeys((*controls, *video, *dreamview, *parts, *remote)))
 
     @property
     def recovery_settings(self) -> tuple[ConnectRead, ...]:

@@ -94,6 +94,12 @@
     "kelvin_out_of_range": {
       "message": "Choose a colour temperature between {minimum} K and {maximum} K for this device."
     },
+    "remote_needs_lamp_on": {
+      "message": "Turn the light on, then try again."
+    },
+    "remote_not_paired": {
+      "message": "No remote was paired. Try again, and press any button on the remote while the light is waiting."
+    },
     "calibration_uncertain": {
       "message": "White balance calibration may have started, but completion was not reported. The command was not repeated."
     },
@@ -692,6 +698,12 @@
       "disconnect_speaker": {
         "name": "Disconnect speaker"
       },
+      "pair_remote": {
+        "name": "Pair remote"
+      },
+      "unpair_remote": {
+        "name": "Unpair remote"
+      },
       "forget_phone": {
         "name": "Forget This Device"
       },
@@ -738,6 +750,14 @@
         "state": {
           "calibrated": "Calibrated",
           "not_calibrated": "Not calibrated"
+        }
+      },
+      "remote_pairing": {
+        "name": "Remote",
+        "state": {
+          "not_paired": "Not paired",
+          "waiting": "Waiting for remote: press any button on it",
+          "paired": "Paired"
         }
       },
       "camera_status": {

@@ -169,7 +169,7 @@ def fresh_video_control(intent: intents.VideoIntent) -> tuple[object, ...]:
 def control(m: Resolved, intent: Intent) -> tuple[object, ...]:
     """Requests for the same control coalesce; RGB and Kelvin are one colour control."""
     match intent:
-        case SourceEdit() | SettingEdit() | PlayLook() | intents.RunAction():
+        case SourceEdit() | SettingEdit() | PlayLook() | intents.RunAction() | intents.RemotePairing():
             return (object(),)  # Actions and partial edits must run in submission order.
         case intents.ColourTemp():
             return (intents.Colour,)

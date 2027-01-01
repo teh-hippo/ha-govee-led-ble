@@ -81,6 +81,13 @@ class PartPower:
 
 
 @dataclass(frozen=True)
+class RemotePairing:
+    """Pair the lamp's own remote, or forget it."""
+
+    pair: bool
+
+
+@dataclass(frozen=True)
 class RunAction:
     """Do something once that the lamp declares by name."""
 
@@ -377,6 +384,7 @@ type Intent = (
     | SegmentColourTemp
     | PartPower
     | RunAction
+    | RemotePairing
     | Query
     | Scene
     | SceneGroups

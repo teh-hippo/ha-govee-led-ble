@@ -53,6 +53,7 @@ class Read(StrEnum):
     DREAMVIEW_SOUND = "dreamview_sound"
     DREAMVIEW_MEMBERS = "dreamview_members"  # each member's connection
     DREAMVIEW_BRIGHTNESS = "dreamview_brightness"  # the lamp's then each member's
+    REMOTE_PAIRING = "remote_pairing"  # whether the lamp has a remote of its own paired
 
 
 type ReadName = str  # a `Read`, or a name of the lamp's own

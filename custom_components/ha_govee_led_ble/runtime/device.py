@@ -100,6 +100,7 @@ class Device:
 
     async def shutdown(self) -> None:
         self.commands.cancel()
+        await self.commands.leave_remote_pairing()
         self.commands.reset()
         await self.link.shutdown()
 

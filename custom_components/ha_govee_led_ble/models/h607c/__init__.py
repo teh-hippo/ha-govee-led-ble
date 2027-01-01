@@ -28,6 +28,7 @@ from .music import MUSIC
 from .paint import PAINT
 from .parts import PARTS
 from .presets import PRESETS
+from .remote import REMOTE
 from .scenes import scene_route
 
 DIY_SLOTS = (1, 240)
@@ -75,6 +76,7 @@ POWER_ON_CONTROL = SelectSpec(
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     yield spec.upload_answered_after_last_packet(seconds=6.0, packets=100)
     yield spec.brush(RED)
+    yield REMOTE
     wait_on_1x_or_2_01 = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
     white = via.kelvin(2200, 6500, direct_rgb=RGB_WHITE, palette_aliases=False)
     colour = white_swatch_sent_as_kelvin(
