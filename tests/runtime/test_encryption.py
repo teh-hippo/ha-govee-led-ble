@@ -1,6 +1,7 @@
 """Choosing v1, v2 or plaintext as the reference does, and fail-closed errors at the runtime and HA boundaries."""
 
 import asyncio
+from contextlib import suppress
 from dataclasses import replace
 from datetime import timedelta
 from unittest.mock import patch
@@ -15,6 +16,7 @@ from homeassistant.util.dt import utcnow
 from pytest_homeassistant.common import async_fire_time_changed
 from pytest_homeassistant.components.bluetooth import inject_bluetooth_service_info
 
+from custom_components.ha_govee_led_ble.const import DOMAIN
 from custom_components.ha_govee_led_ble.models.vocab import Capability
 from custom_components.ha_govee_led_ble.protocol.encryption_v1 import HANDSHAKE_KEY as V1_HANDSHAKE_KEY
 from custom_components.ha_govee_led_ble.protocol.encryption_v1 import V1_SCHEME, v1_transform
@@ -360,3 +362,44 @@ async def test_a_refused_encrypted_packet_is_resent_unchanged(hass, lamp, setup_
         assert (await call(hass, ENTITY, brightness_pct=40)).attributes["brightness"] == round(40 * 255 / 100)
 
     assert refused[0] == refused[1]  # the lamp accepts only the next packet count, so nothing was encrypted again
+
+
+@pytest.mark.parametrize("lamp", [_speaks(marker=V2_MARKER)], indirect=True)
+async def test_frames_written_at_once_do_not_mix_their_packets(hass, lamp, setup_entry) -> None:
+    lamp.mtu_size = 23
+    lamp.max_write_without_response_size = lamp.max_notification_size = 20
+    await setup_loaded(setup_entry, MODEL)
+    link, client = hass.config_entries.async_entries(DOMAIN)[0].runtime_data.device.link, lamp.clients[-1]
+    send = FakeClient.write_gatt_char
+
+    async def take_turns(client, characteristic, data, response=False):
+        await asyncio.sleep(0)  # let another write in between packets
+        await send(client, characteristic, data, response)
+
+    written = len(client.raw_written)
+    with patch.object(FakeClient, "write_gatt_char", take_turns):
+        await asyncio.gather(link.write(frame(0xAA, 0x01)), link.write(frame(0xAA, 0x04)))
+    assert [packet[:1] for packet in client.raw_written[written:]] == [b"\xe7", b"\xff", b"\xe7", b"\xff"]
+
+
+@pytest.mark.parametrize("lamp", [_speaks(marker=V2_MARKER)], indirect=True)
+@pytest.mark.parametrize("ends", ["cancelled", "failed"])
+async def test_a_write_that_does_not_finish_frees_the_link_for_the_next(hass, lamp, setup_entry, ends) -> None:
+    await setup_loaded(setup_entry, MODEL)
+    link = hass.config_entries.async_entries(DOMAIN)[0].runtime_data.device.link
+    lamp.write_started, lamp.write_gate = asyncio.Event(), asyncio.Event()
+    if ends == "failed":
+        lamp.fail["write"] = BleakError("gone")
+        with pytest.raises(BleakError):
+            await link.write(frame(0xAA, 0x01))
+        del lamp.fail["write"]
+    else:
+        first = asyncio.create_task(link.write(frame(0xAA, 0x01)))
+        await lamp.write_started.wait()
+        first.cancel()
+        with pytest.raises(asyncio.CancelledError):
+            await first
+    lamp.write_gate.set()
+    async with asyncio.timeout(1):  # a link still held would never let this one in
+        with suppress(BleakError, SessionError):  # the link dropped with the first write
+            await link.write(frame(0xAA, 0x01))

@@ -211,6 +211,7 @@ class GoveeOptionsFlow(OptionsFlowWithReload):
 
     _change: asyncio.Task[bool | None] | None = None
     _pair = True  # what the window was asked to do: pair a remote, or unpair one
+    _failure = ""  # why the last pairing did not happen
 
     def _coordinator(self) -> GoveeCoordinator | None:
         entry = self.config_entry
@@ -224,17 +225,25 @@ class GoveeOptionsFlow(OptionsFlowWithReload):
         return None if paired is None else bool(paired)
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        if user_input is None and self._remote_paired() is not None:
-            return await self.async_step_menu()
+        coordinator = self._coordinator()
+        if user_input is None and coordinator and coordinator.resolved.remote:
+            return await self.async_step_read_remote()
         return await self.async_step_device_options(user_input)
 
+    async def async_step_read_remote(self, _user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        if coordinator := self._coordinator():
+            await coordinator.read_remote()
+        return await self.async_step_menu()
+
     async def async_step_menu(self, _user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
-        action = "unpair_remote" if self._remote_paired() else "pair_remote"
+        action = {True: "unpair_remote", False: "pair_remote", None: "read_remote"}[self._remote_paired()]
         return self.async_show_menu(step_id="menu", menu_options=["device_options", action])
 
     async def async_step_pair_remote(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if user_input is None:
             return self.async_show_form(step_id="pair_remote")
+        if self._coordinator() and self._remote_paired() is not False:  # it changed while the form was open
+            return await self.async_step_menu()
         self._pair = True
         return await self.async_step_pairing()
 
@@ -246,7 +255,7 @@ class GoveeOptionsFlow(OptionsFlowWithReload):
 
     async def async_step_try_again(self, _user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         self._change = None
-        return await self.async_step_pairing()
+        return await self.async_step_pair_remote({})
 
     async def async_step_pairing(self, _user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
         if self._change is None:
@@ -279,14 +288,18 @@ class GoveeOptionsFlow(OptionsFlowWithReload):
                 return self._failed("not_found" if self._pair else "still_paired")
         return self.async_abort(reason="remote_paired" if self._pair else "remote_unpaired")
 
+    async def async_step_pair_failed(self, _user_input: dict[str, Any] | None = None) -> ConfigFlowResult:
+        return self._failed(self._failure)
+
     # Home Assistant wants a step for every menu it shows.
-    async_step_pair_not_found = async_step_pair_lamp_off = async_step_pair_unreachable = async_step_pairing_ended
-    async_step_pair_busy = async_step_pair_refused = async_step_pairing_ended
+    async_step_pair_not_found = async_step_pair_lamp_off = async_step_pair_unreachable = async_step_pair_failed
+    async_step_pair_busy = async_step_pair_refused = async_step_pair_failed
 
     def _failed(self, why: str) -> ConfigFlowResult:
         """A failed pairing offers another try; a failed unpair says why and closes."""
         if not self._pair:
             return self.async_abort(reason=f"remote_{why}")
+        self._failure = why
         return self.async_show_menu(step_id=f"pair_{why}", menu_options=["try_again"])
 
     async def async_step_device_options(self, user_input: dict[str, Any] | None = None) -> ConfigFlowResult:

@@ -29,6 +29,7 @@ _.async_step_pair_lamp_off  # config_flow.py
 _.async_step_pair_unreachable  # config_flow.py
 _.async_step_pair_busy  # config_flow.py
 _.async_step_pair_refused  # config_flow.py
+_.async_step_pairing_ended  # config_flow.py
 _._async_update_data  # coordinator.py
 _._async_migrate_func  # storage.py
 PARALLEL_UPDATES  # light.py

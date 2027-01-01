@@ -389,11 +389,12 @@
     },
     "step": {
       "menu": {
-        "title": "Device options",
+        "title": "Light settings",
         "menu_options": {
           "device_options": "Device options",
           "pair_remote": "Pair remote",
-          "unpair_remote": "Unpair remote"
+          "unpair_remote": "Unpair remote",
+          "read_remote": "Couldn't read the remote pairing. Try again"
         }
       },
       "pair_remote": {

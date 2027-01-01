@@ -32,7 +32,6 @@ from .runtime.encryption import EncryptionLatch
 from .runtime.identity import IdentityUnresolvedError
 from .runtime.intents import Intent, RemotePairing
 from .runtime.state import REMOTE_WAITING
-from .runtime.status import REMOTE_FAILED
 from .studio import get_studio
 
 _LOGGER = logging.getLogger(__name__)
@@ -258,7 +257,13 @@ class GoveeCoordinator(DataUpdateCoordinator[None]):
             stop()
             if not ended.is_set():
                 await self.device.commands.leave_remote_pairing()
-        return state.value(Read.REMOTE_PAIRING) is pair and state.value(REMOTE_FAILED) is not True
+        return state.value(Read.REMOTE_PAIRING) is pair
+
+    async def read_remote(self) -> None:
+        """Ask the lamp whether a remote is paired; what is already known stands where it cannot say."""
+        with suppress(BleakError, TimeoutError, DeviceCommandError, IdentityUnresolvedError):
+            await self.device.commands.read_remote()
+        self.async_update_listeners()
 
     async def lamp_presets(self, edit: PresetEdit | None = None) -> list[Mapping[str, object]]:
         try:
