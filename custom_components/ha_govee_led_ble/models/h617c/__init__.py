@@ -12,8 +12,10 @@ from ..scenes import ALL_LAYERED_OPERATIONS, ANY_FORMAT, FORMAT_ZERO_LAYERED_OPE
 from ..status import EVERY_SECTION, REREAD_EVERYTHING, Addresses, Connection, Pacing, Read
 from ..vocab import (
     NO_COLOUR,
+    NO_EFFECT,
     RED,
     RGB_WHITE,
+    CarryOver,
     Register,
     Span,
     SwitchSpec,
@@ -166,11 +168,11 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         sensitivity=Span(0, 99, 99),
         before_write_interval=0.3 if unit.hardware_1x else 0.0,
         confirm=read.mode,
-        kept_sensitivity=None,
-        keeps_choices=False,
-        keeps_colour=False,
         start_mode="energetic",
         upload_reply="status",
+        carry=CarryOver(
+            sensitivity=True, style=NO_EFFECT, colour_mode=NO_EFFECT, colour=NO_EFFECT, colour_under_automatic=False
+        ),
     )
     yield spec.design(
         unit.menu.palettes(PALETTE, combined=True),

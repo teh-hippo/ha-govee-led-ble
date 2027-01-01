@@ -187,7 +187,9 @@ def test_complete_non_gbk_name_supersedes_established_protocol_id(found) -> None
             "1.00.00",
             "1.00.01",
             "aa 05 03 01 32 ff 00 00",
-            status.InlineMusicObservation(50, (255, 0, 0), complete=True, style=0),
+            status.InlineMusicObservation(
+                50, (255, 0, 0), complete=True, style=0, zero_is_calm=False, forgets_colour=False
+            ),
         ),
         (
             "ihoment_H6182_1234",
@@ -195,7 +197,7 @@ def test_complete_non_gbk_name_supersedes_established_protocol_id(found) -> None
             "1.00.00",
             "1.00.01",
             "aa 05 03 00 64",
-            status.InlineMusicObservation(100, None, complete=True, style=0),
+            status.InlineMusicObservation(100, None, complete=True, style=0, zero_is_calm=False, forgets_colour=False),
         ),
         (
             "GBK_H6182_1234",
@@ -203,7 +205,7 @@ def test_complete_non_gbk_name_supersedes_established_protocol_id(found) -> None
             "2.04.00",
             "2.01.00",
             "aa 05 03 01 32 ff 00 00",
-            status.InlineMusicObservation(50, None, style=1, complete=True),
+            status.InlineMusicObservation(50, None, style=1, complete=True, zero_is_calm=False, forgets_colour=False),
         ),
     ],
 )

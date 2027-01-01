@@ -22,7 +22,9 @@ from ..product import Declaration, Operations, Reports, Specification, Unit
 from ..scenes import EVERY_SCENE_OPERATION
 from ..status import EVERY_SECTION, REREAD_EVERYTHING, Addresses, Connection, ConnectRead, Pacing, Read
 from ..vocab import (
+    NO_EFFECT,
     RGB_WHITE,
+    CarryOver,
     Span,
     send_whole_temperature_flag,
     signed,
@@ -38,6 +40,8 @@ from ..vocab import (
 from .menus import BLOOM, DYNAMIC_AND_SOFT, SHINY, WHOLE_BASIC_PALETTE
 
 DIY_SLOTS = (1, 240)
+
+_STYLE_PAIR = frozenset({"dynamic", "soft"})  # one effect in two styles
 
 hardware = as_reported
 protocols = ("2/1",)
@@ -171,11 +175,15 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         sensitivity=Span(0, 99, 99),
         confirm=read.ack if reply is style_by_flag else read.mode,
         before_write_interval=0.3 if uploaded_music and unit.hardware_1x else 0.0,
-        kept_sensitivity=None,
-        keeps_choices=False,
-        keeps_colour=False,
         start_mode="dynamic",
         upload_reply="status",
+        carry=CarryOver(
+            sensitivity=True, style=NO_EFFECT, colour_mode=_STYLE_PAIR, colour=_STYLE_PAIR, colour_under_automatic=False
+        )
+        if len(music) > 1
+        else CarryOver(
+            sensitivity=False, style=NO_EFFECT, colour_mode=NO_EFFECT, colour=NO_EFFECT, colour_under_automatic=False
+        ),
     )
     yield spec.design(
         unit.menu.palettes(WHOLE_BASIC_PALETTE, combined=listed or fw.at_least("1.02.03")), upload, confirm=read.mode

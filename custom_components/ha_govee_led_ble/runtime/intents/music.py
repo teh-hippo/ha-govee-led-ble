@@ -5,6 +5,7 @@ from typing import Any, cast
 
 from ...models.music import (
     NO_MUSIC,
+    Repeated,
     check_music_palette,
     check_music_parameters,
 )
@@ -62,10 +63,14 @@ def _music_frames(m: Resolved, intent: MusicIntent) -> list[bytes]:
     else:
         assert m.music is not None
         options: dict[str, Any] = {"mask": target_mask} if target_mask is not None else {}
-        kept = m.music.kept_sensitivity
-        level = value if kept is None else kept if intent.retained is None else intent.retained
+        if isinstance(repeated := m.music.carry.sensitivity, Repeated):
+            level = repeated.unreported if intent.retained is None else intent.retained
+        else:
+            level = value
         if intent.calm is None and intent.kept_calm is not None:
             calm = intent.kept_calm
+        if intent.unshown_colour is not None:
+            colour = intent.unshown_colour
         if intent.kept_colour is not None:
             options["kept_colour"] = intent.kept_colour
         assert m.commands.writers.music_selector is not None

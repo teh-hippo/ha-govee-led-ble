@@ -11,7 +11,9 @@ from custom_components.ha_govee_led_ble.models.identity import connect_reads
 from custom_components.ha_govee_led_ble.models.layered_presets import LayerCounts
 from custom_components.ha_govee_led_ble.models.music import (
     BY_LAMP,
+    NO_EFFECT,
     RED,
+    CarryOver,
     Span,
 )
 from custom_components.ha_govee_led_ble.models.music_replies import described_music
@@ -274,9 +276,13 @@ def describe(
         via.music_0c if protocol_1_1 else via.music,
         sensitivity=Span(0, 99, 99) if protocol_1_1 else Span(0, 100, 100),
         confirm=read.mode,
-        kept_sensitivity=None,
-        keeps_choices=False,
-        keeps_colour=False,
+        carry=CarryOver(
+            sensitivity=False,
+            style=NO_EFFECT,
+            colour_mode=NO_EFFECT,
+            colour=NO_EFFECT,
+            colour_under_automatic=False,
+        ),
         start_mode=(_PROTOCOL_1_1_MUSIC if protocol_1_1 else STANDARD_MUSIC_MODES)[0].slug,
         upload_reply=None,
         before_write_interval=0.0,

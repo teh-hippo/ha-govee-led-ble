@@ -1089,6 +1089,7 @@ class Commands:
             raise RejectedError(f"{m.sku} refused {type(intent).__name__}")
         if combined:
             self.state.require(generations, expected)
+        self._record_music(intent)
         acknowledged = bool(acks) and len(acks) == sum(key is not None for key in op.keys)
         if acknowledged and not indexed:
             self._delivered(intent, values, expected)
@@ -1157,6 +1158,17 @@ class Commands:
             assert m.music is not None and mode is not None
             self.state.accepted_music = MusicSelection(
                 mode, m.music.effective_sensitivity(intent.sensitivity), intent.colour
+            )
+
+    def _record_music(self, intent: Intent) -> None:
+        if isinstance(intent, intents.MusicIntent):
+            self.state.music_sent(
+                intent.mode,
+                sensitivity=intent.sensitivity,
+                calm=intent.calm,
+                colour=intent.colour,
+                auto_colour=intent.auto_colour,
+                target=intent.colour_target,
             )
 
     def _indexed_switch(

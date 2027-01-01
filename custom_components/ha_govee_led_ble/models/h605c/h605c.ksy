@@ -365,7 +365,7 @@ types:
     instances:
       has_inline_style:
         value: >-
-          mode_id == selectors::music_mode::rhythm or mode_id == selectors::music_mode::spectrum or mode_id == selectors::music_mode::energetic
+          mode_id == selectors::music_mode::rhythm or mode_id == selectors::music_mode::spectrum
           or mode_id == selectors::music_mode::rolling or mode_id == selectors::music_mode::dynamic or mode_id == selectors::music_mode::soft
   scene_with_music:
     seq:

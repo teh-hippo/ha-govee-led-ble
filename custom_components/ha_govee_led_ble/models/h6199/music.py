@@ -6,7 +6,7 @@ from ...protocol.converters import Rgb
 from ...protocol.writers import register_brightness_commands
 from .. import music_labels
 from ..music import BY_LAMP
-from ..music_replies import MusicReading, described, keeping_choices
+from ..music_replies import MusicReading, described, zero_is_calm
 from ..vocab import (
     RED,
     Mode0cMusicCode,
@@ -122,8 +122,9 @@ def reversed_rhythm_style_selector(mode_id: int, sensitivity: int, *, calm: bool
 
 
 def protocol_1_1_music_reply(data: Any) -> MusicReading:
-    return described(data.mode_body.protocol_1_1_music)
+    reading = described(data.mode_body.protocol_1_1_music)
+    return zero_is_calm(reading) if reading.mode == Mode0cMusicCode.rhythm else reading
 
 
 def styled_music_reply(data: Any) -> MusicReading:
-    return keeping_choices(described(data.mode_body.styled_music), colour=False)
+    return described(data.mode_body.styled_music)

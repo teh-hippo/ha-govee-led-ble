@@ -9,6 +9,7 @@ from ..protocol.writers.register_brightness_commands import Commands
 from ..protocol.writers.standard_commands import Selectors
 
 if TYPE_CHECKING:
+    from .music_replies import InlineMusicObservation
     from .product import Resolved
     from .upload_terms import LayeredReply
 
@@ -36,6 +37,55 @@ RED, ORANGE, YELLOW, GREEN, BLUE, CYAN, VIOLET = (
     (0x00, 0xFF, 0xFF),
     (0x8B, 0x00, 0xFF),
 )
+
+
+@dataclass(frozen=True)
+class Repeated:
+    """The lamp takes no new sensitivity: a start repeats the one it reported, or sends this before any report."""
+
+    unreported: int
+
+    def __post_init__(self) -> None:
+        if not 0 <= self.unreported <= _CHANNEL_MAX:
+            raise ValueError("the sensitivity sent for an unreported one must fit in a byte")
+
+
+EVERY_EFFECT: Final = "every effect"
+NO_EFFECT: Final[frozenset[str]] = frozenset()
+type Passes = frozenset[str] | Literal["every effect"]  # the effects a value in force passes between
+
+
+def passes(among: Passes, slug: str) -> bool:
+    return among == EVERY_EFFECT or slug in among
+
+
+@dataclass(frozen=True, kw_only=True)
+class CarryOver:
+    """What the next effect picked keeps of the values in force."""
+
+    sensitivity: bool | Repeated
+    style: Passes
+    colour_mode: Passes  # automatic or fixed
+    colour: Passes  # the fixed colour and, on a lamp that picks them, the lights it is on
+    colour_under_automatic: bool  # automatic colour is sent with the colour kept
+
+    def named(self) -> frozenset[str]:
+        return frozenset().union(
+            *(each for each in (self.style, self.colour_mode, self.colour) if each != EVERY_EFFECT)
+        )
+
+
+@dataclass(frozen=True)
+class MusicInForce:
+    """The values last sent or reported; None: neither yet."""
+
+    sensitivity: int | None = None
+    calm: bool | None = None
+    automatic: bool | None = None
+    colour: Rgb | None = None
+    target: str | None = None  # None: the whole light
+
+
 NO_MUSIC = 0  # the code for a part that stays dark
 BLACK: Rgb = (0x00, 0x00, 0x00)
 NO_COLOUR: Rgb = (0x01, 0x01, 0x01)  # how a section or a music preset says it carries no colour
@@ -250,9 +300,7 @@ class Music:
     sensitivity_min: int
     sensitivity_max: int
     sensitivity_start: int
-    kept_sensitivity: int | None  # the lamp never takes a new one: repeat what it reported, or send this
-    keeps_choices: bool  # an effect starts with the style, and colour, the lamp last reported
-    keeps_colour: bool  # an effect starts in the fixed colour the lamp last reported, not in automatic colour
+    carry: CarryOver
     upload_reply: LayeredReply | None
     start_mode: str
 
@@ -264,14 +312,74 @@ class Music:
             raise ValueError("the starting music mode is not offered")
         if not self.sensitivity_min <= self.sensitivity_start <= self.sensitivity_max:
             raise ValueError("the starting music sensitivity is outside the lamp's limits")
-        if self.kept_sensitivity is not None and not 0 <= self.kept_sensitivity <= _CHANNEL_MAX:
-            raise ValueError("the sensitivity sent for an unreported one must fit in a byte")
+        if self.modes and not self.carry.named() <= {mode.slug for mode in self.modes}:
+            raise ValueError("values carry between effects the lamp offers")
 
     def mode(self, slug: str) -> MusicMode | None:
         return next((mode for mode in self.modes if mode.slug == slug), None)
 
     def has_preset(self, slug: str) -> bool:
         return (mode := self.mode(slug)) is not None and mode.preset is not None
+
+    def sent(
+        self,
+        kept: MusicInForce,
+        slug: str,
+        *,
+        sensitivity: int | None,
+        calm: bool | None,
+        colour: Rgb | None,
+        auto_colour: bool,
+        target: str | None,
+    ) -> MusicInForce:
+        """The values in force once this effect has been sent."""
+        mode = self.mode(slug)
+        assert mode is not None
+        calm = mode.default_calm if calm is None else calm
+        if colour is None and not auto_colour:
+            colour = mode.starting_colour
+        kept = self._keep(kept, mode, self.effective_sensitivity(sensitivity), calm, colour is None, colour)
+        if colour is not None and passes(self.carry.colour, slug):
+            kept = replace(kept, target=target)
+        return kept
+
+    def reported(self, kept: MusicInForce, code: int, detail: InlineMusicObservation) -> MusicInForce:
+        """The values in force after the lamp's reply about the effect it plays."""
+        mode = next((each for each in self.modes if each.code == code), None)
+        if mode is None:
+            return kept
+        colour = detail.colour
+        if detail.colours_by_target is not None:
+            lights = None if kept.target is None else mode.colour_targets.get(kept.target)
+            colour = detail.colours_by_target[lights]
+        if detail.forgets_colour:
+            kept = replace(kept, colour=None)
+        automatic = False if colour is not None else True if detail.complete else None
+        calm = None if detail.style is None else bool(detail.style) != detail.zero_is_calm
+        return self._keep(kept, mode, detail.sensitivity, calm, automatic, colour)
+
+    def _keep(
+        self,
+        kept: MusicInForce,
+        mode: MusicMode,
+        sensitivity: int,
+        calm: bool | None,
+        automatic: bool | None,
+        colour: Rgb | None,
+    ) -> MusicInForce:
+        """Take what this effect has a choice of and passes on; the rest stays as it was."""
+        carry, slug = self.carry, mode.slug
+        if carry.sensitivity is True:
+            kept = replace(kept, sensitivity=sensitivity)
+        if calm is not None and mode.supports_calm and passes(carry.style, slug):
+            kept = replace(kept, calm=calm)
+        if "specified" not in mode.colour_modes:
+            return kept
+        if automatic is not None and passes(carry.colour_mode, slug):
+            kept = replace(kept, automatic=automatic)
+        if colour is not None and passes(carry.colour, slug):
+            kept = replace(kept, colour=colour)
+        return kept
 
     def can_update_sensitivity(self, slug: str) -> bool:
         return (mode := self.mode(slug)) is not None and mode.sensitivity_alone
@@ -299,9 +407,7 @@ def bind_music(model: Resolved, *, lights: int | None = None) -> Music | None:
         raise ValueError("music states a start command when one of its effects uses it, and only then")
     return Music(
         modes,
-        kept_sensitivity=spec.kept_sensitivity,
-        keeps_choices=spec.keeps_choices,
-        keeps_colour=spec.keeps_colour,
+        carry=spec.carry,
         upload_reply=spec.upload_reply,
         sensitivity_min=spec.sensitivity.low,
         sensitivity_max=spec.sensitivity.high,

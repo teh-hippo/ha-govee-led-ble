@@ -4,6 +4,7 @@ from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field, replace
 from itertools import count
 
+from ..models.music import MusicInForce
 from ..models.music_replies import InlineMusicObservation
 from ..models.product import Resolved
 from ..models.section_colour import WhiteReport
@@ -11,6 +12,7 @@ from ..models.vocab import Capability, Read
 from ..protocol.converters import KelvinRange, PaletteTemperature, Rgb
 from .status import (
     COLOUR_FALLBACK,
+    MUSIC_IN_FORCE,
     SCENE_ASSIGNMENTS,
     FieldKey,
     is_static_mode,
@@ -66,6 +68,7 @@ class DeviceState:
         self._section_kelvin: int | None = None
         self._inline_music: InlineMusicObservation | None = None
         self.accepted_music: MusicSelection | None = None
+        self.music_in_force = MusicInForce()
         self.acknowledged_brightness: int | None = None
         self._baseline: dict[FieldKey, object] = {}
 
@@ -102,11 +105,54 @@ class DeviceState:
 
     def reported(self, key: FieldKey) -> object:
         """The value now, else what the lamp reported before Home Assistant restarted."""
+        if key == MUSIC_IN_FORCE:
+            return self.music_in_force
         if key in self._model().product.connection.fresh_only:
             item = self.field(key)
             return item.observed if not item.pending and item.confirmed and not item.stale else None
         value = self.value(key)
         return self.remembered.get(key) if value is None else value
+
+    def music_sent(
+        self,
+        slug: str,
+        *,
+        sensitivity: int | None,
+        calm: bool | None,
+        colour: Rgb | None,
+        auto_colour: bool,
+        target: str | None,
+    ) -> None:
+        music = self._model().music
+        assert music is not None
+        self.music_in_force = music.sent(
+            self.music_in_force,
+            slug,
+            sensitivity=sensitivity,
+            calm=calm,
+            colour=colour,
+            auto_colour=auto_colour,
+            target=target,
+        )
+
+    def _music_observed(
+        self, values: Mapping[FieldKey, object], detail: InlineMusicObservation | None, source: str | None
+    ) -> InlineMusicObservation | None:
+        """Keep what the reply says is in force, then fill it from the last full one."""
+        music, mode = self._model().music, values.get("mode")
+        if music is not None and detail is not None and isinstance(mode, tuple) and mode[0] == "music":
+            self.music_in_force = music.reported(self.music_in_force, mode[1], detail)
+        if source != Read.BULK_STATUS or (previous := self.inline_music) is None or self.reported("mode") != mode:
+            return detail
+        if detail is None:
+            return previous
+        if not detail.complete:
+            return replace(
+                previous,
+                sensitivity=detail.sensitivity,
+                style=previous.style if detail.style is None else detail.style,
+            )
+        return detail
 
     def confirmed_colours(self) -> list[object] | None:
         """Only persist explicit intent that fresh source observations still support."""
@@ -368,23 +414,11 @@ class DeviceState:
         if rendered := {**self._display_overrides(evidence, source), **shown}:
             values = {**evidence, **rendered}
         changed = {key for key, value in values.items() if key in self.fields and self.fields[key].appearance != value}
-        if (
-            source == Read.BULK_STATUS
-            and (previous_music := self.inline_music) is not None
-            and self.reported("mode") == values.get("mode")
-        ):
-            if inline_music is None:
-                inline_music = previous_music
-            elif not inline_music.complete:
-                inline_music = replace(
-                    previous_music,
-                    sensitivity=inline_music.sensitivity,
-                    style=previous_music.style if inline_music.style is None else inline_music.style,
-                )
+        inline_music = self._music_observed(values, inline_music, source)
         if "mode" in evidence and self._observe_mode(evidence["mode"], inline_music):
             self.appearance_revision += 1
         self.revise_appearance(changed - {"mode"})
-        if changed & {"music_colour", "music_retained", SCENE_ASSIGNMENTS}:
+        if changed & {"music_retained", SCENE_ASSIGNMENTS}:
             self.appearance_revision += 1
         for key, value in values.items():
             item = self.field(key)

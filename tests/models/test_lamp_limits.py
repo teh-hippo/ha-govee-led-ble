@@ -12,7 +12,13 @@ from custom_components.ha_govee_led_ble.models.breathing import Programme, Progr
 from custom_components.ha_govee_led_ble.models.editing import EffectError, RefusedValueError
 from custom_components.ha_govee_led_ble.models.effects import NativeEffects
 from custom_components.ha_govee_led_ble.models.lamp_presets import DevicePresets, PresetEdit, StoredScene
-from custom_components.ha_govee_led_ble.models.music import BY_LAMP, MusicParameterSpec, bind_music, music_for_parts
+from custom_components.ha_govee_led_ble.models.music import (
+    BY_LAMP,
+    MusicParameterSpec,
+    Repeated,
+    bind_music,
+    music_for_parts,
+)
 from custom_components.ha_govee_led_ble.models.music_effects import SeparationGradient, fountain, separation
 from custom_components.ha_govee_led_ble.models.music_replies import BarColours
 from custom_components.ha_govee_led_ble.models.part_status import individual_switches
@@ -202,8 +208,9 @@ def test_a_black_left_bar_keeps_the_colour_the_lamp_states() -> None:
         bar_colours=[black, lit],
         uploaded=False,
     )
-    reading = BarColours(black_left=(1, 2, 3))(SimpleNamespace(mode_body=body, mode=0))
-    assert reading.fields["music_colour_kept"] == (1, 2, 3)
+    reading = BarColours(unlit=(1, 2, 3))(SimpleNamespace(mode_body=body, mode=0))
+    assert reading.detail is not None and reading.detail.colours_by_target is not None
+    assert reading.detail.colours_by_target[None] == (1, 2, 3)
 
 
 def test_a_picture_starts_with_the_sound_and_saturation_bounds_the_lamp_states() -> None:
@@ -363,7 +370,7 @@ def test_each_lamp_refuses_a_music_sensitivity_past_its_own_limit() -> None:
     seen = set()
     for sku, model in _VARIANTS:
         spec = model.music_spec
-        if spec is None or spec.kept_sensitivity is not None:  # a repeated reading carries no limit
+        if spec is None or isinstance(spec.carry.sensitivity, Repeated):  # a repeated reading carries no limit
             continue
         music = bind_music(model, lights=model.lights or 20)
         for mode in music.modes if music else ():
@@ -525,7 +532,8 @@ def test_a_lamp_that_keeps_its_sensitivity_is_sent_the_value_it_states(monkeypat
     assert music is not None
     intent = MusicIntent(music.start_mode, 50)
     for kept in (7, 9):
-        monkeypatch.setitem(vars(model), "music", replace(music, kept_sensitivity=kept))
+        carry = replace(music.carry, sensitivity=Repeated(kept))
+        monkeypatch.setitem(vars(model), "music", replace(music, carry=carry))
         sent = frames(model, intent)
         assert sent == frames(model, replace(intent, sensitivity=60))
         assert sent == frames(model, replace(intent, retained=kept))

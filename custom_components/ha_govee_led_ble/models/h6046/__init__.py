@@ -12,9 +12,11 @@ from ..scenes import EVERY_SCENE_OPERATION, SceneColours
 from ..status import EVERY_SECTION, REREAD_EVERYTHING, Addresses, Clock, Connection, Pacing, PartStatus, Read
 from ..vocab import (
     NO_COLOUR,
+    NO_EFFECT,
     RED,
     RGB_WHITE,
     BarColours,
+    CarryOver,
     PolledRead,
     Span,
 )
@@ -25,6 +27,8 @@ from .effects import PALETTE
 from .music import MUSIC, both_bars_selector
 
 DIY_SLOTS = (1, 240)
+
+_BAR_EFFECTS = frozenset({"energetic", "rhythm", "impact", "spray"})
 
 hardware = as_reported
 protocols = ("1/1", "2/1", "2/2")
@@ -151,13 +155,17 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         MUSIC,
         both_bars_selector,
         sensitivity=Span(0, 99, 99),
-        keeps_colour=True,
         confirm=read.mode,
-        kept_sensitivity=None,
-        keeps_choices=False,
         start_mode="energetic",
         upload_reply="status",
         before_write_interval=0.0,
+        carry=CarryOver(
+            sensitivity=True,
+            style=NO_EFFECT,
+            colour_mode=_BAR_EFFECTS,
+            colour=_BAR_EFFECTS,
+            colour_under_automatic=False,
+        ),
     )
     yield spec.design(
         unit.menu.palettes(PALETTE, combined=True),
@@ -193,7 +201,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             colour=None,
         ),
         read.mode,
-        read.music(BarColours(black_left=RED)),
+        read.music(BarColours(unlit=RED)),
     )
     yield spec.reports(
         read.on_connect(Read.POWER, Read.BRIGHTNESS, Read.COLOUR_MODE, Read.PARTS, Read.SEGMENTS),

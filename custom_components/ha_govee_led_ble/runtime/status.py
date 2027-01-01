@@ -53,6 +53,7 @@ type AckKey = tuple[str, int, int] | tuple[str, int, int, int]
 type ReplyKey = tuple[str, int | str] | AckKey
 REPORT = "report"  # the first part of a ReplyKey for what the lamp sends unasked
 SCENE_ASSIGNMENTS = "scene_assignments"
+MUSIC_IN_FORCE = "music_in_force"
 BlankScreenDetection = video_settings.Video.BlankScreenDetection
 # A mode the lamp named that its model cannot read: a mode like any other, so it replaces what was asked before.
 UNKNOWN_MODE: tuple[str, None] = ("unknown", None)

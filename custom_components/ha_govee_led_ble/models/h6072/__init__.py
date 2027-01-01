@@ -12,9 +12,12 @@ from ..scenes import EVERY_SCENE_OPERATION, RGB_SCENE_OPERATIONS, SceneColours
 from ..status import EVERY_SECTION, REREAD_EVERYTHING, Addresses, Connection, Pacing, Read
 from ..vocab import (
     ACK,
+    EVERY_EFFECT,
     NO_COLOUR,
+    NO_EFFECT,
     RED,
     RGB_WHITE,
+    CarryOver,
     Register,
     Span,
     SwitchSpec,
@@ -185,12 +188,20 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         via.rhythm_flag,
         sensitivity=Span(0, 99, 99),
         confirm=read.mode,
-        kept_sensitivity=None,
-        keeps_choices=False,
-        keeps_colour=False,
         start_mode="energetic",
         upload_reply="status",
         before_write_interval=0.0,
+        carry=CarryOver(
+            sensitivity=True, style=NO_EFFECT, colour_mode=NO_EFFECT, colour=NO_EFFECT, colour_under_automatic=False
+        )
+        if palette_music
+        else CarryOver(
+            sensitivity=True,
+            style=EVERY_EFFECT,
+            colour_mode=EVERY_EFFECT,
+            colour=EVERY_EFFECT,
+            colour_under_automatic=False,
+        ),
     )
     yield spec.sync(
         via.music_group,

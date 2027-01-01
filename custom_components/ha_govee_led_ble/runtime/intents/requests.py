@@ -139,7 +139,8 @@ class MusicIntent:
     colour_target: str | None = None
     whole_colour: bool = False
     part_palettes: tuple[tuple[str, tuple[Rgb, ...]], ...] = ()
-    kept_calm: bool | None = None  # the style to start with where none is asked for
+    kept_calm: bool | None = None  # sent with an effect that offers no style
+    unshown_colour: Rgb | None = None  # sent with an effect that offers no colour
     kept_colour: Rgb | None = None  # sent along with automatic colour
 
 

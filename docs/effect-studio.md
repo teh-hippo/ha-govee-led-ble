@@ -17,6 +17,7 @@ Only administrators can change the shared library and the defaults.
 - Another command, or a successful Apply, takes over from Live.  Studio says why Live stopped.
 - If Live fails, Studio says whether the light may have changed.  If so, check the light before retrying.
 - Applying a music effect does not turn the light on.  Choosing it in the light's **Effect** list does.
+- Picking another music effect may keep your sensitivity, style and colour.  Which are kept depends on the light.
 
 ## External Edit
 

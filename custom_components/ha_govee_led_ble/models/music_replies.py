@@ -4,7 +4,7 @@ from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field, replace
 from typing import Any
 
-from ..protocol.converters import Rgb
+from ..protocol.converters import BarMask, Rgb
 from .music import BLACK, MusicCode
 from .static_colour import rgb
 from .status import ColourMode
@@ -15,7 +15,10 @@ class InlineMusicObservation:
     sensitivity: int
     colour: Rgb | None
     complete: bool = field(kw_only=True)
-    style: int | None = field(kw_only=True)
+    style: int | None = field(kw_only=True)  # as the lamp sent it
+    zero_is_calm: bool = field(kw_only=True)  # which style byte means calm
+    forgets_colour: bool = field(kw_only=True)  # no colour is in force after this reply
+    colours_by_target: Mapping[int | None, Rgb] | None = None  # by lights chosen; None: one colour for all of them
 
 
 @dataclass(frozen=True, slots=True)
@@ -39,7 +42,12 @@ def _detail(body: Any, fixed: Any) -> InlineMusicObservation | None:
     if hasattr(body, "reported_sensitivity"):
         style = getattr(body, "style", None)
         return InlineMusicObservation(
-            body.reported_sensitivity, None, complete=False, style=None if style is None else int(style)
+            body.reported_sensitivity,
+            None,
+            complete=False,
+            style=None if style is None else int(style),
+            zero_is_calm=False,
+            forgets_colour=False,
         )
     if getattr(body, "raw_sensitivity", None) is None or not any(
         hasattr(body, name) for name in ("uploaded", "has_colour_flag", "colour_flag", "has_fixed_colour", "has_rgb")
@@ -51,6 +59,8 @@ def _detail(body: Any, fixed: Any) -> InlineMusicObservation | None:
         None if colour is None else rgb(colour),
         complete=colour is not None or getattr(fixed, "has_fixed_colour", None) == 0,
         style=getattr(body, "style", None),
+        zero_is_calm=False,
+        forgets_colour=False,
     )
 
 
@@ -58,16 +68,9 @@ def described(body: Any) -> MusicReading:
     return MusicReading(_code(body), _detail(body, body))
 
 
-def keeping_choices(reading: MusicReading, *, colour: bool) -> MusicReading:
-    """Note the rhythm style, and any fixed colour, for the next effect to start with."""
-    detail, fields = reading.detail, dict(reading.fields)
-    if detail is None:
-        return reading
-    if reading.mode == MusicCode.rhythm and detail.style is not None:
-        fields["music_calm"] = bool(detail.style)
-    if colour and detail.colour is not None:
-        fields["music_colour_kept"] = detail.colour
-    return replace(reading, fields=fields)
+def zero_is_calm(reading: MusicReading) -> MusicReading:
+    detail = reading.detail
+    return reading if detail is None else replace(reading, detail=replace(detail, zero_is_calm=True))
 
 
 def described_music(data: Any) -> MusicReading:
@@ -76,37 +79,38 @@ def described_music(data: Any) -> MusicReading:
 
 
 def every_colour_inline(data: Any) -> MusicReading:
-    """The same, on a lamp whose own music tag reports a fixed colour for every effect."""
+    """The same, on a lamp whose own music tag reports a fixed colour for every effect.
+
+    That tag's style byte is 0 for calm.
+    """
     body = data.mode_body
     fixed = body.rhythm_flag_colour if data.mode == ColourMode.rhythm_flag_music.value and body.uploaded else body
-    return MusicReading(_code(body), _detail(body, fixed))
+    return zero_is_calm(MusicReading(_code(body), _detail(body, fixed)))
 
 
 @dataclass(frozen=True, slots=True)
 class BarColours:
     """The reply names a colour for each bar, black for one without, so it names one only when they agree.
 
-    The next effect starts in the left bar's colour, `black_left` where that bar has none, or in automatic colour
-    if that is what the lamp reports.
+    The next effect takes the colour of the bars last chosen, the left one's for both, and `unlit` where
+    that bar has none.
     """
 
-    black_left: Rgb
+    unlit: Rgb
 
     def __call__(self, data: Any) -> MusicReading:
         body = data.mode_body
         reading = described(body)
         detail = reading.detail
-        fixed = getattr(body, "has_fixed_colour", None)
-        if detail is None or fixed is None:
+        if detail is None or not getattr(body, "has_fixed_colour", None):
             return reading
-        if not fixed:
-            return replace(reading, fields={"music_colour_kept": None})
-        left = rgb(body.bar_colours[0])
-        reading = replace(reading, fields={"music_colour_kept": self.black_left if left == BLACK else left})
+        left, right = (self.unlit if colour == BLACK else colour for colour in (rgb(each) for each in body.bar_colours))
+        by_target = {None: left, BarMask.left_bar: left, BarMask.right_bar: right, BarMask.both: left}
+        detail = replace(detail, colours_by_target=by_target)
         colours = {rgb(colour) for colour in body.bar_colours} - {BLACK}
-        if len(colours) != 1:
-            return reading
-        return replace(reading, detail=replace(detail, colour=colours.pop(), complete=True))
+        if len(colours) == 1:
+            detail = replace(detail, colour=colours.pop(), complete=True)
+        return replace(reading, detail=detail)
 
 
 def _fixed(body: Any, fixed: Any, style: int) -> InlineMusicObservation:
@@ -115,6 +119,8 @@ def _fixed(body: Any, fixed: Any, style: int) -> InlineMusicObservation:
         rgb(fixed.rgb) if fixed.enabled else None,
         style=style,
         complete=True,
+        zero_is_calm=False,
+        forgets_colour=False,
     )
 
 
@@ -124,6 +130,8 @@ def _sensitivity_only(body: Any) -> InlineMusicObservation:
         None,
         complete=False,
         style=0,
+        zero_is_calm=False,
+        forgets_colour=False,
     )
 
 
@@ -138,6 +146,8 @@ def single_music(data: Any) -> MusicReading:
             colour,
             complete=True,
             style=0,
+            zero_is_calm=False,
+            forgets_colour=False,
         ),
     )
 

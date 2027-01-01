@@ -22,7 +22,7 @@ from custom_components.ha_govee_led_ble.models.geometry import capped_or_normal
 from custom_components.ha_govee_led_ble.models.identity import connect_reads
 from custom_components.ha_govee_led_ble.models.lamp_presets import PresetEdit
 from custom_components.ha_govee_led_ble.models.layered_presets import LayerCounts
-from custom_components.ha_govee_led_ble.models.music import Span
+from custom_components.ha_govee_led_ble.models.music import NO_EFFECT, CarryOver, Span
 from custom_components.ha_govee_led_ble.models.music_replies import described_music
 from custom_components.ha_govee_led_ble.models.product import Music as MusicDeclaration
 from custom_components.ha_govee_led_ble.models.product import Observations, Sections, Video, as_picked
@@ -202,9 +202,13 @@ def _counted(unit, spec, via, read, *, fixed=False, capacity=20):
             via.music,
             sensitivity=Span(0, 99, 99),
             confirm=read.mode,
-            kept_sensitivity=None,
-            keeps_choices=False,
-            keeps_colour=False,
+            carry=CarryOver(
+                sensitivity=False,
+                style=NO_EFFECT,
+                colour_mode=NO_EFFECT,
+                colour=NO_EFFECT,
+                colour_under_automatic=False,
+            ),
             start_mode="energetic",
             upload_reply="status",
             before_write_interval=0.0,
@@ -2429,9 +2433,13 @@ async def test_fixed_sections_observe_both_count_directions_against_factory_geom
                 sensitivity_min=0,
                 sensitivity_max=99,
                 sensitivity_start=99,
-                kept_sensitivity=None,
-                keeps_choices=False,
-                keeps_colour=False,
+                carry=CarryOver(
+                    sensitivity=False,
+                    style=NO_EFFECT,
+                    colour_mode=NO_EFFECT,
+                    colour=NO_EFFECT,
+                    colour_under_automatic=False,
+                ),
                 start_mode="energetic",
                 upload_reply="status",
             )

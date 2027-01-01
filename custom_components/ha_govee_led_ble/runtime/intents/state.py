@@ -3,10 +3,11 @@
 from collections import defaultdict
 from collections.abc import Callable, Mapping
 from dataclasses import replace
-from typing import Any, cast
+from typing import Any
 
 from ...models.appearance import PlayLook, SettingEdit, SourceEdit
 from ...models.effects import WAIT_AS_SCENES
+from ...models.music import MusicInForce, passes
 from ...models.product import Resolved
 from ...models.scenes import SceneRoute
 from ...models.upload_terms import UploadTerms
@@ -22,8 +23,8 @@ from ...models.vocab import (
     Register,
     Start,
 )
-from ...protocol.converters import PaletteTemperature, Rgb
-from ..status import SCENE_ASSIGNMENTS, FieldKey
+from ...protocol.converters import PaletteTemperature
+from ..status import MUSIC_IN_FORCE, SCENE_ASSIGNMENTS, FieldKey
 from .controls import as_sent, own_setting
 from .effects import _start_code, _start_mode
 from .requests import (
@@ -358,29 +359,37 @@ def unsaved(_intent: Intent) -> Intent | None:
     return None
 
 
+def _carried[I: MusicIntent](intent: I, reported: Callable[[FieldKey], object], model: Resolved | None) -> I:
+    """Fill what the request leaves open with the values in force that the lamp passes on to this effect."""
+    music = model.music if model is not None else None
+    mode = music.mode(intent.mode) if music is not None else None
+    if music is None or mode is None or not isinstance(kept := reported(MUSIC_IN_FORCE), MusicInForce):
+        return intent
+    carry, slug = music.carry, mode.slug
+    if carry.sensitivity is True and intent.sensitivity is None and kept.sensitivity is not None:
+        level = min(max(kept.sensitivity, music.sensitivity_min), music.sensitivity_max)
+        intent = replace(intent, sensitivity=level)
+    if intent.calm is None and kept.calm is not None and passes(carry.style, slug):
+        intent = replace(intent, calm=kept.calm) if mode.supports_calm else replace(intent, kept_calm=kept.calm)
+    automatic = kept.automatic if passes(carry.colour_mode, slug) else None
+    colour = kept.colour if passes(carry.colour, slug) else None
+    if "specified" not in mode.colour_modes:
+        return replace(intent, unshown_colour=None if automatic else colour)
+    if intent.colour is None and not intent.auto_colour and intent.colour_target is None:
+        if automatic and "auto" in mode.colour_modes:
+            intent = replace(intent, auto_colour=True)
+        elif not automatic and colour is not None:
+            target = kept.target if kept.target in mode.colour_targets else None
+            intent = replace(intent, colour=colour, colour_target=target)
+    if carry.colour_under_automatic and intent.colour is None:
+        intent = replace(intent, kept_colour=colour)
+    return intent
+
+
 def complete[I: Intent](
     intent: I, reported: Callable[[FieldKey], object], saved: Saved = unsaved, *, model: Resolved | None = None
 ) -> I:
     """Fill omissions with reported settings or applicable saved defaults."""
-    if (
-        isinstance(intent, MusicIntent)
-        and intent.colour is None
-        and not intent.auto_colour
-        and model is not None
-        and model.music is not None
-        and (model.music.kept_sensitivity is not None or model.music.keeps_colour)
-        and any(mode.slug == intent.mode and "specified" in mode.colour_modes for mode in model.music.modes)
-        and isinstance(colour := reported("music_colour_kept" if model.music.keeps_colour else "music_colour"), tuple)
-        and not isinstance(saved(intent), MusicIntent)
-    ):
-        intent = replace(intent, colour=colour)
-    if isinstance(intent, MusicIntent) and model is not None and model.music is not None and model.music.keeps_choices:
-        calm, colour = reported("music_calm"), reported("music_colour_kept")
-        intent = replace(
-            intent,
-            kept_calm=calm if isinstance(calm, bool) else None,
-            kept_colour=cast(Rgb, colour) if isinstance(colour, tuple) else None,
-        )
     match intent:
         case VideoIntent():
             video = model.video if model is not None else None
@@ -412,10 +421,12 @@ def complete[I: Intent](
                 body=default.body,
                 colour=default.colour if colour is None else colour,
             )
-        case MusicIntent() if isinstance(default := saved(intent), MusicIntent):
+        case MusicIntent():
+            if not isinstance(default := saved(intent), MusicIntent):
+                return _carried(intent, reported, model)
             if intent.colour_target is not None and intent.colour is None:
                 raise ValueError("a music colour target needs a fixed colour")
-            return replace(
+            merged = replace(
                 intent,
                 sensitivity=intent.sensitivity if intent.sensitivity is not None else default.sensitivity,
                 calm=intent.calm if intent.calm is not None else default.calm,
@@ -443,6 +454,7 @@ def complete[I: Intent](
                 ),
                 parameters=tuple({**dict(default.parameters), **dict(intent.parameters)}.items()),
             )
+            return _carried(merged, reported, model)
         case BlankScreen(_enabled, None) if isinstance(state := reported(Read.BLANK_SCREEN.value), tuple):
             return replace(intent, policy=state[1])
     return intent

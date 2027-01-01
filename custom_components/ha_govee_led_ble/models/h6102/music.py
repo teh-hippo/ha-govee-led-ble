@@ -11,7 +11,7 @@ from ...protocol.writers.plain_music import Music as PlainMusic
 from .. import music_labels
 from ..authoring import PALETTE_MUSIC, SAME_FAMILIES
 from ..music import BY_LAMP
-from ..music_replies import MusicReading, described_music
+from ..music_replies import InlineMusicObservation, MusicReading, described_music
 from ..static_colour import rgb
 from ..vocab import (
     BLUE,
@@ -209,8 +209,15 @@ def music_reply(data: Any) -> MusicReading:
     reading, body = described_music(data), data.mode_body
     if not hasattr(body, "unknown_retained"):
         return reading
-    kept = {"music_retained": body.unknown_retained, "music_colour": rgb(body.rgb) if body.has_rgb else None}
-    return replace(reading, fields=kept)
+    detail = InlineMusicObservation(
+        body.unknown_retained,
+        rgb(body.rgb) if body.has_rgb else None,
+        complete=bool(body.has_rgb),
+        style=None,
+        forgets_colour=not body.has_rgb,
+        zero_is_calm=False,
+    )
+    return replace(reading, detail=detail, fields={"music_retained": body.unknown_retained})
 
 
 _LONG_STRIP = 30  # lights

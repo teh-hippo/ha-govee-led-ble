@@ -373,7 +373,9 @@ def test_retained_colour_reuse_after_readback() -> None:
     model = resolve_for(MODELS["H6102"], firmware="1.00.01", hardware="1.00.00", protocol="1/1")
     reply = decode(model, frame(0xAA, 0x05, 0x01, 1, 9, 1, 2, 3))
     assert isinstance(reply, Reply)
-    intent = intents.complete(intents.MusicIntent("rolling"), reply.fields.get, model=model)
+    state = DeviceState(lambda: model, section_pages_report_static_appearance_in_any_mode=False)
+    state.observe(reply.fields, reply.inline_music)
+    intent = intents.complete(intents.MusicIntent("rolling"), state.reported, model=model)
     assert intent.colour == (1, 2, 3)
 
 
@@ -389,7 +391,7 @@ def test_retained_music_readback_keeps_unknown_modes_and_retained_fields() -> No
 
     assert isinstance(reply, Reply)
     assert reply.fields["music_retained"] == 9
-    assert reply.fields["music_colour"] == (1, 2, 3)
+    assert reply.inline_music is not None and reply.inline_music.colour == (1, 2, 3)
 
 
 @pytest.mark.parametrize(

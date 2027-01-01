@@ -34,7 +34,7 @@ from custom_components.ha_govee_led_ble.models.h617a.palette import PALETTE as S
 from custom_components.ha_govee_led_ble.models.h8604.video import BOX
 from custom_components.ha_govee_led_ble.models.identity import discovery_sku
 from custom_components.ha_govee_led_ble.models.lamp_presets import LampPreset
-from custom_components.ha_govee_led_ble.models.music import BY_LAMP, Span, bind_music
+from custom_components.ha_govee_led_ble.models.music import BY_LAMP, NO_EFFECT, CarryOver, Span, bind_music
 from custom_components.ha_govee_led_ble.models.music_replies import InlineMusicObservation, described_music
 from custom_components.ha_govee_led_ble.models.product import (
     Declaration,
@@ -154,9 +154,13 @@ def _music_model(music: tuple[MusicMode, ...], lights: int = 15) -> Resolved:
                 sensitivity=Span(0, 99, 99),
                 confirm=Reports.mode,
                 upload_reply="status" if any(mode.preset for mode in music) else None,
-                kept_sensitivity=None,
-                keeps_choices=False,
-                keeps_colour=False,
+                carry=CarryOver(
+                    sensitivity=False,
+                    style=NO_EFFECT,
+                    colour_mode=NO_EFFECT,
+                    colour=NO_EFFECT,
+                    colour_under_automatic=False,
+                ),
                 start_mode=music[0].slug,
                 before_write_interval=0.0,
             ),
@@ -2486,9 +2490,13 @@ def test_inherited_music_sensitivity_follows_a_resolved_limit() -> None:
             via.music,
             sensitivity=Span(0, 80, 80) if unit.firmware.at_least("2.00.00") else Span(0, 99, 99),
             confirm=read.mode,
-            kept_sensitivity=None,
-            keeps_choices=False,
-            keeps_colour=False,
+            carry=CarryOver(
+                sensitivity=False,
+                style=NO_EFFECT,
+                colour_mode=NO_EFFECT,
+                colour=NO_EFFECT,
+                colour_under_automatic=False,
+            ),
             start_mode="energetic",
             upload_reply="status",
             before_write_interval=0.0,
@@ -2508,7 +2516,7 @@ def test_h6076_separation_points_and_h6020_music_reply() -> None:
     h6020 = resolve_for(registry.MODELS["H6020"], protocol="1/1")
     body = bytes([0xAA, 0x05, 0x13, 0x41, 99]) + bytes(14)
     reply = status.decode(h6020, body + bytes((xor_checksum(body),)))
-    heard = InlineMusicObservation(99, None, complete=False, style=None)
+    heard = InlineMusicObservation(99, None, complete=False, style=None, zero_is_calm=False, forgets_colour=False)
     assert reply == status.Reply(("colour_mode", 0), {"mode": ("music", 0x41)}, inline_music=heard)
 
 
