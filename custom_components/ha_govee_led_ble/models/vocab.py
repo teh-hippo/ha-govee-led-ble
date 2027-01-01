@@ -226,6 +226,7 @@ class SensorSpec:
     held: tuple[str, ...] = ()  # further held values the option depends on, passed to `state` after the value
     attributes: Callable[[object], Mapping[str, object] | None] | None = None
     unread: str | None = None  # the option shown until a reply names one, and for a status it does not name
+    enabled_default: bool = True
 
 
 @dataclass(frozen=True)

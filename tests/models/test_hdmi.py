@@ -3,6 +3,8 @@
 from dataclasses import replace
 
 import pytest
+from homeassistant.const import EntityCategory
+from homeassistant.helpers import entity_registry as er
 
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
 from custom_components.ha_govee_led_ble.effects.templates import video_template
@@ -270,3 +272,24 @@ def test_hdmi_rejects_incomplete_or_camera_only_settings(changes, reason) -> Non
     model = resolve_for(MODELS[LAMP_SKU], protocol="1/1")
     with pytest.raises(EffectError, match=reason):
         compile_content(model, {**video_template(model, "movie"), **changes})
+
+
+@pytest.mark.parametrize("lamp", [LAMP_SKU], indirect=True)
+async def test_each_hdmi_input_says_whether_something_is_plugged_in(hass, setup_entry, lamp) -> None:
+    lamp.hdmi[3] = bytes([1, 0xA0])  # port 1 chosen; inputs 1 and 3 plugged in
+    registry = er.async_get(hass)
+    entry = await setup_entry(LAMP_SKU)
+    entities = {
+        item.translation_key: item
+        for item in er.async_entries_for_config_entry(registry, entry.entry_id)
+        if item.translation_key and item.translation_key.startswith("hdmi_")
+    }
+    assert sorted(entities) == ["hdmi_1", "hdmi_2", "hdmi_3", "hdmi_4"]
+    for item in entities.values():
+        assert item.entity_category is EntityCategory.DIAGNOSTIC
+        assert item.disabled_by is er.RegistryEntryDisabler.INTEGRATION
+        registry.async_update_entity(item.entity_id, disabled_by=None)
+    await hass.config_entries.async_reload(entry.entry_id)
+    await hass.async_block_till_done()
+    shown = [hass.states.get(entities[f"hdmi_{port}"].entity_id).state for port in range(1, 5)]
+    assert shown == ["connected", "not_connected", "connected", "not_connected"]
