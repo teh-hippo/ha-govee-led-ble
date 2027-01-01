@@ -52,6 +52,19 @@ PAINTINGS = {
 }
 
 
+def _upload_entries(packets: list[str]) -> tuple[int, set[tuple[int, tuple[int, ...], tuple[int, ...]]]]:
+    """The upload's kind and, for each colour record, what it says; the order of the records means nothing."""
+    body = b"".join(bytes.fromhex(packet)[2:-1] for packet in packets)
+    kind, count, rest = body[2], body[3], body[4:]
+    entries = set()
+    for _record in range(count):
+        tag, sections, colour, rest = rest[0], rest[1], tuple(rest[2:5]), rest[5:]
+        positions, rest = tuple(rest[:sections]), rest[sections:]
+        entries.add((tag, colour, positions))
+    assert not any(rest)
+    return kind, entries
+
+
 def _resolved() -> Iterator[tuple[str, Resolved]]:
     for sku, product in MODELS.items():
         for protocol in product.protocols or (None,):
@@ -69,6 +82,75 @@ def _as_before(m: Resolved) -> Resolved:
 
 def _everywhere(m: Resolved) -> tuple[int, ...]:
     return tuple(range(1, m.segments + 1))
+
+
+UPLOADS = {
+    "H612A": (
+        {"lights": 20},
+        (((1, 2, 3, 4, 5), RED), ((6, 7, 8, 9, 10), WARM)),
+        ("a300010240020005ffd5a105060708090005ff93", "a3ff000000010203040000000000000000000058"),
+    ),
+    "H7025": (
+        {},
+        ((tuple(range(1, 9)), RED), (tuple(range(9, 16)), BLUE)),
+        ("a300010240020008ff0000000102030405060715", "a3ff00070000ff08090a0b0c0d0e0000000000ab"),
+    ),
+}
+SHOW_UPLOAD = "3305150000000000000000000000000000000023"
+
+
+@pytest.mark.parametrize("sku", UPLOADS)
+def test_every_section_in_several_colours_goes_in_one_upload_then_is_shown(sku) -> None:
+    facts, groups, expected = UPLOADS[sku]
+    model = resolve_for(MODELS[sku], **facts)
+    *packets, show = [frame.hex() for frame in frames(model, SegmentColour(groups))]
+    assert show == SHOW_UPLOAD
+    assert [packet[:4] for packet in packets] == [packet[:4] for packet in expected]
+    assert _upload_entries(packets) == _upload_entries(list(expected))
+
+
+@pytest.mark.parametrize("sku", ["H7020", "H705A"])
+def test_the_other_upload_lamps_name_each_colour_once(sku) -> None:
+    model = resolve_for(MODELS[sku], lights=20)
+    first, *others = _everywhere(model)
+    *packets, show = [frame.hex() for frame in frames(model, SegmentColour((((first,), RED), (tuple(others), WARM))))]
+    assert show == SHOW_UPLOAD
+    assert _upload_entries(packets) == (0x40, {(0, RED, (0,)), (0, WARM, tuple(range(1, model.segments)))})
+
+
+def test_only_the_newer_protocol_of_the_h6076_uploads_its_sections() -> None:
+    intent = SegmentColour((((1,), RED), (tuple(range(2, 8)), BLUE)))
+    older = resolve_for(MODELS["H6076"], protocol="1/1")
+    newer = resolve_for(MODELS["H6076"], protocol="2/1")
+
+    assert frames(older, intent) == frames(_as_before(older), intent)
+    assert [frame.hex()[:2] for frame in frames(newer, intent)] == ["a3", "a3", "33"]
+
+
+@pytest.mark.parametrize("lamp", ["H612A"], indirect=True)
+@pytest.mark.parametrize("answer", ["accepted", "refused"])
+async def test_an_uploaded_painting_is_shown_only_once_the_lamp_has_taken_it(hass, lamp, answer) -> None:
+    product = lamp.speaks.model.product
+    pacing = replace(product.pacing, reply=0.05, read=0.1, state_poll=0, segment_poll=0)
+    device = heard(Device(hass, ADDRESS, paced(product, pacing)))
+    device.advertisement(lamp.speaks.advertised, lamp.speaks.name)
+    await device.refresh()
+    lamp.uploads = answer
+    before = len(lamp.written)
+    painted = SegmentColour((((1,), RED), (tuple(range(2, len(lamp.segments) + 1)), BLUE)))
+
+    if answer == "refused":
+        with pytest.raises(RejectedError):
+            await device.submit(painted)
+    else:
+        await device.submit(painted)
+
+    sent = [data.hex() for data in lamp.written[before:]]
+    assert (SHOW_UPLOAD in sent) is (answer == "accepted")
+    if answer == "accepted":
+        assert device.state.field(("colour", 1)).observed == RED
+        assert device.state.field(("colour", 2)).observed == BLUE
+    await device.link.release()
 
 
 @pytest.mark.parametrize("case", PAINTINGS)

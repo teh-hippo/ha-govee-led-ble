@@ -394,21 +394,7 @@ class Lamp:
             self.on_write(data)
         write = parse(self._write, data)
         if write.header == BYTE_INDEX_UPLOAD_PREFIX:
-            if write.body.index == 0:
-                self._upload = write.body.body.subtype
-            elif write.body.index == FINAL_BYTE_INDEX and self.uploads != "unanswered":
-                prefix = (
-                    [self.upload_ack_prefix]
-                    if self._upload in (Subtype.music_body, 0x0C) or (self.speaks.native and self._upload == 0x58)
-                    else []
-                )
-                if self._upload == Subtype.layered_effect and self.layered_reply_prefix is not None:
-                    prefix = [self.layered_reply_prefix]
-                answer = frame(BYTE_INDEX_UPLOAD_PREFIX, self._upload, *prefix, self.uploads == "refused")
-                if self.upload_ack_delay:
-                    asyncio.get_running_loop().call_later(self.upload_ack_delay, client.notify, answer)
-                else:
-                    client.notify(answer)
+            self._handle_upload(client, data, write.body)
             return
         if write.header == BULK_PREFIX:
             self._handle_bulk_query(client, data, write.body)
@@ -456,6 +442,40 @@ class Lamp:
                 client.notify(frame(REPORT_PREFIX, *LIGHT_STATUS, self.power, *self.parts))
             return
         self._handle_query(client, write.body)
+
+    def _handle_upload(self, client: FakeClient, data: bytes, upload: Any) -> None:
+        self._keep_upload(upload.index, data)
+        if upload.index == 0:
+            self._upload = upload.body.subtype
+        elif upload.index == FINAL_BYTE_INDEX and self.uploads != "unanswered":
+            prefix = (
+                [self.upload_ack_prefix]
+                if self._upload in (Subtype.music_body, Subtype.section_colours, 0x0C)
+                or (self.speaks.native and self._upload == 0x58)
+                else []
+            )
+            if self._upload == Subtype.layered_effect and self.layered_reply_prefix is not None:
+                prefix = [self.layered_reply_prefix]
+            answer = frame(BYTE_INDEX_UPLOAD_PREFIX, self._upload, *prefix, self.uploads == "refused")
+            if self.upload_ack_delay:
+                asyncio.get_running_loop().call_later(self.upload_ack_delay, client.notify, answer)
+            else:
+                client.notify(answer)
+
+    def _keep_upload(self, index: int, data: bytes) -> None:
+        if index == 0:
+            self._upload_data = bytearray()
+        self._upload_data += data[2:-1]
+
+    def _show_uploaded_sections(self) -> None:
+        self.mode, self.kelvin = None, 0
+        _marker, _frames, _subtype, records, *rest = self._upload_data
+        for _record in range(records):
+            _kind, count, red, green, blue, *rest = rest
+            for n in rest[:count]:
+                self.segments[n] = (self.segments[n][0], (red, green, blue))
+                self.lower_colours.pop(n, None)
+            rest = rest[count:]
 
     def _declined(self, client: FakeClient, data: bytes, opcode: Any) -> bool:
         declined = self.declines(data) if self.declines else None
@@ -656,6 +676,12 @@ class Lamp:
             body = command.body
             self.brightness = body.register if hasattr(body, "register") else body.percent
 
+    def _apply_whole(self, static: Any) -> None:
+        if static.static_sub == Cmd.StaticSub.show_upload:
+            self._show_uploaded_sections()
+        else:
+            self._apply_group(static.static_body)
+
     def _apply_group(self, body: Any) -> None:
         self.mode, self.kelvin = None, 0
         first = (body.group - 1) * len(body.colours)
@@ -699,8 +725,8 @@ class Lamp:
             for n in range(len(self.segments)):
                 if body.mask >> n & 1:
                     self.segments[n] = (self.segments[n][0], (body.rgb.red, body.rgb.green, body.rgb.blue))
-        elif static is not None and static.static_sub == Cmd.StaticSub.grouped_colours:
-            self._apply_group(static.static_body)
+        elif static is not None and static.static_sub in (Cmd.StaticSub.show_upload, Cmd.StaticSub.grouped_colours):
+            self._apply_whole(static)
         elif static is not None:
             self.mode = None
             body = static.static_body

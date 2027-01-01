@@ -70,6 +70,7 @@ enums:
     0x20: breathing
     0x47: scene_groups
   static_sub:
+    0x00: show_upload
     0x01: colour
     0x02: brightness
     0x04: grouped_colours
@@ -125,6 +126,7 @@ types:
         enum: static_sub
         valid:
           any-of:
+            - static_sub::show_upload
             - static_sub::colour
             - static_sub::brightness
             - static_sub::grouped_colours
@@ -133,9 +135,16 @@ types:
         type:
           switch-on: static_sub
           cases:
+            'static_sub::show_upload': static_show_upload
             'static_sub::colour': static_colour
             'static_sub::brightness': static_brightness
             'static_sub::grouped_colours': static_grouped_colours
+  static_show_upload:
+    seq:
+      - id: padding
+        type: u1
+        valid: 0
+        repeat: eos
   static_grouped_colours:
     doc: Four consecutive sections; groups count from 1, and places past the last section hold zeros.
     seq:

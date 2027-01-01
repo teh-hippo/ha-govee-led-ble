@@ -10,6 +10,28 @@ doc: |
   Bodies carried by an A3 upload after its header and subtype byte. Importing this
   block grants nothing; each SKU schema maps upload subtypes to the bodies it accepts.
 types:
+  section_colour_body:
+    doc: Each colour once, with the sections that take it, counted from 0.
+    seq:
+      - id: num_records
+        type: u1
+      - id: records
+        type: section_colour_record
+        repeat: expr
+        repeat-expr: num_records
+  section_colour_record:
+    seq:
+      - id: kind
+        type: u1
+        valid: 0
+      - id: num_sections
+        type: u1
+      - id: rgb
+        type: shared_values::rgb
+      - id: sections
+        type: u1
+        repeat: expr
+        repeat-expr: num_sections
   ripple_catalogue:
     seq:
       - id: marker
@@ -412,6 +434,7 @@ enums:
     0x0a: compose_scene
     0x0b: lamp_presets
     0x0c: curtain_scene
+    0x40: section_colours
     0x41: music_body
     0x53: curtain_picture
     0x54: curtain_animation

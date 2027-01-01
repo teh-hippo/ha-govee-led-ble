@@ -6,8 +6,8 @@ from itertools import batched
 from typing import TYPE_CHECKING, Any
 
 from ..protocol.converters import Rgb
-from ..protocol.writers import standard_commands
-from .upload_terms import UploadTerms
+from ..protocol.writers import effect_bodies, standard_commands
+from .upload_terms import LayeredReply, UploadTerms
 
 if TYPE_CHECKING:
     from .product import Resolved
@@ -55,3 +55,22 @@ class GroupedColours:
             for group, members in enumerate(batched(plain, self.size, strict=False), self.first_group)
         )
         return Sent(frames, section_values(plain), None)
+
+
+@dataclass(frozen=True, slots=True)
+class SectionsUpload:
+    """One upload naming each colour's sections, then the message that shows it; every white is a plain colour."""
+
+    reply: LayeredReply
+    before_write_interval: float = field(kw_only=True)
+
+    def __call__(self, m: Resolved, colours: Sequence[SectionPaint]) -> Sent:
+        plain = [one_colour(m, colour) for colour in colours]
+        records: dict[Rgb, list[int]] = {}
+        for index, colour in enumerate(plain):
+            records.setdefault(colour, []).append(index)
+        frames = (
+            *effect_bodies.section_colours(list(records.items())),
+            standard_commands.show_uploaded_sections(),
+        )
+        return Sent(frames, section_values(plain), UploadTerms(self.reply, self.before_write_interval))
