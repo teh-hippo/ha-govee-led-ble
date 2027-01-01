@@ -24,6 +24,7 @@ SHOW_UPLOAD = bytes((COMMAND, 5, 0x15, 0))
 SECTION_PAGE = bytes((QUERY, 0xA5))
 QUICK = 1.0  # well under the wait for one answer
 COLOUR_OPCODE, LATE, SHORT_WAIT = 5, 0.2, 0.5
+AFTER_THE_WAIT = 0.7  # after one wait for an answer has run out, before a second has
 
 
 async def _device(setup_entry, lamp):
@@ -125,6 +126,33 @@ async def test_the_next_command_does_not_take_a_late_answer_as_its_own(
     with suppress(UnansweredError):
         result = await device.submit(intents.Colour((0, 0, 255)))
     assert not result
+
+
+@pytest.mark.parametrize("lamp", ["H6006"], indirect=True)
+async def test_an_answer_not_come_by_the_end_of_the_look_stays_owed(hass, lamp, short_answer_wait, setup_entry) -> None:
+    device = await _device(setup_entry, lamp)
+    assert _look(device)[-1][:2] == bytes((COMMAND, COLOUR_OPCODE))
+    lamp.ack_delay[COLOUR_OPCODE] = AFTER_THE_WAIT
+    assert not await device.submit(intents.PutBack(device.static_snapshot()))
+    lamp.ack_delay.clear()
+    lamp.declines = lambda _data: "unanswered"
+    result = None
+    with suppress(UnansweredError):
+        result = await device.submit(intents.Colour((0, 0, 255)))
+    assert not result
+
+
+@pytest.mark.parametrize("lamp", ["H6006"], indirect=True)
+async def test_an_answer_owed_from_before_the_look_is_not_counted_as_its_own(
+    hass, lamp, short_answer_wait, setup_entry
+) -> None:
+    device = await _device(setup_entry, lamp)
+    snapshot = device.static_snapshot()
+    lamp.ack_delay[COLOUR_OPCODE] = AFTER_THE_WAIT
+    with suppress(UnansweredError):
+        await device.submit(intents.Colour((0, 0, 255)))
+    lamp.ack_delay.clear()
+    assert await device.submit(intents.PutBack(snapshot))
 
 
 @pytest.mark.parametrize("lamp", ["H617A", "H6093"], indirect=True)

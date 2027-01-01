@@ -320,6 +320,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             colour_only=not levels,
         ),
     )
+    if levels:
+        yield spec.reports(read.section_level_zero_shows(100))
     yield spec.reports(
         read.on_connect(Read.POWER, Read.BRIGHTNESS, Read.COLOUR_MODE, Read.SEGMENTS),
         read.polled(every_poll=(Read.POWER,), state=(Read.BRIGHTNESS, Read.COLOUR_MODE), segments=(Read.SEGMENTS,)),

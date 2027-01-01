@@ -20,7 +20,6 @@ from pytest_homeassistant.components.bluetooth import MockBleakClient
 
 from custom_components.ha_govee_led_ble.models.geometry import SectionLayout
 from custom_components.ha_govee_led_ble.models.product import Resolved
-from custom_components.ha_govee_led_ble.models.put_back import LevelsInGroups, OrdinaryLook, PackedLook
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.static_colour import Flagged, FlaggedOrLowest
 from custom_components.ha_govee_led_ble.models.status import EVERY_SECTION, Read
@@ -252,6 +251,7 @@ class Lamp:
     write_properties: tuple[CharacteristicPropertyName, ...] = ("write-without-response",)
     defer_notifications = False
     on_write: Callable[[bytes], None] | None = None  # told each frame as the lamp takes it
+    _sections_named_last = False  # the last colour message named its sections, rather than a group
 
     def __init__(self, speaks: Speaks) -> None:
         self.speaks = speaks
@@ -703,6 +703,7 @@ class Lamp:
 
     def _apply_group(self, body: Any) -> None:
         self.mode, self.kelvin = None, 0
+        self._sections_named_last = False
         first = (body.group - 1) * len(body.colours)
         for n, rgb in enumerate(body.colours, first):
             if n < len(self.segments):
@@ -751,6 +752,7 @@ class Lamp:
             body = static.static_body
             hit = [n for n in range(len(self.segments)) if int.from_bytes(body.mask.bits, "little") >> n & 1]
             if static.static_sub == Cmd.StaticSub.colour:
+                self._sections_named_last = True
                 rgb = body.rgb_preview if self.kelvin else body.rgb_direct  # a Kelvin write stores its companion
                 for n in hit:
                     self.segments[n] = (self.segments[n][0], (rgb.red, rgb.green, rgb.blue))
@@ -768,12 +770,15 @@ class Lamp:
                     self.segments[n] = (body.percent, self.segments[n][1])
 
     def _apply_levels(self, values: list[int]) -> None:
-        """Levels in order, or a group number then that group's levels where the lamp's look numbers its groups."""
-        size = _level_group(self.speaks.model)
-        groups = -(-len(self.segments) // size) if size else 0
+        """Levels in order, or a group number then that group's levels on a lamp that numbers them."""
+        sku = self.speaks.model.product.sku
+        size = _NUMBERED_LEVELS.get(sku)
         first = 0
-        if size and 1 <= values[0] <= groups and not any(values[1 + size :]):
-            first, values = (values[0] - 1) * size, values[1 : 1 + size]
+        if size is not None and not (self._sections_named_last and sku in _PLAIN_LEVELS_AFTER_NAMED_SECTIONS):
+            group, values, rest = values[0], values[1 : 1 + size], values[1 + size :]
+            assert 1 <= group <= -(-len(self.segments) // size), f"{sku} takes a group number first, not {group}"
+            assert not any(rest), f"{sku} takes {size} levels in a message"
+            first = (group - 1) * size
         for n, level in enumerate(values, first):
             if n < len(self.segments):
                 self.segments[n] = (level, self.segments[n][1])
@@ -890,18 +895,15 @@ class Lamp:
         return frame(QUERY_PREFIX, domain, value)
 
 
-_UNNUMBERED_LOOK_GROUP = 14  # a look of the lamp's own numbers its level messages
+# What each lamp takes, stated apart from its folder so that a folder sending the other kind fails.
+# A level message that starts with its group's number, and the levels it then carries:
+_NUMBERED_LEVELS = dict.fromkeys(
+    ("H1771", "H1AB2", "H607C", "H6099", "H60A4", "H60A6", "H61F5", "H66A0", "H705F", "H8604"), 14
+)
+# Of those, the lamps whose levels come in order, with no number, after a colour message that names its sections:
+_PLAIN_LEVELS_AFTER_NAMED_SECTIONS = frozenset(("H607C", "H6099", "H66A0", "H705F", "H8604"))
 _BRIGHTNESS_FIELDS = ("register", "percent", "value")
 _WHOLE_SUBS = ("show_upload", "grouped_colours", "levels")
-
-
-def _level_group(model: Resolved) -> int | None:
-    """How many levels one numbered message of the lamp's look carries; None where its levels are not numbered."""
-    look = model.put_back.look if model.put_back else None
-    levels = getattr(look, "levels", None) or getattr(getattr(look, "colours", None), "levels", None)
-    if isinstance(levels, LevelsInGroups):
-        return levels.size
-    return None if isinstance(look, (OrdinaryLook, PackedLook)) else _UNNUMBERED_LOOK_GROUP
 
 
 def _named(opcode: Any) -> str | None:

@@ -12,8 +12,10 @@ from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.status import Read
 from custom_components.ha_govee_led_ble.models.video import VIDEO_ZONES
 from custom_components.ha_govee_led_ble.models.vocab import VideoSetting
+from custom_components.ha_govee_led_ble.protocol.writers import standard_commands
 from custom_components.ha_govee_led_ble.runtime import intents
 from custom_components.ha_govee_led_ble.runtime.status import FieldKey, Reply, decode
+from tests.fake_lamp import Lamp, lamp_for, parse
 from tests.frames import frame
 from tests.identified import resolve_for
 
@@ -157,10 +159,20 @@ async def test_effect_off_works_whatever_section_level_was_reported(hass, lamp, 
     assert {reported for reported, _colour in lamp.segments} == {level}
 
 
-@pytest.mark.parametrize("lamp", ["H617A"], indirect=True)
+@pytest.mark.parametrize("lamp", ["H6046", "H6053", "H6125", "H6144"], indirect=True)
+async def test_a_section_level_reported_as_zero_is_shown_as_full(hass, lamp, setup_entry) -> None:
+    lamp.segments = [(0, colour) for _level, colour in lamp.segments]
+    device = (await setup_entry(lamp.speaks.model.sku)).runtime_data.device
+    await device.refresh()
+    snapshot = device.static_snapshot()
+    assert snapshot is not None
+    assert {snapshot.appearance["level", n] for n in range(1, len(lamp.segments) + 1)} == {100}
+
+
+@pytest.mark.parametrize("lamp", ["H617A", "H60A6", "H7046"], indirect=True)
 async def test_a_section_level_reported_as_zero_is_shown_and_put_back_as_full(hass, lamp, setup_entry) -> None:
     lamp.segments = [(0, colour) for _level, colour in lamp.segments]
-    device = (await setup_entry("H617A")).runtime_data.device
+    device = (await setup_entry(lamp.speaks.model.sku)).runtime_data.device
     await device.refresh()
     snapshot = device.static_snapshot()
     assert snapshot is not None
@@ -168,3 +180,10 @@ async def test_a_section_level_reported_as_zero_is_shown_and_put_back_as_full(ha
     lamp.segments = [(10, colour) for _level, colour in lamp.segments]
     assert await device.submit(intents.PutBack(snapshot))
     assert {reported for reported, _colour in lamp.segments} == {100}
+
+
+def test_the_fake_lamp_refuses_levels_of_the_kind_it_does_not_take() -> None:
+    numbered = Lamp(lamp_for("H1771"))
+    plain_levels = standard_commands.section_levels([100] * 15, group=None)
+    with pytest.raises(AssertionError, match="group number"):
+        numbered.apply_command(parse(numbered._write, plain_levels).body, plain_levels)

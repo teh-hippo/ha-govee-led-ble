@@ -314,6 +314,16 @@ def test_h6102_below_1_03_01_sends_the_colour_alone_as_it_was_picked() -> None:
     assert brightness.startswith("3304") and colour == red
 
 
+BLACK, BLACK_GOES_BACK_AS = (0, 0, 0), "33050d010101"
+
+
+@pytest.mark.parametrize("sku", ["H6006", "H6008", "H600A", "H600B", "H601C", "H6022", "H6179", "H6195", "H70B1"])
+def test_a_one_colour_lamp_holding_black_takes_the_colour_the_reference_puts_in_its_place(sku: str) -> None:
+    model = resolve_for(MODELS[sku], max(MODELS[sku].protocols))
+    colours = [packet for packet in sent(model, look([BLACK])) if packet.startswith("3305")]
+    assert colours and all(packet.startswith(BLACK_GOES_BACK_AS) for packet in colours)
+
+
 def _without(held: Mapping[Any, object], key: object) -> dict[Any, object]:
     return {name: value for name, value in held.items() if name != key}
 
