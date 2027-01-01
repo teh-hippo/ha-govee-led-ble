@@ -18,6 +18,7 @@ from .status import (
 
 _APPEARANCE_FIELDS = frozenset({"colour", "gradient", "level"})
 _USE_OBSERVED = object()
+REMOTE_WAITING = "remote_pairing_waiting"  # held while the lamp waits for a button on its remote
 
 
 @dataclass

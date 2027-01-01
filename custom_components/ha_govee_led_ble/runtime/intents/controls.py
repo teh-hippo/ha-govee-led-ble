@@ -36,6 +36,7 @@ from .requests import (
     PartPower,
     Power,
     Query,
+    RemotePairing,
     RunAction,
     SegmentBrightness,
     SegmentColour,
@@ -80,6 +81,10 @@ def _device_frames(m: Resolved, intent: Intent) -> list[bytes]:
             return [_kelvin(m, segments, kelvin, companion)]
         case PartPower(key, on, mask):
             return [_part_power(m, key, on, mask)]
+        case RemotePairing(pair):
+            if m.remote is None:
+                raise ValueError(f"{m.sku} has no remote to pair")
+            return [m.remote.write(pair)]
         case RunAction(name, options):
             if (action := m.action(name)) is None:
                 raise ValueError(f"{m.sku} with this identity cannot {name.replace('_', ' ')}")
@@ -169,6 +174,8 @@ def _query_one(m: Resolved, read: ReadName) -> bytes:
 def _query(m: Resolved, read: ReadName, group: int) -> bytes:
     if read not in m.reads:
         raise ValueError(f"{m.sku} cannot read {read}")
+    if read == Read.REMOTE_PAIRING and m.remote:
+        return m.remote.query()
     if read == Read.LAMP_PRESETS and m.device_presets and (query := m.device_presets.request(())):
         return query
     if own := m.own.queries.get(read):

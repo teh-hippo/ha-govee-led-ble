@@ -52,6 +52,7 @@ from .requests import (
     PartPower,
     Power,
     PutBack,
+    RemotePairing,
     RunAction,
     Saved,
     Scene,
@@ -310,7 +311,7 @@ def also_changed(m: Resolved, intent: Intent) -> list[ReadName]:
 
 def evidence(m: Resolved, intent: Intent) -> Evidence | None:
     """What confirms an intent. A video setting is confirmed by the lamp accepting it, as the reference does."""
-    if isinstance(intent, RunAction):
+    if isinstance(intent, RunAction | RemotePairing):
         return ACK
     if isinstance(intent, SceneGroups):
         assert m.scene_grouping is not None

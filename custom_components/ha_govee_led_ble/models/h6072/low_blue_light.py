@@ -31,7 +31,7 @@ def _set(_m: Resolved, values: Mapping[str, Any]) -> list[bytes]:
     if not (1 if chosen else 0) <= level <= PERCENT_MAX:  # the lamp may report zero, but nobody may choose it
         raise ValueError("invalid low-blue-light setting")
     root, command = _start("command", "CommandWrite")
-    command.opcode = schema_root("standard_commands").CommandOp.low_blue_light
+    command.opcode = schema_root("h6072").CommandOp.low_blue_light
     command.body = body = child(schema_root("h6072").SetBody, command)
     body.enabled = int(enabled)
     body.red, body.green, body.blue = PERCENT_MAX, PERCENT_MAX, level

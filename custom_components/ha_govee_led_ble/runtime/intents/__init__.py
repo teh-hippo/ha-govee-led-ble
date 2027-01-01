@@ -48,6 +48,7 @@ from .requests import PartPower as PartPower
 from .requests import Power as Power
 from .requests import PutBack as PutBack
 from .requests import Query as Query
+from .requests import RemotePairing as RemotePairing
 from .requests import RunAction as RunAction
 from .requests import Saved as Saved
 from .requests import Scene as Scene

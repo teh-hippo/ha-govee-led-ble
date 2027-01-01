@@ -41,6 +41,8 @@ enums:
     0x41: power_on_behaviour
     0x60: dreamview_module
     0xa3: gradual
+    0xa4: remote_pairing
+    0xa6: leave_remote_pairing
 types:
   write:
     seq:
@@ -87,7 +89,7 @@ types:
         type: u1
         enum: lamp_reports::report
         valid:
-          any-of: [lamp_reports::report::brightness, lamp_reports::report::detail, lamp_reports::report::members, lamp_reports::report::dreamview, lamp_reports::report::breathing]
+          any-of: [lamp_reports::report::brightness, lamp_reports::report::detail, lamp_reports::report::members, lamp_reports::report::dreamview, lamp_reports::report::breathing, lamp_reports::report::remote_pairing]
       - id: body
         size: 17
         type:
@@ -98,6 +100,7 @@ types:
             'lamp_reports::report::members': members_reply
             'lamp_reports::report::dreamview': dreamview_report_reply
             'lamp_reports::report::breathing': breathing_report
+            'lamp_reports::report::remote_pairing': standard_status_flag_reply
   command_write:
     seq:
       - id: opcode
@@ -117,6 +120,8 @@ types:
             'command_op::power_on_behaviour': setting
             'command_op::dreamview_module': command
             'command_op::gradual': flag_cmd
+            'command_op::remote_pairing': flag_cmd
+            'command_op::leave_remote_pairing': zero_body
         valid:
           expr: 'opcode != command_op::part_enable or _.as<enable>.part <= 1'
   multi:
@@ -169,6 +174,7 @@ types:
             - standard_queries::domain::power_on_behaviour
             - standard_queries::domain::dreamview_module
             - standard_queries::domain::gradual
+            - standard_queries::domain::remote_pairing
             - standard_queries::domain::segments
       - id: body
         size: 17
@@ -185,6 +191,7 @@ types:
             'standard_queries::domain::power_on_behaviour': zero_body
             'standard_queries::domain::dreamview_module': music_group_query
             'standard_queries::domain::gradual': zero_body
+            'standard_queries::domain::remote_pairing': zero_body
             'standard_queries::domain::segments': segment_query_body(4)
   status_reply:
     params:
@@ -208,6 +215,7 @@ types:
             - standard_status::domain::power_on_behaviour
             - standard_status::domain::dreamview_module
             - standard_status::domain::gradual
+            - standard_status::domain::remote_pairing
             - standard_status::domain::segments
       - id: body
         size: 17
@@ -224,6 +232,7 @@ types:
             'standard_status::domain::power_on_behaviour': power_on_reply
             'standard_status::domain::dreamview_module': dreamview_module_reply
             'standard_status::domain::gradual': standard_status_flag_reply
+            'standard_status::domain::remote_pairing': standard_status_flag_reply
             'standard_status::domain::segments': segment_page_reply(segment_count, segment_group_size)
   preset_page_query:
     seq:

@@ -31,6 +31,7 @@ from .effects import PALETTE
 from .low_blue_light import OWN as LOW_BLUE_LIGHT
 from .music import MUSIC, music_with_uploaded_palettes
 from .paint import PAINT
+from .remote import REMOTE
 
 DIY_SLOTS = (1, 240)
 
@@ -70,6 +71,7 @@ SCENE_COLOURS = SceneColours(
 def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) -> Iterator[Declaration]:
     yield spec.upload_answered_after_last_packet(seconds=6.0, packets=100)
     yield spec.brush(RED)
+    yield REMOTE
     wait_on_1x = 0.12 if unit.hardware_1x else 0.0
     wait_on_1x_or_2_01 = 0.12 if unit.hardware_1x or unit.hardware.in_half_open_range("2.01.00", "2.02.00") else 0.0
     levels = unit.firmware.at_least("1.00.11") and unit.hardware.at_least("1.00.01")

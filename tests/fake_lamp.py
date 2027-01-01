@@ -242,6 +242,7 @@ class Lamp:
     upload_ack_prefix = 0
     upload_ack_delay = 0.0  # seconds before a finished byte-index upload is answered
     layered_reply_prefix: int | None = None
+    remote_paired = 0  # what it reports of its own remote
     missing_light_characteristic: str | None = None
     write_properties: tuple[CharacteristicPropertyName, ...] = ("write-without-response",)
     defer_notifications = False
@@ -359,6 +360,8 @@ class Lamp:
                 lengths = b"".join(length.to_bytes(2, "little") for length in body.lengths)
                 mask = sum(1 << index for index, reversed_ in enumerate(body.reversed) if reversed_)
                 self.versions[0x48] = bytes([0, body.num_lengths]) + lengths + bytes([mask])
+            case "remote_pairing":
+                self.remote_paired *= body.value  # forgotten at once; a pairing is reported by the lamp
             case "brightness_mode" if not self.ignore_writes:
                 self.brightness_mode = body.value
             case "configured_strings" if not self.ignore_writes:
@@ -760,6 +763,8 @@ class Lamp:
             return frame(QUERY_PREFIX, domain, self.camera[domain])
         if domain == Domain.current_limit:
             return frame(QUERY_PREFIX, domain, self.current_limit)
+        if domain == Domain.remote_pairing:
+            return frame(QUERY_PREFIX, domain, self.remote_paired)
         if domain == Domain.logo:
             return frame(QUERY_PREFIX, domain, self.logo)
         if domain == Domain.low_blue_light:

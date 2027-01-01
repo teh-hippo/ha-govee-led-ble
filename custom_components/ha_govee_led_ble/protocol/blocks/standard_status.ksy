@@ -44,6 +44,7 @@ enums:
     0x7b: lamp_presets
     0xa2: colour_segments
     0xa3: gradual
+    0xa4: remote_pairing
     0xa5: segments
     0xa6: logo
     0xa7: installation_direction

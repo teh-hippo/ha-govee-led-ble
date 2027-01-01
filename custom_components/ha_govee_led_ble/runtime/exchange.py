@@ -58,6 +58,14 @@ class CalibrationUncertainError(UnansweredError):
     """The calibration may have started, but completion was not observed."""
 
 
+class LampOffError(DeviceCommandError):
+    """The lamp takes this only while it is on."""
+
+
+class RemoteNotPairedError(DeviceCommandError):
+    """The wait ended without the lamp reporting a paired remote."""
+
+
 @dataclass(slots=True)
 class _UploadProgress:
     packets: int
