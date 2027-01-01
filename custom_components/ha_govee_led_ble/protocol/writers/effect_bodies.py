@@ -23,6 +23,7 @@ _PAIR = 2  # family_style
 _PAINT_HEAD = 3 + _RGB + 1  # effect, speed, brightness, background, num_groups
 _PAINT_GROUP_HEAD = 1 + _RGB  # num_segment_indices, fill
 _DIY_HEAD = 4  # family, style, speed, len_palette
+_SECTION_RECORD_HEAD = 2 + _RGB  # kind, num_sections, rgb
 
 SelectType = SharedValues.SelectType
 
@@ -159,6 +160,21 @@ class Layer:
     movements: tuple[Movement, Movement]  # selected area, overall
     priority: int
     excess: bytes
+
+
+def section_colours(records: Sequence[tuple[Rgb, Sequence[int]]]) -> list[bytes]:
+    """Upload each colour once, with the sections that take it, counted from 0."""
+    root = EffectBodies.SectionColourBody()
+    root.num_records = len(records)
+    root.records = []
+    for colour, sections in records:
+        record = child(EffectBodies.SectionColourRecord, root)
+        record.kind, record.num_sections = 0, len(sections)
+        record.rgb = rgb_node(record, colour)
+        record.sections = list(sections)
+        root.records.append(record)
+    size = 1 + sum(_SECTION_RECORD_HEAD + len(sections) for _colour, sections in records)
+    return fragment_byte_indexed(Subtype.section_colours, serialize(root, size))
 
 
 def layered_effect(layers: Sequence[Layer]) -> list[bytes]:

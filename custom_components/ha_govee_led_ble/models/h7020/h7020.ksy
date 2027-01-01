@@ -70,13 +70,13 @@ types:
         type: u1
       - id: template_status
         type: u1
-        if: opcode == 2
+        if: opcode == 2 or opcode == effect_bodies::upload_subtype::section_colours.to_i
     instances:
       is_success:
         value: status == 0
       template_success:
         value: template_status == 0
-        if: opcode == 2
+        if: opcode == 2 or opcode == effect_bodies::upload_subtype::section_colours.to_i
   command_write:
     seq:
       - id: opcode
@@ -176,6 +176,7 @@ types:
           any-of:
             - effect_bodies::upload_subtype::layered_effect
             - effect_bodies::upload_subtype::palette_diy
+            - effect_bodies::upload_subtype::section_colours
       - id: body
         size-eos: true
         type:
@@ -183,6 +184,7 @@ types:
           cases:
             'effect_bodies::upload_subtype::layered_effect': layered_effect
             'effect_bodies::upload_subtype::palette_diy': palette_diy
+            'effect_bodies::upload_subtype::section_colours': section_colour_upload
   power_cmd:
     seq:
       - id: is_on
@@ -257,6 +259,7 @@ types:
         enum: standard_commands::static_sub
         valid:
           any-of:
+            - standard_commands::static_sub::show_upload
             - standard_commands::static_sub::colour
             - standard_commands::static_sub::brightness
       - id: static_body
@@ -264,8 +267,42 @@ types:
         type:
           switch-on: static_sub
           cases:
+            'standard_commands::static_sub::show_upload': static_show_upload
             'standard_commands::static_sub::colour': static_colour
             'standard_commands::static_sub::brightness': static_brightness
+  static_show_upload:
+    doc: Show the section colours just uploaded.
+    seq:
+      - id: padding
+        type: u1
+        valid: 0
+        repeat: eos
+  section_colour_upload:
+    doc: Each colour once, with the sections that take it, counted from 0.
+    seq:
+      - id: num_records
+        type: u1
+      - id: records
+        type: section_colour_record
+        repeat: expr
+        repeat-expr: num_records
+      - id: padding
+        type: u1
+        valid: 0
+        repeat: eos
+  section_colour_record:
+    seq:
+      - id: kind
+        type: u1
+        valid: 0
+      - id: num_sections
+        type: u1
+      - id: rgb
+        type: shared_values::rgb
+      - id: sections
+        type: u1
+        repeat: expr
+        repeat-expr: num_sections
   static_colour:
     doc: >
       A Kelvin write carries constant white as its direct RGB; the device stores the preview colour as the rendered companion.

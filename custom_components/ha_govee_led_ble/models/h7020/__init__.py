@@ -134,7 +134,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         confirm_brightness=Read.SEGMENTS,
         white_reach=as_picked,
         brightness_reach=as_picked,
-        every_section=via.one_by_one,
+        every_section=via.sections_upload("prefix_status", before_write_interval=0.0),
     )
     yield spec.settings(POWER_MEMORY)
 
