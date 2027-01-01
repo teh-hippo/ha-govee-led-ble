@@ -160,7 +160,7 @@ OWN_WITH_CALIBRATION = replace(
     },
     sensors={
         "white_balance_calibrated": SensorSpec(
-            "white_balance_calibrated", ("calibrated", "not_calibrated"), state=_calibration
+            "white_balance_calibrated", ("calibrated", "not_calibrated"), state=_calibration, enabled_default=True
         )
     },
 )

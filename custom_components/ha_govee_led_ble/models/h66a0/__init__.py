@@ -103,7 +103,7 @@ POWER_ON_CONTROL = SelectSpec(
     reported_in=Register.POWER_ON_BEHAVIOUR,
 )
 CAMERA_STATUS_SENSOR = SensorSpec(
-    Read.CAMERA_STATUS, ("absent", "healthy", "incompatible", "unknown"), unread="unknown"
+    Read.CAMERA_STATUS, ("absent", "healthy", "incompatible", "unknown"), unread="unknown", enabled_default=True
 )
 
 

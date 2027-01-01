@@ -70,7 +70,7 @@ connection = Connection(
 
 GRADUAL_CONTROL = SwitchSpec(Register.GRADUAL, visible_default=True, reported_in=Register.GRADUAL)
 CAMERA_STATUS_SENSOR = SensorSpec(
-    Read.CAMERA_STATUS, ("absent", "healthy", "incompatible", "unknown"), unread="unknown"
+    Read.CAMERA_STATUS, ("absent", "healthy", "incompatible", "unknown"), unread="unknown", enabled_default=True
 )
 
 
