@@ -75,8 +75,9 @@ def not_zero(value: int) -> bool:
     return value != 0
 
 
-def above_one(value: int) -> bool:
-    return value > 1
+def one_or_zero(value: int) -> bool | None:
+    """One for on, zero for off; any other value says neither."""
+    return {0: False, 1: True}.get(value)
 
 
 @dataclass(frozen=True, slots=True)

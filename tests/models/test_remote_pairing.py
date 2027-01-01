@@ -356,14 +356,75 @@ async def test_any_answer_but_zero_is_a_paired_remote(hass, lamp, setup_entry) -
 
 
 @pytest.mark.parametrize(
-    ("lamp", "shows", "step"), [("H6072", "not_paired", "menu"), ("H607C", "unknown", "init")], indirect=["lamp"]
+    ("lamp", "shows", "choice"),
+    [("H6072", "not_paired", "pair_remote"), ("H607C", "unknown", "read_remote")],
+    indirect=["lamp"],
 )
-async def test_no_answer_at_first_means_what_the_lamp_says(hass, lamp, quick_reads, setup_entry, shows, step) -> None:
-    lamp.drop[Domain.remote_pairing] = 2  # the connect read and its one retry
+async def test_no_answer_means_what_the_lamp_says(hass, lamp, quick_reads, setup_entry, shows, choice) -> None:
+    lamp.drop[Domain.remote_pairing] = 3  # the connect read, its one retry and the read on opening
     entry = await enabled_entry(hass, setup_entry, lamp.speaks.model.sku)
-    assert lamp.drop[Domain.remote_pairing] == 0
     assert status(hass) == shows
-    assert (await open_window(hass, entry))["step_id"] == step
+    menu = await open_window(hass, entry)
+    assert lamp.drop[Domain.remote_pairing] == 0
+    assert menu["menu_options"] == ["device_options", choice]
+    assert status(hass) == shows
+
+    menu = await open_window(hass, entry)  # the lamp answers this time
+    assert menu["menu_options"] == ["device_options", "pair_remote"]
+
+
+@pytest.mark.parametrize("lamp", ["H607C"], indirect=True)
+async def test_a_pairing_that_could_not_be_read_can_be_read_again(hass, lamp, quick_reads, setup_entry) -> None:
+    lamp.drop[Domain.remote_pairing] = 3
+    entry = await enabled_entry(hass, setup_entry, "H607C")
+    menu = await open_window(hass, entry)
+    lamp.remote_paired = 1
+    menu = await choose(hass, menu, "read_remote")
+    assert (menu["step_id"], menu["menu_options"]) == ("menu", ["device_options", "unpair_remote"])
+
+
+@pytest.mark.parametrize("lamp", ["H6072"], indirect=True)
+async def test_opening_asks_a_lamp_that_is_off_once(hass, lamp, setup_entry) -> None:
+    lamp.remote_paired = 1
+    entry = await enabled_entry(hass, setup_entry, "H6072")
+    assert not lamp.power
+    lamp.remote_paired = 0  # a change the lamp's notice of never arrived
+    lamp.written.clear()
+    assert (await open_window(hass, entry))["menu_options"] == ["device_options", "pair_remote"]
+    assert lamp.written.count(ASK) == 1
+    assert status(hass) == "not_paired"
+
+
+@pytest.mark.parametrize("lamp", ["H6072"], indirect=True)
+async def test_opening_without_a_link_shows_what_was_last_known(hass, lamp, setup_entry) -> None:
+    lamp.remote_paired = 1
+    entry = await enabled_entry(hass, setup_entry, "H6072")
+    await entry.runtime_data.device.link.release()
+    lamp.remote_paired, links = 0, len(lamp.clients)
+    lamp.written.clear()
+    assert (await open_window(hass, entry))["menu_options"] == ["device_options", "unpair_remote"]
+    assert lamp.written == [] and len(lamp.clients) == links
+
+
+@pytest.mark.parametrize("lamp", ["H6072"], indirect=True)
+async def test_a_window_outliving_its_entry_can_still_be_read_again(hass, lamp, setup_entry) -> None:
+    entry = await enabled_entry(hass, setup_entry, "H6072")
+    menu = await open_window(hass, entry)
+    assert await hass.config_entries.async_unload(entry.entry_id)
+    menu = await hass.config_entries.options.async_configure(menu["flow_id"])
+    assert menu["menu_options"] == ["device_options", "read_remote"]
+    assert (await choose(hass, menu, "read_remote"))["menu_options"] == ["device_options", "read_remote"]
+
+
+@pytest.mark.parametrize("lamp", ["H6072"], indirect=True)
+async def test_an_old_form_does_not_pair_a_paired_lamp_again(hass, lamp, setup_entry) -> None:
+    lamp.power = True
+    entry = await enabled_entry(hass, setup_entry, "H6072")
+    form = await choose(hass, await open_window(hass, entry), "pair_remote")
+    lamp.clients[-1].notify(PAIRED)
+    menu = await submit(hass, form)
+    assert (menu["type"], menu["menu_options"]) == (FlowResultType.MENU, ["device_options", "unpair_remote"])
+    assert PAIR not in lamp.written
 
 
 @pytest.mark.parametrize("lamp", ["H6072"], indirect=True)
@@ -406,6 +467,9 @@ async def test_a_failed_unpair_is_not_reported_as_unpaired(hass, lamp, setup_ent
     result, moved = await start_unpairing(hass, entry)
     lamp.clients[-1].notify(FAILED)
     assert (await answer(hass, result, moved))["reason"] == "remote_still_paired"
+    assert status(hass) == "paired"
+    lamp.remote_paired = 1  # what failed left the lamp as it was
+    assert (await open_window(hass, entry))["menu_options"] == ["device_options", "unpair_remote"]
 
 
 @pytest.mark.parametrize("lamp", ["H6072"], indirect=True)
@@ -450,5 +514,8 @@ async def test_a_window_left_open_past_the_entry_says_the_light_is_unreachable(h
         failed, moved = await choose(hass, await open_window(hass, entry), "pair_remote"), window_moves_on(hass)
         failed = await answer(hass, await submit(hass, failed), moved)
     assert await hass.config_entries.async_unload(entry.entry_id)
-    assert (await choose(hass, failed, "try_again"))["step_id"] == "pair_unreachable"
+    unreachable = await choose(hass, failed, "try_again")
+    assert unreachable["step_id"] == "pair_unreachable"
+    again = await hass.config_entries.options.async_configure(unreachable["flow_id"])
+    assert (again["type"], again["step_id"]) == (FlowResultType.MENU, "pair_unreachable")
     assert (await submit(hass, unpairing))["reason"] == "remote_unreachable"

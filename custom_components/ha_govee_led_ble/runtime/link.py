@@ -63,6 +63,7 @@ class Link:
         self._shutdown = False
         self._writer: BleakGATTCharacteristic | None = None
         self._closing: asyncio.Task[None] | None = None
+        self._writing = asyncio.Lock()
 
     @property
     def connected(self) -> bool:
@@ -196,6 +197,10 @@ class Link:
 
     async def write(self, frame: bytes, *, guard: Callable[[], None] | None = None) -> None:
         """`guard` runs before every packet and every resend; refusing before the first packet leaves the link up."""
+        async with self._writing:  # a frame may take several packets, which another frame's must not come between
+            await self._write(frame, guard)
+
+    async def _write(self, frame: bytes, guard: Callable[[], None] | None) -> None:
         client = self._client
         writer = self._writer
         generation = self.generation

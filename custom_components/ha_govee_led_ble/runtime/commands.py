@@ -980,6 +980,14 @@ class Commands:
         if action.recounts:
             await self._refresh_configured_segments(True)
 
+    async def read_remote(self) -> None:
+        """Ask once whether a remote is paired. A closed link is neither waited for nor reopened."""
+        if not self.link.connected:
+            return
+        async with self._lock:
+            if self.link.connected:
+                await self.read([Query(Read.REMOTE_PAIRING)], once=True)
+
     async def _remote_pairing(self, m: Resolved, intent: intents.RemotePairing, op: operations.Operation) -> None:
         """Ask the lamp to pair its own remote, or to forget it. The caller waits for the lamp to report the result."""
         remote = m.remote

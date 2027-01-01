@@ -2,15 +2,14 @@
 
 from ...protocol.writers.remote_pairing import leave, pair, query
 from ..remote import Remote
-from ..status import above_one, exactly_one, not_zero
+from ..status import not_zero, one_or_zero
 
 REMOTE = Remote(
     query=query,
     write=pair,
     leave=leave,
     read_paired=not_zero,
-    notice_paired=exactly_one,
-    notice_failed=above_one,
+    notice_paired=one_or_zero,
     unanswered=None,
     wait=60.0,
     enabled_default=False,
