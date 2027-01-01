@@ -161,8 +161,11 @@ def _detail(m: Resolved, detail: Any) -> Mapping[Any, object]:
 
 
 def _speaker_report(_m: Resolved, report: Any) -> Mapping[Any, object]:
-    if report.kind.name == "volume":
+    kind = getattr(report.kind, "name", None)
+    if kind == "volume":
         return {"speaker_volume": report.body.level}
+    if kind != "playing":
+        return {}
     return {**_phone(report.body), **playing(report.body)}
 
 
