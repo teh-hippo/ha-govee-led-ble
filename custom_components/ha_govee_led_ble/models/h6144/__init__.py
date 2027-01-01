@@ -10,7 +10,6 @@ from ..layered_presets import LayerCounts
 from ..music_replies import described_music
 from ..product import Declaration, Operations, Reports, Specification, Unit, as_picked
 from ..scenes import (
-    ALL_LAYERED_OPERATIONS,
     ANY_FORMAT,
     EVERY_SCENE_OPERATION,
     FORMAT_ZERO_LAYERED_OPERATIONS,
@@ -172,9 +171,16 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     # Only a lamp that edits layers starts an edited scene.
     edited_start = via.scene_selector if levels or fw.at_least("1.04.00") or pair == "1/2" else None
     if fw.at_least("1.04.00") or pair != "1/1":
-        unfiltered = fw.below("1.04.00") and pair == "2/1"
-        upload = (
-            via.scenes_by_upload(
+        # Below 1.04.00 protocol 2/1 takes each scene's code alone.
+        route = (
+            via.scenes_by_code(
+                operations=EVERY_SCENE_OPERATION,
+                scene_formats=ANY_FORMAT,
+                selects_every_scene=True,
+                before_write_interval=scene_wait,
+            )
+            if fw.below("1.04.00") and pair == "2/1"
+            else via.scenes_by_upload(
                 operations=EVERY_SCENE_OPERATION,
                 scene_formats=frozenset({0, 1}),
                 palette_colours=(4, 4),
@@ -185,8 +191,8 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             ).with_recolouring(SCENE_COLOURS)
             if levels
             else via.scenes_by_upload(
-                operations=ALL_LAYERED_OPERATIONS if unfiltered else FORMAT_ZERO_LAYERED_OPERATIONS,
-                scene_formats=ANY_FORMAT if unfiltered else frozenset({0}),
+                operations=FORMAT_ZERO_LAYERED_OPERATIONS,
+                scene_formats=frozenset({0}),
                 palette_colours=(4, 4),
                 compose=None,
                 confirm_start=False,
@@ -196,7 +202,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         )
         yield spec.scenes(
             unit.menu.scenes,
-            upload,
+            route,
             confirm=read.mode,
             speed_names=(
                 ("Slow", "Medium", "Fast"),

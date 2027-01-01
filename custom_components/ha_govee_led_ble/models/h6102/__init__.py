@@ -20,7 +20,13 @@ from ..identity import (
 )
 from ..layered_presets import LayerCounts
 from ..product import ColourRead, Declaration, Observation, Operations, Reports, Specification, Unit, White, as_picked
-from ..scenes import ALL_LAYERED_OPERATIONS, ANY_FORMAT, FORMAT_ZERO_LAYERED_OPERATIONS, SceneColours
+from ..scenes import (
+    ALL_LAYERED_OPERATIONS,
+    ANY_FORMAT,
+    EVERY_SCENE_OPERATION,
+    FORMAT_ZERO_LAYERED_OPERATIONS,
+    SceneColours,
+)
 from ..status import (
     EVERY_SECTION,
     REREAD_EVERYTHING,
@@ -269,19 +275,28 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         else None
     )
     if fw.at_least("1.04.00") or (segmented and pair != "1/1"):
-        # Below 1.04.00 only protocols 1/2 and 10/2 leave scenes out by their format.
-        unfiltered = fw.below("1.04.00") and pair not in ("1/2", "10/2")
-        yield spec.scenes(
-            unit.menu.scenes,
+        # Below 1.04.00 only protocols 1/2 and 10/2 take uploaded scenes; the rest take each scene's code alone.
+        route = (
             via.scenes_by_upload(
-                operations=ALL_LAYERED_OPERATIONS if extended or unfiltered else FORMAT_ZERO_LAYERED_OPERATIONS,
-                scene_formats=ANY_FORMAT if extended or unfiltered else frozenset({0}),
+                operations=ALL_LAYERED_OPERATIONS if extended else FORMAT_ZERO_LAYERED_OPERATIONS,
+                scene_formats=ANY_FORMAT if extended else frozenset({0}),
                 palette_colours=(4, 4),
                 compose=None,
                 confirm_start=False,
                 upload_reply="status",
                 before_write_interval=scene_wait,
-            ).with_recolouring(SCENE_COLOURS),
+            ).with_recolouring(SCENE_COLOURS)
+            if fw.at_least("1.04.00") or pair in ("1/2", "10/2")
+            else via.scenes_by_code(
+                operations=EVERY_SCENE_OPERATION,
+                scene_formats=ANY_FORMAT,
+                selects_every_scene=True,
+                before_write_interval=scene_wait,
+            )
+        )
+        yield spec.scenes(
+            unit.menu.scenes,
+            route,
             confirm=trusted,
             speed_names=(),
             start=via.scene_selector,
