@@ -192,10 +192,9 @@ class PartStatus:
     remembers_appearance: bool = field(
         kw_only=True
     )  # chosen section colours survive a restart; put-back includes the switches
-    put_back: Mapping[tuple[str, int], str] = field(default_factory=dict)  # more fields, each with its own setting
+    # More fields of the steady look, each with the setting of the lamp's own that confirms it.
+    put_back: Mapping[tuple[str, int], str] = field(default_factory=dict)
     confirm: Evidence | None = field(kw_only=True)  # a part switch's; None: no parts
-    # part numbers in the order a put-back switches them, off always first
-    restore_order: tuple[int, ...] | Literal["as listed"] = field(kw_only=True)
 
 
 NO_PART_STATUS = PartStatus(
@@ -203,7 +202,6 @@ NO_PART_STATUS = PartStatus(
     individual=False,
     remembers_appearance=False,
     confirm=None,
-    restore_order="as listed",
 )  # no switched parts
 
 

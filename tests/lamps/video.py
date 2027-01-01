@@ -196,6 +196,10 @@ def describe(
     white = via.kelvin(2000, 9000, direct_rgb=RGB_WHITE, palette_aliases=False)
 
     yield spec.layout(lights=15)
+    yield spec.put_back(
+        via.ordinary_look(levels=via.levels_one_by_one, smooth_change=False, switches=via.no_switches),
+        gap=0.015,
+    )
     yield spec.light(
         confirm_power=read.power,
         power_is_on=exactly_one,
@@ -402,6 +406,10 @@ def describe(
 
 def _picture(unit: Unit, spec: Specification, via: Operations, read: Reports, *, border: bool) -> Iterator[Declaration]:
     yield spec.upload_answered_after_last_packet(seconds=6.0, packets=100)
+    yield spec.put_back(
+        via.ordinary_look(levels=via.levels_one_by_one, smooth_change=False, switches=via.no_switches),
+        gap=0.015,
+    )
     yield spec.light(
         confirm_power=read.power,
         power_is_on=exactly_one,

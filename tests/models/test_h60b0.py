@@ -12,6 +12,7 @@ from custom_components.ha_govee_led_ble.models.editing import EffectError
 from custom_components.ha_govee_led_ble.models.h60b0 import sources as source_parts
 from custom_components.ha_govee_led_ble.models.h60b0.effects import SECTION_FADES, SOURCE_FADES
 from custom_components.ha_govee_led_ble.models.product import Resolved
+from custom_components.ha_govee_led_ble.models.put_back import BRIGHTNESS_NUMBER
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.status import Read
 from custom_components.ha_govee_led_ble.models.vocab import Control, Register
@@ -300,6 +301,7 @@ def test_combined_connection_wire_and_records(sources: str) -> None:
     }
     assert reply.fields == {
         "brightness": 37,
+        BRIGHTNESS_NUMBER: 37,
         "mode": ("static", None),
         "power_on_behaviour": 1,
         "power": True,
@@ -330,16 +332,16 @@ def test_independent_readback_and_restore() -> None:
     assert state.field(("level", 9)).confirmed
     baseline = state.baseline
     assert baseline is not None
-    with pytest.raises(ValueError, match="missing white_level"):
-        intents.restore(MODEL, {key: value for key, value in baseline.items() if key != ("white_level", 3)})
-    writes = [frame for intent in intents.restore(MODEL, baseline) for frame in intents.frames(MODEL, intent)]
-    assert _frame("33 05 2c 01 02 32") in writes
-    assert _frame("33 05 2c 02 02 0a ff 00") in writes
+    writes = intents.frames(MODEL, intents.PutBack(intents.Snapshot(baseline)))
+    assert _frame("33 05 2c 05 02 0a0a0a0a0a0a0a0a32") in writes
     assert _frame("33 05 2c 03 01 1964") in writes
     assert _frame("33 05 2c 01 03 32") in writes
     assert _frame("33 05 2c 03 02 50") in writes
+    unknown = {key: value for key, value in baseline.items() if key != ("white_level", 3)}
+    without = intents.frames(MODEL, intents.PutBack(intents.Snapshot(unknown)))
+    assert without == [packet for packet in writes if packet != _frame("33 05 2c 03 02 50")]
     _observe(state, "aa 42 d0 0c80 32 0000 50")
-    assert state.baseline is None
+    assert state.baseline is not None and ("white_kelvin", 3) not in state.baseline
 
 
 @pytest.mark.parametrize(
@@ -358,9 +360,8 @@ def test_restore_releases_sources_before_enabling_replacements(mask, order, targ
     enabled = {n for n in (1, 2, 3) if state.value(("part", n))}
     assert enabled == {2, 3}
     sent = []
-    for intent in intents.restore(MODEL, baseline):
-        if isinstance(intent, intents.PartPower):
-            [frame] = intents.frames(MODEL, intent)
+    for frame in intents.frames(MODEL, intents.PutBack(intents.Snapshot(baseline))):
+        if frame[:2] == bytes.fromhex("33 30"):
             source, on = frame[2:4]
             sent.append(source)
             if on:

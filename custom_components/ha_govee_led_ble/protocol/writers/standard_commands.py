@@ -15,6 +15,7 @@ _COLOUR_MASK = 7
 _BRIGHTNESS_MASK = 14
 _BREATHING_PADDING = 15  # zero bytes after the start or stop action
 _VIDEO_TAIL = 10  # zero bytes after a video selector, up to the checksum
+_LEVEL_PLACES = 15  # bytes after the sub-command, up to the checksum
 _SHOW_PADDING = 15  # zero bytes after the sub-command, up to the checksum
 _GROUP_PADDING = 2  # zero bytes after a group's four colours, up to the checksum
 _FLAG_PADDING = 16  # validated zero bytes after the register value, up to the checksum
@@ -112,6 +113,14 @@ def static_brightness(percent: int, mask: int) -> bytes:
     root, body = _static(Cmd.StaticSub.brightness, Cmd.StaticBrightness)
     body.percent = percent
     body.mask = _mask(body, mask, _BRIGHTNESS_MASK)
+    return serialize_frame(root)
+
+
+def section_levels(levels: Sequence[int], *, group: int | None) -> bytes:
+    """The level of each section in order, after the number of their group where there is one; zeros fill the rest."""
+    root, body = _static(Cmd.StaticSub.levels, Cmd.StaticLevels)
+    values = [*(() if group is None else (group,)), *levels]
+    body.values = [*values, *[0] * (_LEVEL_PLACES - len(values))]
     return serialize_frame(root)
 
 

@@ -21,7 +21,6 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         individual=False,
         remembers_appearance=False,
         confirm=Read.PARTS,
-        restore_order="as listed",
     )
     yield from parts.describe(unit, spec, via, read, status=status, combined_power_is_on=not_zero)
     yield spec.settings(

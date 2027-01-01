@@ -6,6 +6,7 @@ from types import SimpleNamespace
 
 import pytest
 
+from custom_components.ha_govee_led_ble.models.put_back import BRIGHTNESS_NUMBER
 from custom_components.ha_govee_led_ble.models.static_colour import Read as ColourReader
 from custom_components.ha_govee_led_ble.models.static_colour import (
     StaticColour,
@@ -73,7 +74,7 @@ def test_brightness_reply_scaling_is_independent_of_command_selection(monkeypatc
     model = resolve_for(HVIDEO, protocol="1/1")
     monkeypatch.setattr(type(model), "commands", MODEL.commands)
     data = frame(QUERY_PREFIX, Query.Domain.brightness, 20)
-    assert decode(model, data) == Reply(("brightness", 0), {"brightness": 1})
+    assert decode(model, data) == Reply(("brightness", 0), {"brightness": 1, BRIGHTNESS_NUMBER: 20})
     assert requested_fields(model, Brightness(20)) == {"brightness": 1}
 
 

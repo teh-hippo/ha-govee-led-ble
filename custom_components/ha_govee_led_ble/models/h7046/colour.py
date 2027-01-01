@@ -1,6 +1,7 @@
 """Three colours down each bulb, top first."""
 
 from collections.abc import Mapping, Sequence
+from dataclasses import replace
 from typing import TYPE_CHECKING, Any
 
 from ...protocol.converters import KelvinRange, Rgb
@@ -8,7 +9,8 @@ from ...protocol.frame import child, rgb_node, schema_root, serialize, serialize
 from ...protocol.transport import fragment_byte_indexed
 from ...protocol.writers import standard_commands
 from ..own_protocol import OwnProtocol
-from ..painting import SectionPaint, Sent, colour_number, message_order, section_values
+from ..painting import SectionPaint, Sent, colour_number, level_number, message_order, section_values
+from ..put_back import Look, held_colours, held_levels, joined, whole_brightness
 from ..static_colour import BulbChoices, rgb
 from ..upload_terms import UploadTerms
 
@@ -20,6 +22,7 @@ _MASK_SIZE = 6
 _PAINTED_WHITES = KelvinRange(1000, 10000, palette_aliases=True)
 _UPLOAD = UploadTerms("prefix_status", before_write_interval=0.0)
 _COLOUR_HEAD = 11  # kind, num_bulbs, three colours
+_LEVEL_HEAD = 3  # kind, num_bulbs, level
 _SIGN_WRAP = 1 << 32
 _TEXT_STEP = 31
 _WHITE_HEAD = 7  # kind, num_bulbs, kelvin, separator, kelvin again
@@ -63,16 +66,23 @@ def _kelvin_number(kelvin: int) -> int:
     return kelvin
 
 
-def _upload(threes: Mapping[tuple[Rgb, ...], list[int]], whites: Mapping[int, list[int]]) -> list[bytes]:
+def _upload(
+    threes: Mapping[tuple[Rgb, ...], list[int]], dimmed: Mapping[int, list[int]], whites: Mapping[int, list[int]]
+) -> list[bytes]:
     wire = schema_root("h7046")
     root = wire.BulbColourUpload()
-    root.num_records = len(threes) + len(whites)
+    root.num_records = len(threes) + len(dimmed) + len(whites)
     root.records, root.padding = [], []
     for colours in message_order(threes, _three_number):
         bulbs = threes[colours]
         record = child(wire.BulbRecord, root)
         record.kind, record.num_bulbs, record.bulbs = wire.BulbLook.three_colours, len(bulbs), bulbs
         record.colours = [rgb_node(record, colour) for colour in colours]
+        root.records.append(record)
+    for level in message_order(dimmed, level_number):
+        bulbs = dimmed[level]
+        record = child(wire.BulbRecord, root)
+        record.kind, record.num_bulbs, record.bulbs, record.level = wire.BulbLook.level, len(bulbs), bulbs, level
         root.records.append(record)
     for kelvin in message_order(whites, _kelvin_number):
         bulbs = whites[kelvin]
@@ -81,13 +91,30 @@ def _upload(threes: Mapping[tuple[Rgb, ...], list[int]], whites: Mapping[int, li
         record.kelvin, record.separator, record.kelvin_again = kelvin, 0, kelvin
         root.records.append(record)
     size = 1 + sum(_COLOUR_HEAD + len(bulbs) for bulbs in threes.values())
+    size += sum(_LEVEL_HEAD + len(bulbs) for bulbs in dimmed.values())
     size += sum(_WHITE_HEAD + len(bulbs) for bulbs in whites.values())
     subtype = schema_root("effect_bodies").UploadSubtype.section_colours
     return fragment_byte_indexed(subtype, serialize(root, size))
 
 
 def paint_bulbs(m: Resolved, colours: Sequence[SectionPaint]) -> Sent:
-    """One upload of every bulb: a bulb that is one white by its temperature, any other by its three colours."""
+    """One upload of every bulb, then the message that shows it."""
+    sent = _bulbs(m, colours, ())
+    return replace(sent, frames=(*sent.frames, standard_commands.show_uploaded_sections()))
+
+
+def put_back_bulbs(m: Resolved, look: Look) -> Sent:
+    """Overall brightness, one upload of every bulb's colours and level, then the message that shows it."""
+    levels = held_levels(m, look)
+    if levels is None:
+        raise ValueError(f"{m.sku} puts no look back while a bulb's level is unknown")
+    shown = Sent((standard_commands.show_uploaded_sections(),), {}, None)
+    return joined(whole_brightness(m, look), _bulbs(m, held_colours(m, look), levels), shown)
+
+
+def _bulbs(m: Resolved, colours: Sequence[SectionPaint], levels: Sequence[int]) -> Sent:
+    """The upload: a bulb that is one white by its temperature, any other by its three colours, then each level's
+    bulbs."""
     threes: dict[tuple[Rgb, ...], list[int]] = {}
     whites: dict[int, list[int]] = {}
     held: list[object] = []
@@ -104,8 +131,11 @@ def paint_bulbs(m: Resolved, colours: Sequence[SectionPaint]) -> Sent:
         held.append(top if own is None else own)
         if not one:
             gradients["gradient", index + 1] = three
-    frames = (*_upload(threes, whites), standard_commands.show_uploaded_sections())
-    return Sent(frames, {**section_values(held), **gradients}, _UPLOAD)
+    dimmed: dict[int, list[int]] = {}
+    for index, level in enumerate(levels):
+        dimmed.setdefault(level, []).append(index)
+    values = {**section_values(held), **gradients, **{("level", n): level for n, level in enumerate(levels, 1)}}
+    return Sent(tuple(_upload(threes, dimmed, whites)), values, _UPLOAD)
 
 
 def _read_bulbs(m: Resolved, page: Any) -> Mapping[Any, object]:

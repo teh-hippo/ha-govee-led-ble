@@ -11,6 +11,7 @@ from ...protocol.writers import standard_queries
 from ..own_protocol import OwnProtocol, OwnSetting
 from ..painting import SectionPaint, Sent, one_colour, section_values
 from ..part_status import packed_switches
+from ..put_back import NOTHING, Look, held_colours, held_levels, joined, whole_brightness
 from ..status import PartStatus, Read
 
 if TYPE_CHECKING:
@@ -58,6 +59,46 @@ def paint_places(m: Resolved, colours: Sequence[SectionPaint]) -> Sent:
     groups = batched(plain, _GROUP, strict=False)
     frames = tuple(_write_group(group, members) for group, members in enumerate(groups, 1))
     return Sent(frames, section_values(plain), None)
+
+
+def _write_levels(levels: Sequence[int]) -> bytes:
+    root = _WIRE.SourceWrite()
+    body = root.body = child(_WIRE.Command, root)
+    body.source, body.layout, body.levels = Light.sections, _WIRE.SectionLayout.levels, list(levels)
+    body.padding = bytes(body.len_padding)
+    return serialize_frame(root)
+
+
+def put_back_sources(m: Resolved, look: Look) -> Sent:
+    """Overall brightness; the switches, the off ones first; the lower light's white and level; the ripple; every
+    place's colour; every level; then a white top as that white.  What is not known is left out."""
+    switch = m.commands.writers.part_enable
+    if switch is None:
+        raise ValueError(f"{m.sku} with this identity has no switch for each source to put back")
+    switches = {("part", part): on for part in _SWITCH_ORDER if type(on := look.held.get(("part", part))) is bool}
+    frames = [switch(part, on) for (_name, part), on in sorted(switches.items(), key=lambda item: item[1])]
+    kept: dict[Any, object] = dict(switches)
+    for key, message in _KEPT:
+        if type(value := look.held.get(key)) is int:
+            frames.append(message(value))
+            kept[key] = value
+    colours = [one_colour(m, colour) for colour in held_colours(m, look)]
+    levels = held_levels(m, look)
+    dimmed = (
+        NOTHING
+        if levels is None
+        else Sent((_write_levels(levels),), {("level", n): level for n, level in enumerate(levels, 1)}, None)
+    )
+    top = colours[_TOP_SECTION - 1]
+    kelvin = m.settable_colour.white_of(top, 1)
+    white_top = (
+        NOTHING
+        if kelvin is None
+        else Sent((_write(Light.top, Setting.colour, kelvin, top),), {("colour", _TOP_SECTION): kelvin}, None)
+    )
+    return joined(
+        whole_brightness(m, look), Sent(tuple(frames), kept, None), paint_places(m, colours), dimmed, white_top
+    )
 
 
 def palette(mask: int, value: int, rgb: Rgb | None = None) -> list[bytes]:
@@ -191,6 +232,12 @@ def _two_at_most(switches: Sequence[bool], on: bool) -> str | None:
 
 
 _SWITCHES = "source_parts"
+_SWITCH_ORDER = (3, 1, 2)
+_KEPT = (
+    (("white_kelvin", _BOTTOM), lambda kelvin: white(kelvin, brightness=False)),
+    (("white_level", _BOTTOM), lambda level: white(level, brightness=True)),
+    (("ripple_speed", _TOP), ripple),
+)
 PARTS = PartStatus(
     query=_switches_query,
     replies={_SWITCHES: _switches},
@@ -202,7 +249,6 @@ PARTS = PartStatus(
         ("white_level", _BOTTOM): "white_level",
         ("ripple_speed", _TOP): "ripple_speed",
     },
-    restore_order=(3, 1, 2),
     individual=False,
     confirm=Read.PARTS,
 )

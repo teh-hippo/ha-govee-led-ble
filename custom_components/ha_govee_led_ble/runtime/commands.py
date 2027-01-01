@@ -944,7 +944,8 @@ class Commands:
             self._clear_scene_layout()
         confirmed = False
         try:
-            confirmed = await self._execute_step(m, op, generations, values)
+            run = self._put_back if isinstance(op.intent, intents.PutBack) else self._execute_step
+            confirmed = await run(m, op, generations, values)
         except RejectedError, UnansweredError:
             if isinstance(op.intent, intents.SegmentColour):
                 await self._show_kept_sections(m, op.intent, values)
@@ -972,7 +973,10 @@ class Commands:
             raise UnansweredError("a live appearance is required for editing")
         changed = appearance.edit(current, intent)
         frames = guard(m.schema, appearance.activate(changed), m.transfers)
-        await self._send_step(m, operations.Operation.from_frames(m, intent, frames), ack_each=True)
+        if isinstance(intent, PlayLook):
+            queries += await self._play_look(m, intent, frames)
+        else:
+            await self._send_step(m, operations.Operation.from_frames(m, intent, frames), ack_each=True)
         if kept:
             edits = self.state.remembered.get(APPEARANCE_EDITS)
             self.state.remembered.update(appearance.observe(changed))
@@ -982,6 +986,20 @@ class Commands:
         playing = {**required, "mode": appearance.mode}
         if not playing.items() <= observed.items() or shown != changed:
             raise UnansweredError("the lamp did not confirm the edit")
+
+    async def _play_look(self, m: Resolved, intent: PlayLook, frames: list[bytes]) -> list[Query]:
+        """Play the stored look after the overall brightness asked for or held, and say what to read besides."""
+        appearance = m.appearance
+        assert appearance is not None
+        asked = self.state.steady_brightness if intent.brightness is None else m.commands.brightness(intent.brightness)
+        first = [] if asked is None else guard(m.schema, [m.commands.writers.brightness(asked)], m.transfers)
+        op = operations.Operation.from_frames(m, intent, [*first, *frames])
+        played = await self._exchange.play(
+            list(op.frames), appearance.look_gap, m.pacing.reply, keys=op.keys, upload=op.upload, geometry=m.geometry
+        )
+        if played.refused:
+            raise RejectedError(f"{m.sku} refused part of the look")
+        return [Query(Read.BRIGHTNESS)] if first else []
 
     async def _run_action(self, m: Resolved, intent: intents.RunAction, op: operations.Operation) -> None:
         action = m.action(intent.name)
@@ -1126,6 +1144,47 @@ class Commands:
             await self._refresh_configured_segments(confirmed)
         if calibrating and not confirmed and self.link.connected:
             await self._cancel_light_count(m)
+        return confirmed
+
+    async def _put_back(
+        self,
+        m: Resolved,
+        op: operations.Operation,
+        generations: dict[FieldKey, int],
+        values: Mapping[FieldKey, object],
+    ) -> bool:
+        """Play a look without waiting between its messages, then read back what it left.  A refusal fails the action
+        once the lamp has been read."""
+        assert m.put_back is not None
+        attempts = self._exchange.mutation_attempts
+        self.state.start_evidence(generations)
+        try:
+            played = await self._exchange.play(
+                list(op.frames), m.put_back.gap, m.pacing.reply, keys=op.keys, upload=op.upload, geometry=m.geometry
+            )
+        except BaseException:
+            if self._exchange.mutation_attempts == attempts:
+                self.state.withdraw(generations)
+            raise
+        self.state.forget_levels(values)
+        if played.answered and not played.refused:
+            self.state.delivered(values)
+        confirmed = True
+        by_evidence: dict[Evidence | None, list[FieldKey]] = {}
+        for key in values:
+            by_evidence.setdefault(intents.look_evidence(m, key), []).append(key)
+        for evidence, keys in by_evidence.items():
+            owned = {key: generations[key] for key in keys}
+            if evidence is None or evidence == ACK:
+                if played.answered and not played.refused:
+                    self.state.confirm(owned)
+                else:
+                    confirmed = False
+            else:
+                confirmed = await self._confirm(m, evidence, owned, {key: values[key] for key in keys}) and confirmed
+        if played.refused:
+            self.state.withdraw(generations)
+            raise RejectedError(f"{m.sku} refused part of the look")
         return confirmed
 
     async def _show_kept_sections(self, m: Resolved, intent: Intent, values: Mapping[FieldKey, object]) -> None:

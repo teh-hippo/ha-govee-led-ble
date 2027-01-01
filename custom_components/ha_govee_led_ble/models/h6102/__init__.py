@@ -183,15 +183,25 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         spec.colour_pieces(15 if segmented else 1),
     )
     yield from _layer_rules(spec, lights=lights)
-    yield spec.light(
-        power=via.power,
-        brightness=brightness,
-        rgb=colour,
-        white=white,
-        confirm_rgb=read.ack,
-        confirm_white=read.ack,
-        confirm_power=read.power,
-        power_is_on=read.exactly_one if segmented else read.not_zero,
+    yield from (
+        spec.put_back(
+            via.ordinary_look(
+                levels=via.levels_together(15) if levels else None, smooth_change=True, switches=via.no_switches
+            )
+            if segmented
+            else via.colour_alone,
+            gap=0.015,
+        ),
+        spec.light(
+            power=via.power,
+            brightness=brightness,
+            rgb=colour,
+            white=white,
+            confirm_rgb=read.ack,
+            confirm_white=read.ack,
+            confirm_power=read.power,
+            power_is_on=read.exactly_one if segmented else read.not_zero,
+        ),
     )
     if segmented:
         yield spec.sections(
@@ -319,7 +329,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
                     3 if levels else 4,
                     colour=read.sections_show_white_rgb,
                     colour_only=not levels,
-                )
+                ),
             )
     else:
         yield SCENES_BELOW_1_03_01

@@ -90,6 +90,10 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield OWN_PROTOCOL
     yield spec.layout(lights=250)
     yield spec.colour_pieces(6)
+    yield spec.put_back(
+        via.ordinary_look(levels=via.levels_together(15), smooth_change=True, switches=via.switch_each((0, 1))),
+        gap=0.015,
+    )
     yield spec.light(
         power=via.power,
         brightness=via.percent(confirm=read.brightness),
@@ -106,7 +110,6 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
     yield individual_switches(
         remembers_appearance=False,
         confirm=ACK,
-        restore_order="as listed",
     )
     yield SectionLevelOnWhite(
         "Segment brightness can't be changed while the whole lamp shows one white.", every_section_the_same_white

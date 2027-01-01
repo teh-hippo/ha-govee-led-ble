@@ -435,16 +435,20 @@ class GoveeLight(_Whites, GoveeEntity, RestoreEntity, LightEntity):
         if chosen is not None and chosen.source == "saved":
             await self._apply_saved(power, level, colour, effect_id=chosen.value)
             return
-        effect = self._effect_intent(chosen, colour) if ATTR_EFFECT in kwargs else None
+        effect = self._effect_intent(chosen, colour, level) if ATTR_EFFECT in kwargs else None
+        if isinstance(effect, intents.PutBack | PlayLook):
+            level = None  # the look carries it
         submission = CompiledSubmission(self.coordinator.resolved) if isinstance(effect, intents.PutBack) else None
         await self._submit(power, level, colour, effect, submission=submission)
 
     async def async_turn_off(self, **kwargs: Any) -> None:
         await self._submit(intents.Power(False))
 
-    def _effect_intent(self, entry: Entry | None, colour: Intent | None) -> Intent | None:
+    def _effect_intent(
+        self, entry: Entry | None, colour: Intent | None, level: intents.Brightness | None
+    ) -> Intent | None:
         if entry is None:  # effect off: a colour asked for leaves the effect itself
-            return self._put_back() if self._effect_active and colour is None else None
+            return self._put_back(level) if self._effect_active and colour is None else None
         match entry.source:
             case Start.SCENE:
                 return intents.Scene(entry.value)
@@ -466,13 +470,15 @@ class GoveeLight(_Whites, GoveeEntity, RestoreEntity, LightEntity):
             )
         return entry
 
-    def _put_back(self) -> Intent:
-        """Leave an effect by starting the lamp's stored look, or writing back the last complete static appearance."""
+    def _put_back(self, level: intents.Brightness | None) -> Intent:
+        """Leave an effect by playing the lamp's stored look, or the last steady look.  A brightness asked for with it
+        replaces the look's."""
+        asked = None if level is None else level.percent
         if self.coordinator.resolved.appearance:
-            return PlayLook()
+            return PlayLook(asked)
         if (snapshot := self.coordinator.device.static_snapshot()) is None:
             raise HomeAssistantError(translation_domain=DOMAIN, translation_key="recovery_not_ready")
-        return intents.PutBack(snapshot)
+        return intents.PutBack(snapshot, asked)
 
     async def async_paint_segments(self, groups: list[dict[str, Any]], rgb_scale: int = PERCENT_MAX) -> None:
         painted = tuple((tuple(group["segments"]), _scaled(group["rgb_color"], rgb_scale)) for group in groups)

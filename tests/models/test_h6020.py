@@ -9,6 +9,7 @@ from homeassistant.helpers import entity_registry as er
 from custom_components.ha_govee_led_ble.models.catalogue import scenes
 from custom_components.ha_govee_led_ble.models.h6020.scenes import scene_sound
 from custom_components.ha_govee_led_ble.models.h6020.status import OWN_PROTOCOL, SWITCHES
+from custom_components.ha_govee_led_ble.models.put_back import BRIGHTNESS_NUMBER
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.vocab import Control, Read, Register, SelectSpec
 from custom_components.ha_govee_led_ble.protocol.transport import BulkAssembly, word_indexed_uploads, xor_checksum
@@ -125,6 +126,7 @@ def test_packed_light_or_base_overrides_master_without_inventing_touch(records: 
         ("part", 0): False,
         ("part", 1): power,
         "brightness": 37,
+        BRIGHTNESS_NUMBER: 37,
         "mode": ("scene", 259),
         **_SPEAKER_OFF,
         **_BATTERY_ZERO,

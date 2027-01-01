@@ -29,7 +29,9 @@ class SettingEdit:
 
 @dataclass(frozen=True)
 class PlayLook:
-    """Start the look as it is, to leave an effect."""
+    """Play the look as it is, overall brightness first, to leave an effect."""
+
+    brightness: int | None = None  # a percentage asked for with it, which replaces the one held
 
 
 type AppearanceEdit = SourceEdit | SettingEdit | PlayLook
@@ -65,6 +67,8 @@ class Appearance:
     activate: Callable[[bytes], list[bytes]]
     upload: UploadTerms = field(kw_only=True)  # an edit's
     confirm_start: bool = field(kw_only=True)  # an edit's last packet waits for the others to be accepted
+    # Seconds from one message to the next when the look is played; no answer is waited for between them.
+    look_gap: float = field(kw_only=True)
     # Unreadable: edits change Home Assistant's copy, which starts as this.
     remembered: Callable[[], bytes] | None = None
     controls: Mapping[str, AppearanceControl] = field(default_factory=dict)

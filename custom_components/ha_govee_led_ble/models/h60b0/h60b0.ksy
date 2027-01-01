@@ -438,10 +438,11 @@ types:
         type: u1
         enum: section_layout
         if: source == light::sections
-        valid: section_layout::groups
+        valid:
+          in-enum: true
       - id: group
         type: u1
-        if: source == light::sections
+        if: source == light::sections and layout == section_layout::groups
         valid:
           min: 1
       - id: colours
@@ -449,7 +450,13 @@ types:
         type: shared_values::rgb
         repeat: expr
         repeat-expr: 4
-        if: source == light::sections
+        if: source == light::sections and layout == section_layout::groups
+      - id: levels
+        doc: Every section's level, the side's then the top's.
+        type: u1
+        repeat: expr
+        repeat-expr: 9
+        if: source == light::sections and layout == section_layout::levels
       - id: rgb
         type: shared_values::rgb
         if: source != light::sections and source != light::white and operation == source_setting::colour
@@ -471,7 +478,7 @@ types:
         size: len_padding
     instances:
       len_padding:
-        value: 'source == light::sections ? 1 : 14 - (operation == source_setting::colour ? (source == light::white
+        value: 'source == light::sections ? (layout == section_layout::groups ? 1 : 5) : 14 - (operation == source_setting::colour ? (source == light::white
           ? 2 : 5) : 1) - (source == light::side ? 2 : 0)'
   zero_body:
     seq:
@@ -1452,6 +1459,7 @@ enums:
     3: white
     5: sections
   section_layout:
+    2: levels
     3: groups
   source_setting:
     1: colour

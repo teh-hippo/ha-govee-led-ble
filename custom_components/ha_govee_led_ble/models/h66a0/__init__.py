@@ -152,6 +152,17 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             ("Based on Segment, Color gradient", ("Forward", "Backward")),
         ),
     )
+    section_groups = via.grouped_colours(4, first_group=1)
+    yield spec.put_back(
+        via.packed_look(
+            via.groups_then_levels(section_groups, via.levels_in_groups(14, first_group=1)),
+            smooth_change=True,
+            closings=1,
+            one_white=via.levels_together(15),
+            switches=via.no_switches,
+        ),
+        gap=0.015,
+    )
     yield spec.light(
         power=via.power,
         brightness=via.percent(confirm=read.brightness),
@@ -173,7 +184,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         confirm_brightness=Read.SEGMENTS,
         white_reach=as_picked,
         brightness_reach=as_picked,
-        every_section=via.grouped_colours(4, first_group=1),
+        every_section=section_groups,
     )
     yield spec.settings(
         via.installation_diagram(
@@ -306,7 +317,12 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         colour=read.steady_reply_fills_sections_white,
         colour_only=False,
     )
-    yield spec.reports(read.mode, read.camera_status(CAMERA_STATUS_SENSOR, only_in="video"), sections, read.video)
+    yield spec.reports(
+        read.mode,
+        read.camera_status(CAMERA_STATUS_SENSOR, only_in="video"),
+        sections,
+        read.video,
+    )
     yield spec.reports(
         read.on_connect(Read.POWER, Read.BRIGHTNESS, Read.COLOUR_MODE, Read.SEGMENTS),
         read.polled(every_poll=(Read.POWER,), state=(Read.BRIGHTNESS, Read.COLOUR_MODE), segments=(Read.SEGMENTS,)),

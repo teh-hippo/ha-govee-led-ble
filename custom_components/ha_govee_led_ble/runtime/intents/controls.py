@@ -5,6 +5,7 @@ from collections.abc import Iterable, Sequence
 from ...models.own_protocol import OwnSetting, Recall
 from ...models.painting import SectionPaint, Sent, colour_number, message_order, one_colour
 from ...models.product import Part, Resolved, Sections
+from ...models.put_back import Look
 from ...models.vocab import (
     DISPLAY_SETTING_READS,
     NO_COLOUR,
@@ -36,6 +37,7 @@ from .requests import (
     Intent,
     PartPower,
     Power,
+    PutBack,
     Query,
     RemotePairing,
     RunAction,
@@ -60,6 +62,8 @@ def _device_frames(m: Resolved, intent: Intent) -> list[bytes]:
     every = tuple(range(1, m.segments + 1))
     write = cmd.writers
     match intent:
+        case PutBack():
+            return list(look(m, intent).frames)
         case Power(on):
             return [write.power(on)]
         case Brightness(percent):
@@ -78,8 +82,8 @@ def _device_frames(m: Resolved, intent: Intent) -> list[bytes]:
                     percent, segment_mask_lsb(brightness_segments(m, segments), m.segments)
                 )
             ]
-        case SegmentColourTemp(segments, kelvin, companion):
-            return [_kelvin(m, segments, kelvin, companion)]
+        case SegmentColourTemp(segments, kelvin):
+            return [_kelvin(m, segments, kelvin)]
         case PartPower(key, on, mask):
             return [_part_power(m, key, on, mask)]
         case RemotePairing(pair):
@@ -149,6 +153,14 @@ def _evened(colour: SectionPaint) -> SectionPaint:
     """A bulb whose parts are all one colour is that colour."""
     first = colour[0]
     return first if isinstance(first, tuple) and len(set(colour)) == 1 else colour
+
+
+def look(m: Resolved, intent: PutBack) -> Sent:
+    """The messages that put a snapshot back, as the lamp states them, and what they leave."""
+    if m.put_back is None:
+        raise ValueError(f"{m.sku} with this identity has no static colour to leave an effect with")
+    asked = None if intent.brightness is None else m.commands.brightness(intent.brightness)
+    return m.put_back.look(m, Look(intent.snapshot.appearance, asked))
 
 
 def every_section(m: Resolved, intent: SegmentColour) -> Sent | None:
@@ -266,11 +278,6 @@ def lamp_part(m: Resolved, key: str) -> Part:
     return found
 
 
-def lit(m: Resolved) -> dict[str | tuple[str, int], object]:
-    """What the lamp reports while the whole of it shows light."""
-    return {"power": True, **{("part", part.enable): True for part in m.parts}}
-
-
 def kelvin_segments(m: Resolved, segments: tuple[int, ...]) -> tuple[int, ...]:
     return _grouped_segments(m, segments, m.commands.kelvin_groups)
 
@@ -299,12 +306,8 @@ def _part_power(m: Resolved, key: str, on: bool, mask: int | None) -> bytes:
     return writer(mask)
 
 
-def _kelvin(m: Resolved, segments: tuple[int, ...], kelvin: int, companion: Rgb | None = None) -> bytes:
+def _kelvin(m: Resolved, segments: tuple[int, ...], kelvin: int) -> bytes:
     value, preview = m.commands.kelvin(kelvin)
-    if companion is not None:
-        if not m.commands.kelvin.palette_aliases or m.commands.kelvin.kelvin_of(companion) != value:
-            raise ValueError("invalid Kelvin companion")
-        preview = companion
     mask = segment_mask_lsb(kelvin_segments(m, segments), m.segments)
     return m.settable_colour.write(m.commands.kelvin_direct_rgb, value, preview, mask)
 

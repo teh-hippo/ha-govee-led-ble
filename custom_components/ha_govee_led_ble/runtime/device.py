@@ -11,7 +11,7 @@ from ..models.product import Product, Resolved
 from ..models.vocab import Read
 from ..protocol.advertisement import read_advertisement
 from ..protocol.transport import BulkAssembly
-from . import status
+from . import intents, status
 from .commands import Commands, CompiledSubmission
 from .encryption import EncryptionLatch
 from .identity import Identity, IdentityUnresolvedError
@@ -83,20 +83,15 @@ class Device:
         self.commands.check(intent)
 
     def static_snapshot(self) -> Snapshot | None:
-        """Capture the complete static appearance for Effect Off."""
-        m, state = self.identity.current, self.state
-        appearance = state.baseline
-        whites = {"colour", *(part.white_setting for part in m.parts)}
-        if appearance is not None and any(
-            isinstance(key, tuple)
-            and key[0] in whites
-            and isinstance(value, int)
-            and m.commands.kelvin(value)[0] != value
-            for key, value in appearance.items()
-        ):
-            # A reported temperature outside the writable range/grid cannot be put back exactly.
-            appearance = None
-        return None if appearance is None else Snapshot(appearance)
+        """Capture the steady look for Effect Off; None while the lamp's look cannot be built from it."""
+        if (appearance := self.state.baseline) is None:
+            return None
+        snapshot = Snapshot(appearance)
+        try:
+            intents.look(self.identity.current, intents.PutBack(snapshot))
+        except ValueError:
+            return None
+        return snapshot
 
     async def refresh(self, *, give_way: bool = True) -> None:
         await self.commands.refresh(give_way=give_way)

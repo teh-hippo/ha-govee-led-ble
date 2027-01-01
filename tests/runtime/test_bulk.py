@@ -18,6 +18,7 @@ from custom_components.ha_govee_led_ble.models.product import (
     Unit,
     as_picked,
 )
+from custom_components.ha_govee_led_ble.models.put_back import BRIGHTNESS_NUMBER
 from custom_components.ha_govee_led_ble.models.status import Read, exactly_one, not_zero
 from custom_components.ha_govee_led_ble.models.vocab import Register
 from custom_components.ha_govee_led_ble.protocol.transport import BulkAssembly
@@ -276,7 +277,7 @@ def test_partial_duplicate_and_reordered_bulk_replies_never_publish_fields() -> 
     pending = BulkAssembly()
     assert decode(resolve_for(BULK), replies[0], pending) is None
     reply = decode(resolve_for(BULK), replies[1], pending)
-    assert isinstance(reply, Reply) and reply.fields == {"brightness": 50}
+    assert isinstance(reply, Reply) and reply.fields == {"brightness": 50, BRIGHTNESS_NUMBER: 50}
     assert decode(resolve_for(BULK), replies[1], BulkAssembly()) is None
     duplicate = bulk_frames(bytes([4, 1, 10, 4, 1, 50]))
     assert decode(resolve_for(BULK), duplicate[0], BulkAssembly()) is None

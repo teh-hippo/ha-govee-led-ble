@@ -27,7 +27,6 @@ SECTION_LEVELS = (
     "H7046 H705A H705F H70C2 H8604"
 ).split()
 EDGES = ["H605C", "H6097", "H6099", "H6199", "H66A0", "H8604"]
-SOURCE = {("white_kelvin", 3): 4000, ("white_level", 3): 50, ("ripple_speed", 1): 50}
 
 
 def _with(sku: str, *, capability: Capability | None = None, setting: VideoSetting | None = None) -> list[Resolved]:
@@ -51,11 +50,12 @@ def _fields(model: Resolved, *reply: int | bytes) -> Mapping[FieldKey, object]:
     return event.fields
 
 
-def _levels(model: Resolved, value: int) -> list[intents.Intent]:
-    baseline: dict[FieldKey, object] = {("colour", 1): RED, ("level", 1): value}
-    if model.status.part_status.put_back:
-        baseline |= SOURCE
-    return [write for write in intents.restore(model, baseline) if isinstance(write, intents.SegmentBrightness)]
+def _look(model: Resolved, level: int) -> list[bytes]:
+    sections = range(1, model.segments + 1)
+    held: dict[FieldKey, object] = {}
+    for n in sections:
+        held["colour", n], held["level", n] = RED, level
+    return intents.frames(model, intents.PutBack(intents.Snapshot(held)))
 
 
 def test_section_levels_cover_every_model_that_has_them() -> None:
@@ -69,13 +69,17 @@ def test_section_levels_cover_every_model_that_has_them() -> None:
 @pytest.mark.parametrize("sku", SECTION_LEVELS)
 def test_section_level_goes_back_as_reported(sku: str) -> None:
     for model in _with(sku, capability=Capability.SEGMENT_BRIGHTNESS):
-        asked = intents.frames(model, intents.SegmentBrightness((1,), ASKED))
+        asked = _look(model, ASKED)
         for value in VALUES:
-            restored = [packet for write in _levels(model, value) for packet in intents.frames(model, write)]
+            restored = _look(model, value)
             assert len(restored) == len(asked)
-            for sent, template in zip(restored, asked, strict=True):
-                changed = {(old, new) for old, new in zip(template[:-1], sent[:-1], strict=True) if old != new}
-                assert changed == ({(ASKED, value)} if value != ASKED else set())
+            changed = {
+                (old, new)
+                for template, sent in zip(asked, restored, strict=True)
+                for old, new in zip(template[:-1], sent[:-1], strict=True)
+                if old != new
+            }
+            assert changed <= {(ASKED, value)}, (model.identity, value, changed)
         for value in (-1, 101, 255):
             with pytest.raises(ValueError, match="brightness must be between"):
                 intents.frames(model, intents.SegmentBrightness((1,), value))

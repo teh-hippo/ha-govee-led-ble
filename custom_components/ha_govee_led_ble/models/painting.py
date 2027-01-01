@@ -1,7 +1,7 @@
 """How a lamp takes a colour for every section at once."""
 
 from collections.abc import Callable, Iterable, Mapping, Sequence
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from itertools import batched
 from typing import TYPE_CHECKING, Any
 
@@ -62,11 +62,15 @@ def colour_number(colour: Rgb) -> int:
     return int.from_bytes((_OPAQUE, *colour))
 
 
+def level_number(level: int) -> int:
+    return level
+
+
 def section_values(colours: Sequence[object]) -> dict[Any, object]:
     return {("colour", n): colour for n, colour in enumerate(colours, 1)}
 
 
-def _sections_of(m: Resolved, colours: Sequence[SectionPaint]) -> dict[Rgb, list[int]]:
+def sections_of(m: Resolved, colours: Sequence[SectionPaint]) -> dict[Rgb, list[int]]:
     """The sections taking each colour, numbered from one, in the order each colour first comes."""
     sections: dict[Rgb, list[int]] = {}
     for number, colour in enumerate(colours, 1):
@@ -74,7 +78,7 @@ def _sections_of(m: Resolved, colours: Sequence[SectionPaint]) -> dict[Rgb, list
     return sections
 
 
-def _by_colour(m: Resolved, sections: Mapping[Rgb, list[int]], frames: Iterable[bytes]) -> Sent:
+def by_colour(m: Resolved, sections: Mapping[Rgb, list[int]], frames: Iterable[bytes]) -> Sent:
     """What messages naming each colour's sections leave: a white the lamp takes is held as its temperature."""
     held: dict[int, object] = {}
     for colour, numbers in sections.items():
@@ -85,12 +89,12 @@ def _by_colour(m: Resolved, sections: Mapping[Rgb, list[int]], frames: Iterable[
 
 def in_section_order(m: Resolved, colours: Sequence[SectionPaint]) -> Sent:
     """A message for each colour, in the order its first section comes."""
-    sections = _sections_of(m, colours)
+    sections = sections_of(m, colours)
     frames = (
         m.settable_colour.write(colour, 0, (0, 0, 0), segment_mask_lsb(numbers, m.segments))
         for colour, numbers in sections.items()
     )
-    return _by_colour(m, sections, frames)
+    return by_colour(m, sections, frames)
 
 
 @dataclass(frozen=True, slots=True)
@@ -117,17 +121,24 @@ class SectionsUpload:
     before_write_interval: float = field(kw_only=True)
 
     def __call__(self, m: Resolved, colours: Sequence[SectionPaint]) -> Sent:
+        sent = self.with_levels(m, colours, ())
+        return replace(sent, frames=(*sent.frames, standard_commands.show_uploaded_sections()))
+
+    def with_levels(self, m: Resolved, colours: Sequence[SectionPaint], levels: Sequence[int]) -> Sent:
+        """The upload alone, naming each level's sections after each colour's."""
         plain = [one_colour(m, colour) for colour in colours]
         records: dict[Rgb, list[int]] = {}
         for index, colour in enumerate(plain):
             records.setdefault(colour, []).append(index)
-        frames = (
-            *effect_bodies.section_colours(
-                [(colour, records[colour]) for colour in message_order(records, colour_number)]
-            ),
-            standard_commands.show_uploaded_sections(),
+        dimmed: dict[int, list[int]] = {}
+        for index, level in enumerate(levels):
+            dimmed.setdefault(level, []).append(index)
+        frames = effect_bodies.section_colours(
+            [(colour, records[colour]) for colour in message_order(records, colour_number)],
+            [(level, dimmed[level]) for level in message_order(dimmed, level_number)],
         )
-        return Sent(frames, section_values(plain), UploadTerms(self.reply, self.before_write_interval))
+        values = {**section_values(plain), **{("level", n): level for n, level in enumerate(levels, 1)}}
+        return Sent(tuple(frames), values, UploadTerms(self.reply, self.before_write_interval))
 
 
 @dataclass(frozen=True, slots=True)
@@ -137,7 +148,7 @@ class OneByOneWithWhites:
     whites: KelvinRange
 
     def __call__(self, m: Resolved, colours: Sequence[SectionPaint]) -> Sent:
-        sections = _sections_of(m, colours)
+        sections = sections_of(m, colours)
         frames: list[bytes] = []
         for colour in message_order(sections, colour_number):
             mask = segment_mask_lsb(sections[colour], m.segments)
@@ -145,4 +156,4 @@ class OneByOneWithWhites:
                 frames.append(m.settable_colour.write(RGB_WHITE, kelvin, colour, mask))
             else:
                 frames.append(m.settable_colour.write(colour, 0, (0, 0, 0), mask))
-        return _by_colour(m, sections, frames)
+        return by_colour(m, sections, frames)

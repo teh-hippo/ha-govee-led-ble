@@ -26,18 +26,19 @@ def test_recover_mixed_palette_and_both_switches(selector: str, temperature: int
         assert isinstance(reply, Reply)
         state.observe(reply.fields)
     assert state.value("mode") == ("static", temperature)
-    incomplete = state.baseline
-    assert incomplete is None
+    unswitched = state.baseline
+    assert unswitched is not None and not {("part", 0), ("part", 1)} & unswitched.keys()
     reply = decode(MODEL, _frame("ac 00 0100 03 0300 360105"))
     assert isinstance(reply, Reply)
     state.observe(reply.fields)
     state.restore_colours([[255, 255, 255], None, None, 2200])
     baseline = state.baseline
     assert baseline is not None
-    writes = [frame for intent in intents.restore(MODEL, baseline) for frame in intents.frames(MODEL, intent)]
+    writes = intents.frames(MODEL, intents.PutBack(intents.Snapshot(baseline)))
     assert _frame("33 05 15 01 ffffff 0000 000000 0300") in writes
     assert _frame("33 05 15 01 ffffff 0898 ff932c 0800") in writes
-    assert _frame("33 05 15 02 01 0900") in writes
+    assert _frame("33 05 15 03 01 01 1e 28 01") in writes
+    assert writes[-2:] == [_frame("33 36 00 00"), _frame("33 36 01 01")]
     assert writes[-2:] == [_frame("33 36 00 00"), _frame("33 36 01 01")]
 
 
@@ -82,7 +83,6 @@ def test_reverse_lookup_sends_picked_and_reported_whites_as_temperatures() -> No
     state.restore_colours([[255, 147, 44], None, None, None])
     baseline = state.baseline
     assert baseline is not None
-    writes = [frame for intent in intents.restore(MODEL, baseline) for frame in intents.frames(MODEL, intent)]
-    assert _frame("33 05 15 01 ffffff 0898 ff932c 0100") in writes  # a picked white is that white
-    assert _frame("33 05 15 01 ffffff 0898 ff932c 0200") in writes
+    writes = intents.frames(MODEL, intents.PutBack(intents.Snapshot(baseline)))
+    assert _frame("33 05 15 01 ffffff 0898 ff932c 0300") in writes  # a picked white is that white
     assert _frame("33 05 15 01 ffffff 2710 ccdbff 0400") in writes

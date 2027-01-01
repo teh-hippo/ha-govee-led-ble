@@ -11,6 +11,7 @@ from ..models.geometry import SectionLayout
 from ..models.music_replies import InlineMusicObservation
 from ..models.part_status import packed_switches
 from ..models.product import Resolved
+from ..models.put_back import BRIGHTNESS_NUMBER
 from ..models.static_colour import StaticColour
 from ..models.static_colour import rgb as _rgb
 from ..models.status import EVERY_SECTION, SCHEMA_READS
@@ -261,13 +262,18 @@ def _installed_lights(geometry: Geometry, data: Any, key: ReplyKey) -> Reply | N
     return Reply(key, counts, identity={domain: str(count)})
 
 
+def _brightness(model: Resolved, number: int) -> dict[FieldKey, object]:
+    """Overall brightness as it is shown, and as the lamp itself counts it."""
+    return {"brightness": model.status.brightness_reply(number), BRIGHTNESS_NUMBER: number}
+
+
 def _decode_query(model: Resolved, body: Any, factory_geometry: Callable[[], Geometry] | None) -> Reply | None:
     domain, data = body.domain.name, body.body
     match domain:
         case Read.POWER:
             return Reply((domain, 0), {"power": model.light.power_is_on(data.is_on)})
         case Read.BRIGHTNESS:
-            return Reply((domain, 0), {"brightness": model.status.brightness_reply(data.percent)})
+            return Reply((domain, 0), _brightness(model, data.percent))
         case Read.COLOUR_MODE:
             return _colour_mode_reply(model, data)
         case Read.REMOTE_PAIRING if model.remote:
@@ -396,7 +402,7 @@ def _report(model: Resolved, body: Any) -> dict[FieldKey, object]:
     if report == "detail" and (switches := getattr(body.body, "switches", None)) is not None:
         return dict(packed_switches(model, switches))
     if report == Read.BRIGHTNESS:
-        return {"brightness": model.status.brightness_reply(body.body.value)}
+        return _brightness(model, body.body.value)
     if report == "members" and model.dreamview:
         return {"dreamview_members": tuple(body.body.connected)}
     if report == Read.DREAMVIEW and model.dreamview and getattr(body.body.kind, "name", None) == "switch":
@@ -601,7 +607,7 @@ def _bulk_fields(model: Resolved, name: str | None, body: Any) -> dict[FieldKey,
             assert model.light.combined_power_is_on is not None
             return {"power": model.light.combined_power_is_on(body.is_on)}
         case Read.BRIGHTNESS:
-            return {"brightness": model.status.brightness_reply(body.percent)}
+            return _brightness(model, body.percent)
         case Read.COLOUR_MODE:
             if model.static_colour and _names(body.mode, body.mode_body, "static"):
                 return dict(_static_reply(model.static_colour, body).fields)

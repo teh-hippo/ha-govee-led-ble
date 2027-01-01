@@ -80,6 +80,8 @@ def _requested_fields(m: Resolved, intent: Intent) -> dict[FieldKey, object]:
             return {"power": on}
         case intents.Brightness(percent):
             return {"brightness": m.status.brightness_reply(cmd.brightness(percent))}
+        case intents.PutBack():
+            return dict(intents.look(m, intent).values)
         case intents.Colour(rgb):
             kelvin = m.settable_colour.white_of(rgb, m.segments)
             return {("colour", n): rgb if kelvin is None else kelvin for n in every}

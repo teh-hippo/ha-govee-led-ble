@@ -58,6 +58,10 @@ def describe(
     versioned = unit.firmware.at_least("1.06.00") and unit.hardware.at_least("1.00.02")
     white = via.kelvin(2000, 9000, direct_rgb=RGB_WHITE, palette_aliases=False)
     yield spec.layout(lights=15)
+    yield spec.put_back(
+        via.ordinary_look(levels=via.levels_one_by_one, smooth_change=False, switches=via.no_switches),
+        gap=0.015,
+    )
     yield spec.light(
         confirm_power=read.power,
         power_is_on=exactly_one,

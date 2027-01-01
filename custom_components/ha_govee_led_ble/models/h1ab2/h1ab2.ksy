@@ -536,6 +536,7 @@ types:
           any-of:
             - standard_commands::static_sub::colour
             - standard_commands::static_sub::brightness
+            - standard_commands::static_sub::levels
       - id: static_body
         size: 15
         type:
@@ -543,6 +544,7 @@ types:
           cases:
             'standard_commands::static_sub::colour': static_colour
             'standard_commands::static_sub::brightness': static_brightness
+            'standard_commands::static_sub::levels': static_levels
   static_colour:
     doc: >
       A Kelvin write carries constant white as its direct RGB; the device stores the preview colour as the rendered companion.
@@ -563,6 +565,14 @@ types:
     seq:
       - id: bits
         size-eos: true
+  static_levels:
+    doc: >
+      The level of each section in order, or a group number from 1 and then the levels of that group.
+      Places past the last section hold zeros.
+    seq:
+      - id: values
+        type: u1
+        repeat: eos
   static_brightness:
     doc: >
       Segment-relative brightness, not the level of a white colour-temperature mode. It compounds with master brightness.

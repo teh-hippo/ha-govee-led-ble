@@ -1,9 +1,7 @@
 """Resolve requests against saved settings, observations and model capabilities."""
 
-from collections import defaultdict
-from collections.abc import Callable, Mapping
+from collections.abc import Callable
 from dataclasses import replace
-from typing import Any
 
 from ...models.appearance import PlayLook, SettingEdit, SourceEdit
 from ...models.effects import WAIT_AS_SCENES
@@ -23,9 +21,8 @@ from ...models.vocab import (
     Register,
     Start,
 )
-from ...protocol.converters import PaletteTemperature
 from ..status import MUSIC_IN_FORCE, SCENE_ASSIGNMENTS, FieldKey
-from .controls import as_sent, every_section, own_setting
+from .controls import as_sent, every_section, look, own_setting
 from .effects import _start_code, _start_mode
 from .requests import (
     DREAMVIEW_INTENTS,
@@ -129,6 +126,8 @@ def upload_terms(m: Resolved, intent: Intent) -> UploadTerms | None:
     match intent:
         case SegmentColour() if painted := every_section(m, intent):
             return painted.upload
+        case PutBack():
+            return look(m, intent).upload
         case MusicIntent() if m.music_spec is not None:
             return UploadTerms(m.music_spec.upload_reply, m.music_spec.before_write_interval)
         case Scene(key):
@@ -224,70 +223,6 @@ def resumed(
     return None
 
 
-def restore(m: Resolved, baseline: Mapping[Any, object]) -> list[Intent]:
-    """Intents that write a complete static appearance back, keeping Kelvin intent as Kelvin."""
-    if not m.capabilities & {Capability.RGB, Capability.SEGMENT_RGB, Capability.COLOUR_TEMP}:
-        raise ValueError(f"{m.sku} with this identity has no static colour to leave an effect with")
-    if Capability.SEGMENT_RGB not in m.capabilities and (whole := baseline.get(("colour", 1))) is not None:
-        return [ColourTemp(whole) if isinstance(whole, int) else Colour(whole), *_parts(m, baseline)]  # type: ignore[arg-type]
-    colours: dict[object, list[int]] = defaultdict(list)
-    levels: dict[object, list[int]] = defaultdict(list)
-    gradients: dict[object, list[int]] = defaultdict(list)
-    for key, value in baseline.items():
-        if isinstance(key, tuple) and key[0] == "gradient":
-            gradients[value].append(key[1])
-        elif isinstance(key, tuple) and (
-            key[0] == "level" or (key[0] == "colour" and ("gradient", key[1]) not in baseline)
-        ):
-            (colours if key[0] == "colour" else levels)[value].append(key[1])
-    out: list[Intent] = [
-        SegmentColourTemp(tuple(colours.pop(colour)), colour.kelvin, colour.companion)
-        for colour in tuple(colours)
-        if isinstance(colour, PaletteTemperature)
-    ]
-    if Capability.SEGMENT_COLOUR_TEMP not in m.capabilities and any(isinstance(value, int) for value in colours):
-        if len(colours) == 1:  # one Kelvin across the lamp goes back as whole-lamp Kelvin
-            out.append(ColourTemp(next(iter(colours))))  # type: ignore[arg-type]
-            colours = {}
-        else:  # mixed: sections without their own Kelvin take its colour
-            mixed: dict[object, list[int]] = defaultdict(list)
-            for value, segments in colours.items():
-                mixed[m.commands.kelvin(value)[1] if isinstance(value, int) else value] += segments
-            colours = mixed
-    out += [
-        SegmentColourTemp(tuple(segments), value)
-        if isinstance(value, int)
-        else SegmentColour(((tuple(segments), value),))  # type: ignore[arg-type]
-        for value, segments in colours.items()
-    ]
-    out += [SegmentColour(((tuple(segments), value),)) for value, segments in gradients.items()]  # type: ignore[arg-type]
-    out += [
-        SegmentBrightness(tuple(segments), value, reported=True)  # type: ignore[arg-type]
-        for value, segments in levels.items()
-    ]
-    if not (put_back := m.status.part_status.put_back):
-        return out + _parts(m, baseline)
-    further: list[Intent] = []
-    for key, name in put_back.items():
-        if not isinstance(value := baseline.get(key), int):
-            raise ValueError(f"missing {key[0]} to put back")
-        further.append(SetOwn(name, {"value": value}))
-    return [*_parts(m, baseline), *further, *out]
-
-
-def _parts(m: Resolved, baseline: Mapping[Any, object]) -> list[PartPower]:
-    """The panel/ring-style part flags the baseline knows, put back as they were."""
-    switches = [
-        PartPower(part.key, bool(baseline["part", part.enable]))
-        for part in m.parts
-        if ("part", part.enable) in baseline
-    ]
-    if (restore_order := m.status.part_status.restore_order) != "as listed":
-        order = {part.key: restore_order.index(part.enable) for part in m.parts}
-        switches.sort(key=lambda switch: (switch.on, order[switch.key]))
-    return switches
-
-
 def also_changed(m: Resolved, intent: Intent) -> list[ReadName]:
     """What a write may change besides what it names, read back after it: a lit section may switch the lamp on, and a
     DreamView member write moves what the members report."""
@@ -355,6 +290,24 @@ def evidence(m: Resolved, intent: Intent) -> Evidence | None:
         return Read.COLOUR_MODE if Read.COLOUR_MODE in m.reads else None
     cap = capability(intent) or effect_kind(intent)
     return m.evidence(cap) if cap is not None else None
+
+
+def look_evidence(m: Resolved, key: FieldKey) -> Evidence | None:
+    """What confirms one value a look put back, as the lamp declares it for that value's own control."""
+    match key:
+        case "brightness":
+            return m.evidence(Capability.BRIGHTNESS)
+        case ("colour" | "gradient", _):
+            return m.evidence(Capability.SEGMENT_RGB if Capability.SEGMENT_RGB in m.capabilities else Capability.RGB)
+        case ("level", _):
+            return m.evidence(Capability.SEGMENT_BRIGHTNESS)
+        case ("part", _):
+            return m.status.part_status.confirm
+        case (_, _) if (name := m.status.part_status.put_back.get(key)) is not None:
+            return m.own.settings[name].confirm
+        case Register.GRADUAL.value:
+            return ACK if m.trusts_ack(Register.GRADUAL) else m.register_read(Register.GRADUAL)
+    return None
 
 
 def unsaved(_intent: Intent) -> Intent | None:
@@ -464,8 +417,6 @@ def complete[I: Intent](
 
 def steps(m: Resolved, intent: Intent) -> tuple[Intent, ...]:
     """The intents run in turn, each with its own evidence."""
-    if isinstance(intent, PutBack):
-        return tuple(restore(m, intent.snapshot.appearance))
     if isinstance(intent, VideoIntent):
         apart = {
             item.key: control.read for control in (m.video.contract.apart if m.video else ()) for item in control.fields

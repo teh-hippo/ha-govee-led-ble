@@ -1,21 +1,24 @@
 """What leaving an effect writes back follows what this identity can be told."""
 
+from collections.abc import Mapping
 from dataclasses import replace
 
 from custom_components.ha_govee_led_ble.models.product import Resolved
+from custom_components.ha_govee_led_ble.models.put_back import BRIGHTNESS_NUMBER
 from custom_components.ha_govee_led_ble.runtime.intents import (
+    Brightness,
     Colour,
     ColourTemp,
+    Intent,
     MusicIntent,
     Power,
-    SegmentBrightness,
+    PutBack,
     SegmentColour,
-    SegmentColourTemp,
+    Snapshot,
     frames,
-    restore,
 )
 from custom_components.ha_govee_led_ble.runtime.state import DeviceState
-from custom_components.ha_govee_led_ble.runtime.status import InlineMusicObservation
+from custom_components.ha_govee_led_ble.runtime.status import FieldKey, InlineMusicObservation
 from tests.identified import resolve_for
 from tests.lamps import HVIDEO as VIDEO_MODEL
 from tests.lamps import NATIVE as CEILING_MODEL
@@ -29,8 +32,16 @@ VIDEO_PROTOCOL_1_1 = resolve_for(VIDEO_MODEL, firmware="1.05.00", hardware="1.00
 
 def _state(model: Resolved) -> DeviceState:
     state = DeviceState(lambda: model, section_pages_report_static_appearance_in_any_mode=True)
-    state.observe({"power": True, "brightness": 60})
+    state.observe({"power": True, "mode": ("static", 0), "brightness": 60, BRIGHTNESS_NUMBER: 60})
     return state
+
+
+def _sent(model: Resolved, held: Mapping[FieldKey, object]) -> list[bytes]:
+    return frames(model, PutBack(Snapshot(held)))
+
+
+def _asked(model: Resolved, *asked: Intent) -> list[bytes]:
+    return [packet for intent in asked for packet in frames(model, intent)]
 
 
 def test_a_whole_colour_lamp_restores_its_one_colour() -> None:
@@ -40,7 +51,7 @@ def test_a_whole_colour_lamp_restores_its_one_colour() -> None:
     state.observe({("colour", 1): RED})
     after = state.baseline
     assert before is None and after is not None
-    assert restore(model, after) == [Colour(RED)]
+    assert _sent(model, after) == _asked(model, Brightness(60), Colour(RED))
 
 
 def test_sections_without_section_brightness_restore_colours_only() -> None:
@@ -48,9 +59,8 @@ def test_sections_without_section_brightness_restore_colours_only() -> None:
         state = _state(model)
         state.observe({("colour", n): RED for n in range(1, model.segments + 1)})
         assert state.baseline is not None, model.sku
-        intents = restore(model, state.baseline)
-        assert intents and all(isinstance(i, SegmentColour) for i in intents)
-        assert not any(isinstance(i, SegmentBrightness) for i in intents)
+        every = tuple(range(1, model.segments + 1))
+        assert _sent(model, state.baseline) == _asked(model, Brightness(60), SegmentColour(((every, RED),)))
 
 
 def test_baseline_needs_neither_power_nor_brightness() -> None:
@@ -61,35 +71,27 @@ def test_baseline_needs_neither_power_nor_brightness() -> None:
     state.observe(expected)
     after = state.baseline
     assert before is None and after == expected
-    assert restore(model, after) == [SegmentColour(((tuple(range(1, model.segments + 1)), RED),))]
+    assert _sent(model, after) == _asked(model, SegmentColour(((tuple(range(1, model.segments + 1)), RED),)))
 
 
-def test_one_kelvin_goes_back_as_whole_lamp_kelvin_where_sections_take_no_kelvin() -> None:
-    model = LEVELS
+def test_a_kelvin_goes_back_as_its_look_alike_colour() -> None:
+    white = WHOLE.commands.kelvin(4000)[1]
+    for model in (WHOLE, LEVELS):
+        held = {("colour", n): 4000 for n in range(1, model.segments + 1)}
+        alike = {("colour", n): white for n in range(1, model.segments + 1)}
+        assert _sent(model, held) == _sent(model, alike)
+        assert _sent(model, held) != _asked(model, ColourTemp(4000))
+
+
+def test_the_steady_brightness_goes_first_and_an_asked_one_replaces_it() -> None:
+    model = SECTIONS
     state = _state(model)
     state.observe({("colour", n): RED for n in range(1, model.segments + 1)})
-    state.observe({("level", n): 100 for n in range(1, model.segments + 1)})
-    state.delivered({("colour", n): 4000 for n in range(1, model.segments + 1)})
     baseline = state.baseline
     assert baseline is not None
-    restored = restore(model, baseline)
-    assert restored[0] == ColourTemp(4000) and not any(isinstance(i, SegmentColourTemp) for i in restored)
-
-
-def test_a_whole_lamp_kelvin_report_stays_kelvin() -> None:
-    model = WHOLE
-    state = _state(model)
-    state.observe({("colour", 1): 4000})
-    baseline = state.baseline
-    assert baseline is not None
-    assert restore(model, baseline) == [ColourTemp(4000)]
-
-
-def test_mixed_kelvin_and_rgb_restore_as_groups_when_only_whole_lamp_kelvin_is_available() -> None:
-    model = LEVELS
-    white = model.commands.kelvin(4000)[1]
-    restored = restore(model, {("colour", 1): 4000, ("colour", 2): RED, ("colour", 3): white})
-    assert restored == [SegmentColour((((1, 3), white),)), SegmentColour((((2,), RED),))]
+    colour = _asked(model, SegmentColour(((tuple(range(1, model.segments + 1)), RED),)))
+    assert _sent(model, baseline) == _asked(model, Brightness(60)) + colour
+    assert frames(model, PutBack(Snapshot(baseline), 50)) == _asked(model, Brightness(50)) + colour
 
 
 def test_direct_and_music_power_follow_the_resolved_writer() -> None:

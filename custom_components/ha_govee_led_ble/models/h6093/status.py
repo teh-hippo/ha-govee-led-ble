@@ -59,6 +59,5 @@ PARTS = PartStatus(
     individual=False,
     remembers_appearance=False,
     confirm=Read.PARTS,
-    restore_order="as listed",
 )
 REPORTS = OwnProtocol(replies={"projection_switches": _switches, "projector_audio": _audio})

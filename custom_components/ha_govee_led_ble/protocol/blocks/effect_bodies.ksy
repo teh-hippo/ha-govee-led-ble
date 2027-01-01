@@ -11,7 +11,7 @@ doc: |
   block grants nothing; each SKU schema maps upload subtypes to the bodies it accepts.
 types:
   section_colour_body:
-    doc: Each colour once, with the sections that take it, counted from 0.
+    doc: Each colour once and then each level once, with the sections that take it, counted from 0.
     seq:
       - id: num_records
         type: u1
@@ -23,11 +23,17 @@ types:
     seq:
       - id: kind
         type: u1
-        valid: 0
+        enum: section_record
+        valid:
+          in-enum: true
       - id: num_sections
         type: u1
       - id: rgb
         type: shared_values::rgb
+        if: kind == section_record::colour
+      - id: level
+        type: u1
+        if: kind == section_record::level
       - id: sections
         type: u1
         repeat: expr
@@ -425,6 +431,9 @@ enums:
   diy_family:
     0xff: combined
     0x8c: strike
+  section_record:
+    0: colour
+    1: level
   upload_subtype:
     0x01: palette_scene
     0x02: layered_effect

@@ -6,9 +6,11 @@ from typing import TYPE_CHECKING, Any
 
 from ...protocol.converters import PERCENT_MAX
 from ...protocol.frame import child, rgb_node, schema_root, serialize_frame
-from ...protocol.writers import standard_queries
+from ...protocol.writers import parts, standard_queries
 from ..editing import RefusedValueError
 from ..own_protocol import OwnProtocol, OwnSetting
+from ..painting import Sent
+from ..put_back import Look
 from ..vocab import ACK, SensorSpec
 
 if TYPE_CHECKING:
@@ -21,6 +23,7 @@ _CUSTOM_SIZE = 5  # the custom flag, brightness and colour
 
 _AUTO, _CUSTOM = "auto", "custom"
 BAR_POWER = "bar_power"
+_FIRST_BAR, _SECOND_BAR = 0, 1
 
 
 def _set(_m: Resolved, values: Mapping[str, Any]) -> list[bytes]:
@@ -48,7 +51,17 @@ def _reported(_m: Resolved, data: Any) -> Mapping[Any, object]:
 
 
 def _power(_m: Resolved, data: Any) -> Mapping[Any, object]:
-    return {"power": data.is_on == 1}
+    return {
+        "power": data.is_on == 1,
+        ("part", _FIRST_BAR): data.first_bar == 1,
+        ("part", _SECOND_BAR): data.second_bar == 1,
+    }
+
+
+def put_back_bars(_m: Resolved, look: Look) -> Sent:
+    """A message for each bar whose switch is known, the first bar first."""
+    known = {("part", bar): on for bar in (_FIRST_BAR, _SECOND_BAR) if type(on := look.held.get(("part", bar))) is bool}
+    return Sent(tuple(parts.indexed_enable(bar, on) for (_name, bar), on in known.items()), known, None)
 
 
 def _shows(_m: Resolved, values: Mapping[str, Any]) -> Mapping[Any, object]:

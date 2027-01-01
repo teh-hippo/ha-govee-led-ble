@@ -68,6 +68,9 @@ class SourceLamp(Lamp):
         if self.ignore_writes:
             return
         self.mode = None
+        if body.source == _SECTIONS and getattr(body, "levels", None) is not None:
+            self.segments = [(level, rgb) for level, (_old, rgb) in zip(body.levels, self.segments, strict=True)]
+            return
         if body.source == _SECTIONS:
             for n, rgb in enumerate(body.colours, (body.group - 1) * len(body.colours)):
                 if n < len(self.segments):

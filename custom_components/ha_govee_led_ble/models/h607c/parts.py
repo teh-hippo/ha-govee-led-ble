@@ -22,5 +22,4 @@ PARTS = PartStatus(
     individual=True,
     remembers_appearance=False,
     confirm=ACK,
-    restore_order="as listed",
 )

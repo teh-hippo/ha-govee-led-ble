@@ -7,8 +7,9 @@ from itertools import count
 from ..models.music import MusicInForce
 from ..models.music_replies import InlineMusicObservation
 from ..models.product import Resolved
+from ..models.put_back import BRIGHTNESS_NUMBER
 from ..models.section_colour import WhiteReport
-from ..models.vocab import Capability, Read
+from ..models.vocab import Capability, Read, Register
 from ..protocol.converters import KelvinRange, PaletteTemperature, Rgb
 from .status import (
     COLOUR_FALLBACK,
@@ -74,6 +75,8 @@ class DeviceState:
         self.sent_music_pick: tuple[int, int] | None = None
         self.acknowledged_brightness: int | None = None
         self._baseline: dict[FieldKey, object] = {}
+        # What an effect leaves alone, as it was while the lamp last showed a steady look.
+        self._steady: dict[FieldKey, object] = {}
 
     @property
     def segments(self) -> int:
@@ -272,6 +275,7 @@ class DeviceState:
             item.confirmed = True
             if supersede_observation:
                 item.stale = True
+        self._keep_steady()
 
     def guard(self, generations: Mapping[FieldKey, int]) -> None:
         for item in self._current(generations):
@@ -344,6 +348,11 @@ class DeviceState:
     def _observed_static(self) -> bool:
         mode = self.field("mode")
         return self._mode_model is self._model() and not mode.stale and is_static_mode(mode.observed)
+
+    @property
+    def _shows_stored_look(self) -> bool:
+        mode, look = self.field("mode"), self._model().appearance
+        return self._mode_model is self._model() and not mode.stale and look is not None and mode.observed == look.mode
 
     @property
     def inline_music(self) -> InlineMusicObservation | None:
@@ -494,7 +503,41 @@ class DeviceState:
             if tracked and not self.matches(key, self._baseline.get(key), value):  # keep the Kelvin it rendered
                 self._baseline[key] = value
         self._prune_segments()
+        self._keep_steady()
         return changed
+
+    def _keep_steady(self) -> None:
+        """While the lamp shows a steady look, keep its overall brightness, smooth-change and part switches."""
+        if not (self._observed_static or self._shows_stored_look):
+            return
+        parts = [key for key in self.fields if isinstance(key, tuple) and key[0] == "part"]
+        kept: list[FieldKey] = ["brightness", BRIGHTNESS_NUMBER, Register.GRADUAL.value, *parts]
+        for key in kept:
+            if (value := self.value(key)) is not None:
+                self._steady[key] = value
+
+    def _steady_look(self) -> dict[FieldKey, object]:
+        """The kept values a look carries, with overall brightness as the lamp counts it."""
+        look = {key: value for key, value in self._steady.items() if key != "brightness"}
+        model, shown = self._model(), self._steady.get("brightness")
+        if type(shown) is not int:
+            look.pop(BRIGHTNESS_NUMBER, None)
+        elif type(number := look.get(BRIGHTNESS_NUMBER)) is not int or model.status.brightness_reply(number) != shown:
+            look[BRIGHTNESS_NUMBER] = model.commands.brightness(shown)
+        return look
+
+    @property
+    def steady_brightness(self) -> int | None:
+        """Overall brightness while the lamp last showed a steady look, as the lamp counts it."""
+        number = self._steady_look().get(BRIGHTNESS_NUMBER)
+        return number if type(number) is int else None
+
+    def forget_levels(self, kept: Iterable[FieldKey]) -> None:
+        """Section levels a look did not send are unknown until the lamp reports them."""
+        kept = set(kept)
+        for store in (self._baseline, self.fields):
+            for key in [key for key in store if isinstance(key, tuple) and key[0] == "level" and key not in kept]:
+                del store[key]
 
     def white_bars(self) -> Iterable[tuple[tuple[int, ...], int]]:
         """Bars with a fresh temperature in the current static mode."""
@@ -574,7 +617,8 @@ class DeviceState:
 
     @property
     def baseline(self) -> dict[FieldKey, object] | None:
-        """The complete static appearance this identity can write back, or None while any part of it is unknown."""
+        """The steady look this identity can put back, or None while a colour of it is unknown.  Whatever else of it
+        is unknown is absent."""
         self._prune_segments()
         capabilities = self._model().capabilities
         keys: list[FieldKey] = []
@@ -582,20 +626,13 @@ class DeviceState:
             keys += [("colour", n) for n in range(1, self.segments + 1)]
         elif capabilities & {Capability.RGB, Capability.COLOUR_TEMP}:
             keys.append(("colour", 1))  # a whole-lamp colour reports as one section
-        if Capability.SEGMENT_BRIGHTNESS in capabilities:
-            keys += [("level", n) for n in range(1, self.segments + 1)]
-        keys.extend(self._model().status.part_status.put_back)
-        if self._model().status.part_status.remembers_appearance:
-            keys.extend(("part", part.enable) for part in self._model().parts)
         if any(self._baseline.get(key) is None for key in keys):
             return None
-        for group in self._model().commands.brightness_groups:
-            if any(self._baseline["level", n] != self._baseline["level", group[0]] for n in group[1:]):
-                return None
-        known_parts: dict[FieldKey, object] = {
-            key: value for key, value in self._baseline.items() if isinstance(key, tuple) and key[0] == "part"
+        further = (*(("level", n) for n in range(1, self.segments + 1)), *self._model().status.part_status.put_back)
+        known: dict[FieldKey, object] = {
+            key: value for key in further if (value := self._baseline.get(key)) is not None
         }
-        appearance = {**{key: self._baseline[key] for key in keys}, **known_parts}
+        appearance = {**{key: self._baseline[key] for key in keys}, **known, **self._steady_look()}
         sections = self._model().sections
         for n in range(1, self.segments + 1):
             gradient = self._baseline.get(("gradient", n))

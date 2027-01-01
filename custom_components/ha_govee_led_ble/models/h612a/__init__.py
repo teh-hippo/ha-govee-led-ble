@@ -132,6 +132,17 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             ("Based on Segment, Color gradient", ("Forward", "Backward")),
         ),
     )
+    section_upload = via.sections_upload("prefix_status", before_write_interval=0.0)
+    yield spec.put_back(
+        via.packed_look(
+            via.upload_with_levels(section_upload),
+            smooth_change=True,
+            closings=2,
+            one_white=via.levels_together(15),
+            switches=via.no_switches,
+        ),
+        gap=0.015,
+    )
     yield spec.light(
         power=via.power,
         brightness=via.percent(confirm=read.brightness),
@@ -152,7 +163,7 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
         confirm_brightness=Read.SEGMENTS,
         white_reach=as_picked,
         brightness_reach=as_picked,
-        every_section=via.sections_upload("prefix_status", before_write_interval=0.0),
+        every_section=section_upload,
     )
     yield SectionLevelOnWhite(
         "Segment brightness can't be changed while every segment shows white.", every_section_white(2700, 6500)

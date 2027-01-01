@@ -20,6 +20,7 @@ from pytest_homeassistant.components.bluetooth import MockBleakClient
 
 from custom_components.ha_govee_led_ble.models.geometry import SectionLayout
 from custom_components.ha_govee_led_ble.models.product import Resolved
+from custom_components.ha_govee_led_ble.models.put_back import LevelsInGroups, OrdinaryLook, PackedLook
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.static_colour import Flagged, FlaggedOrLowest
 from custom_components.ha_govee_led_ble.models.status import EVERY_SECTION, Read
@@ -320,7 +321,7 @@ class Lamp:
         self.swap_ack = True
         self.clients: list[FakeClient] = []
         self.written: list[bytes] = []
-        self._upload = 0
+        self._upload, self._upload_data = 0, bytearray()
         self.lights = speaks.lights
         self._calibrating = False
         self._pending_lights: int | None = None
@@ -471,8 +472,16 @@ class Lamp:
 
     def _show_uploaded_sections(self) -> None:
         self.mode, self.kelvin = None, 0
+        # Grouped colours are already shown, and so is an upload shown once.
+        if not self._upload_data or self._upload != Subtype.section_colours:
+            return
         upload = parse(schema_root(self.speaks.model.schema).UploadBody, bytes(self._upload_data))
+        self._upload_data = bytearray()
         for record in upload.body.records:
+            if (level := getattr(record, "level", None)) is not None:
+                for n in getattr(record, "sections", None) or record.bulbs:
+                    self.segments[n] = (level, self.segments[n][1])
+                continue
             if (rgb := getattr(record, "rgb", None)) is not None:
                 look, targets = [(rgb.red, rgb.green, rgb.blue)], record.sections
             elif (parts := getattr(record, "colours", None)) is not None:
@@ -482,7 +491,7 @@ class Lamp:
             for n in targets:
                 self.segments[n] = (self.segments[n][0], look[0])
                 self.lower_colours.pop(n, None)
-                if len(look) > 1:
+                if len(set(look)) > 1:
                     self.lower_colours[n] = tuple(look[1:])
 
     def _declined(self, client: FakeClient, data: bytes, opcode: Any) -> bool:
@@ -682,11 +691,13 @@ class Lamp:
             self.apply_power(bool(command.body.is_on))
         elif command.opcode == Cmd.CommandOp.brightness:  # stored as the frame carries it: a percent or a register
             body = command.body
-            self.brightness = body.register if hasattr(body, "register") else body.percent
+            self.brightness = next(getattr(body, name) for name in _BRIGHTNESS_FIELDS if hasattr(body, name))
 
     def _apply_whole(self, static: Any) -> None:
         if static.static_sub == Cmd.StaticSub.show_upload:
             self._show_uploaded_sections()
+        elif _named(static.static_sub) == "levels":
+            self._apply_levels(list(static.static_body.values))
         else:
             self._apply_group(static.static_body)
 
@@ -733,7 +744,7 @@ class Lamp:
             for n in range(len(self.segments)):
                 if body.mask >> n & 1:
                     self.segments[n] = (self.segments[n][0], (body.rgb.red, body.rgb.green, body.rgb.blue))
-        elif static is not None and static.static_sub in (Cmd.StaticSub.show_upload, Cmd.StaticSub.grouped_colours):
+        elif static is not None and _named(static.static_sub) in _WHOLE_SUBS:
             self._apply_whole(static)
         elif static is not None:
             self.mode = None
@@ -756,6 +767,17 @@ class Lamp:
                 for n in hit:
                     self.segments[n] = (body.percent, self.segments[n][1])
 
+    def _apply_levels(self, values: list[int]) -> None:
+        """Levels in order, or a group number then that group's levels where the lamp's look numbers its groups."""
+        size = _level_group(self.speaks.model)
+        groups = -(-len(self.segments) // size) if size else 0
+        first = 0
+        if size and 1 <= values[0] <= groups and not any(values[1 + size :]):
+            first, values = (values[0] - 1) * size, values[1 : 1 + size]
+        for n, level in enumerate(values, first):
+            if n < len(self.segments):
+                self.segments[n] = (level, self.segments[n][1])
+
     def _store_dreamview(self, domain: int, payload: bytes) -> None:
         if domain in (Domain.dreamview_brightness, Domain.dreamview_members):
             position, value = (payload[1], payload[0]) if domain == Domain.dreamview_brightness else payload[:2]
@@ -776,7 +798,8 @@ class Lamp:
             return bytes([Cmd.MultiSub.static_0b]) + self.kelvin.to_bytes(2)
         if self.bar_kelvin:
             return bytes([Cmd.MultiSub.static, Cmd.StaticSub.colour]) + b"".join(k.to_bytes(2) for k in self.bar_kelvin)
-        return bytes([Cmd.MultiSub.static, Cmd.StaticSub.colour]) + self.kelvin.to_bytes(2)
+        second = self.camera[Domain.gradual] if Read.GRADUAL in self.speaks.model.reads else Cmd.StaticSub.colour
+        return bytes([Cmd.MultiSub.static, second]) + self.kelvin.to_bytes(2)
 
     def device_details(self) -> bytes:
         return self.bulk_settings[0x42]
@@ -865,6 +888,20 @@ class Lamp:
         if (value := values.get(domain) or self.versions.get(domain)) is None:
             return None  # a query this lamp does not answer
         return frame(QUERY_PREFIX, domain, value)
+
+
+_UNNUMBERED_LOOK_GROUP = 14  # a look of the lamp's own numbers its level messages
+_BRIGHTNESS_FIELDS = ("register", "percent", "value")
+_WHOLE_SUBS = ("show_upload", "grouped_colours", "levels")
+
+
+def _level_group(model: Resolved) -> int | None:
+    """How many levels one numbered message of the lamp's look carries; None where its levels are not numbered."""
+    look = model.put_back.look if model.put_back else None
+    levels = getattr(look, "levels", None) or getattr(getattr(look, "colours", None), "levels", None)
+    if isinstance(levels, LevelsInGroups):
+        return levels.size
+    return None if isinstance(look, (OrdinaryLook, PackedLook)) else _UNNUMBERED_LOOK_GROUP
 
 
 def _named(opcode: Any) -> str | None:
