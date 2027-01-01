@@ -95,9 +95,10 @@ def test_a_shift_changes_only_colour_bytes() -> None:
             if found.pictures:  # a picture is encoded again whole
                 continue
             shifted = recolour.shifted(scene.param, _TURN)
-            colours = {at + offset for at in found.turned for offset in range(RGB_SIZE)}
+            written = {at + offset for at in found.turned for offset in range(RGB_SIZE)}
+            written |= {at for at, _ in found.movements}  # a movement's flags are written out afresh
             assert len(shifted) == len(scene.param), (sku, key)
-            assert {at for at, (a, b) in enumerate(zip(shifted, scene.param, strict=True)) if a != b} <= colours, key
+            assert {at for at, (a, b) in enumerate(zip(shifted, scene.param, strict=True)) if a != b} <= written, key
 
 
 def test_a_native_scene_from_studio_content_starts_on_a_lamp_without_edited_scenes() -> None:
