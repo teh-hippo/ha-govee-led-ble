@@ -15,6 +15,39 @@ from tests.identified import resolve_for
 _ADDR = ADDRESS.replace(":", "").lower()
 _WHITE = (255, 213, 161)  # 4000 K
 _RED = (255, 0, 0)
+# Every colour the lamps report or paint as a white, by its temperature.
+_WHITES = {
+    tuple(bytes.fromhex(rgb)): int(kelvin)
+    for kelvin, pair in (
+        item.split(":")
+        for item in (
+            "1000:ff3300/ff3800 1100:ff4500/ff4700 1200:ff5200/ff5300 1300:ff5d00 "
+            "1400:ff6600/ff6500 1500:ff6f00/ff6d00 1600:ff7600/ff7300 1700:ff7c00/ff7900 "
+            "1800:ff8200/ff7e00 1900:ff8700/ff8300 2000:ff8d0b/ff8912 2100:ff921d/ff8e21 "
+            "2200:ff9829/ff932c 2300:ff9d33/ff9836 2400:ffa23c/ff9d3f 2500:ffa645/ffa148 "
+            "2600:ffaa4d/ffa54f 2700:ffae54/ffa957 2800:ffb25b/ffad5e 2900:ffb662/ffb165 "
+            "3000:ffb969/ffb46b 3100:ffbd6f/ffb872 3200:ffc076/ffbb78 3300:ffc37c/ffbe7e "
+            "3400:ffc682/ffc184 3500:ffc987/ffc489 3600:ffcb8d/ffc78f 3700:ffce92/ffc994 "
+            "3800:ffd097/ffcc99 3900:ffd39c/ffce9f 4000:ffd5a1/ffd1a3 4100:ffd7a6/ffd3a8 "
+            "4200:ffd9ab/ffd5ad 4300:ffdbaf/ffd7b1 4400:ffddb4/ffd9b6 4500:ffdfb8/ffdbba "
+            "4600:ffe1bc/ffddbe 4700:ffe2c0/ffdfc2 4800:ffe4c4/ffe1c6 4900:ffe5c8/ffe3ca "
+            "5000:ffe7cc/ffe4ce 5100:ffe8d0/ffe6d2 5200:ffead3/ffe8d5 5300:ffebd7/ffe9d9 "
+            "5400:ffedda/ffebdc 5500:ffeede/ffece0 5600:ffefe1/ffeee3 5700:fff0e4/ffefe6 "
+            "5800:fff1e7/fff0e9 5900:fff3ea/fff2ec 6000:fff4ed/fff3ef 6100:fff5f0/fff4f2 "
+            "6200:fff6f3/fff5f5 6300:fff7f7/fff6f8 6400:fff8f8/fff8fb 6500:fff9fb "
+            "6600:fff9fd/fef9ff 6700:fefaff/fcf7ff 6800:fcf8ff/f9f6ff 6900:faf7ff "
+            "7000:f7f5ff/f5f3ff 7100:f5f4ff/f3f2ff 7200:f3f3ff/f0f1ff 7300:f1f1ff "
+            "7400:eff0ff/edefff 7500:eeefff/ebeeff 7600:eceeff/e9edff 7700:eaedff/e7ecff "
+            "7800:e9ecff/e6ebff 7900:e7eaff/e4eaff 8000:e5e9ff/e3e9ff 8100:e4e9ff/e1e8ff "
+            "8200:e3e8ff/e0e7ff 8300:e1e7ff/dee6ff 8400:e0e6ff/dde6ff 8500:dfe5ff/dce5ff "
+            "8600:dde4ff/dae4ff 8700:dce3ff/d9e3ff 8800:dbe2ff/d8e3ff 8900:dae2ff/d7e2ff "
+            "9000:d9e1ff/d6e1ff 9100:d8e0ff/d4e1ff 9200:d7dfff/d3e0ff 9300:d6dfff/d2dfff "
+            "9400:d5deff/d1dfff 9500:d4ddff/d0deff 9600:d3ddff/cfdfff 9700:d2dcff/cfdcff "
+            "9800:d1dcff/cedcff 9900:d0dbff/cdcdff 10000:cfdaff/ccdbff "
+        ).split()
+    )
+    for rgb in pair.split("/")
+}
 
 
 def _colours(*shown: object):
@@ -47,6 +80,20 @@ def test_segment_brightness_is_refused_on_white_as_each_lamp_does(sku, shown, pi
             allow(model, [change], _colours(*every))
     else:
         allow(model, [change], _colours(*every))
+
+
+@pytest.mark.parametrize("sku", ["H6020", "H6072", "H6076", "H607C", "H612A", "H61E5"])
+def test_every_white_counts_as_white(sku) -> None:
+    model = resolve_for(MODELS[sku])
+    assert len(_WHITES) == 178
+    for rgb, kelvin in _WHITES.items():
+        held = _colours(*[rgb] * model.segments)
+        change = [intents.SegmentBrightness((1,), 30)]
+        if sku == "H612A" and not 2700 <= kelvin <= 6500:
+            allow(model, change, held)
+        else:
+            with pytest.raises(BlockedError):
+                allow(model, change, held)
 
 
 @pytest.mark.parametrize("lamp", ["H6076"], indirect=True)
