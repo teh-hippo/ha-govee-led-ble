@@ -932,7 +932,7 @@ test.each([
   model.selectedDeviceId = selected.config_entry_id;
   installTestCatalogue(model);
   const music = model.modelCatalogue!.music!;
-  music.carry = { sensitivity: true, style: passing, colour_mode: passing, colour: passing };
+  music.carry = { style: passing, colour_mode: passing, colour: passing };
   music.settings.energetic.style_labels = ["Dynamic", "Soft"];
   music.settings.rhythm.style_labels = ["Dynamic", "Soft"];
   const controller = editor(model);
@@ -943,6 +943,32 @@ test.each([
   });
   controller.musicModeChanged("rhythm");
   expect(model.content).toMatchObject({ mode: "rhythm", sensitivity: 42, colour, calm });
+});
+
+test("A draft keeps its style and colour through an effect without them, and no other draft does", () => {
+  const model = new PanelModel(() => undefined);
+  model.isAdmin = true;
+  model.customEffectCategory = "music";
+  const selected = device("entry-a", "TEST-DEST");
+  model.devices = [selected];
+  model.selectedDeviceId = selected.config_entry_id;
+  installTestCatalogue(model);
+  const music = model.modelCatalogue!.music!;
+  music.settings.energetic.colour = false;
+  music.settings.rhythm.calm_default = true;
+  const controller = editor(model);
+
+  controller.newCustomEffect("music");
+  controller.musicContentChanged({
+    kind: "music", mode: "rhythm", sensitivity: 42, colour: [1, 2, 3], calm: false, parameters: {},
+  });
+  controller.musicModeChanged("energetic");
+  controller.musicModeChanged("rhythm");
+  expect(model.content).toMatchObject({ sensitivity: 42, calm: false, colour: [1, 2, 3] });
+
+  controller.newCustomEffect("music");
+  controller.musicModeChanged("rhythm");
+  expect(model.content).toMatchObject({ calm: true, colour: null });
 });
 
 test("Reset restores a new effect name and blank content", () => {

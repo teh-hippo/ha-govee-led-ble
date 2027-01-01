@@ -348,20 +348,35 @@ export class PanelEditorController {
 
   private carriedMusicContent(current: MusicProfileContent, content: MusicProfileContent): MusicProfileContent {
     const music = this.model.modelCatalogue!.music!;
+    const kept = this.keptMusicChoices(current);
     const settings = music.settings[content.mode];
-    const passes = (modes: string[]) => modes.includes(current.mode) && modes.includes(content.mode);
-    const carried = { ...content };
-    carried.sensitivity = current.sensitivity;
-    if (passes(music.carry.style) && current.calm != null && content.calm != null) carried.calm = current.calm;
-    const automatic = current.colour === null && passes(music.carry.colour_mode);
-    if (settings.colour && automatic && !settings.colour_fixed) carried.colour = null;
-    if (settings.colour && current.colour && passes(music.carry.colour)) {
-      carried.colour = [...current.colour];
-      if (settings.colour_targets?.some(target => target.id === current.colour_target)) {
-        carried.colour_target = current.colour_target;
-      }
+    const passes = (modes: string[]) => modes.includes(content.mode);
+    const carried = { ...content, sensitivity: current.sensitivity };
+    if (passes(music.carry.style) && kept.calm !== undefined && content.calm != null) carried.calm = kept.calm;
+    if (!settings.colour) return carried;
+    if (kept.automatic && passes(music.carry.colour_mode)) {
+      if (!settings.colour_fixed) carried.colour = null;
+    } else if (kept.colour && passes(music.carry.colour)) {
+      carried.colour = [...kept.colour];
+      if (settings.colour_targets?.some(target => target.id === kept.target)) carried.colour_target = kept.target;
     }
     return carried;
+  }
+
+  /** An effect without a control leaves what the draft last held for it. */
+  private keptMusicChoices(current: MusicProfileContent): NonNullable<CarriedChoices["music"]> {
+    const music = this.model.modelCatalogue!.music!;
+    const settings = music.settings[current.mode];
+    const passes = (modes: string[]) => modes.includes(current.mode);
+    const kept = this.carried.music ??= {};
+    if (passes(music.carry.style) && settings.style_labels && current.calm != null) kept.calm = current.calm;
+    if (!settings.colour) return kept;
+    if (passes(music.carry.colour_mode)) kept.automatic = current.colour === null;
+    if (passes(music.carry.colour) && current.colour) {
+      kept.colour = [...current.colour];
+      kept.target = current.colour_target ?? undefined;
+    }
+    return kept;
   }
   public paintColourChanged(colour: RGB): void {
     if (this.model.paintBlendActive) {
