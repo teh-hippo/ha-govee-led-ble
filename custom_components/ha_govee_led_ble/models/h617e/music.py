@@ -175,7 +175,7 @@ def music(lights: int) -> tuple[MusicMode, ...]:
             gradient_label="Gradient",
             code=MusicCode.day_and_night,
             label=music_labels.DAY_AND_NIGHT,
-            count=Span(1, 6, 6),
+            count=Span(1, 6, 7),
             speed=Span(1, 100, 20),
             gradient=False,
             palette=MUSIC_PALETTE,

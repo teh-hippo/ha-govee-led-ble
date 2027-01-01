@@ -9,6 +9,8 @@ from unittest.mock import patch
 import pytest
 from homeassistant.config_entries import ConfigEntry
 
+from custom_components.ha_govee_led_ble.effects.compiler import compile_content
+from custom_components.ha_govee_led_ble.effects.templates import music_template
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.models.status import Read
 from custom_components.ha_govee_led_ble.models.vocab import ACK, Capability, Register
@@ -641,3 +643,15 @@ async def test_h6102_device_page_effects_refuse_speed_zero(hass, setup_entry, la
         result, upload = await _applied(client, lamp, entry, family, style, 0)
         assert not result["success"]
         assert not upload
+
+
+@pytest.mark.parametrize("sku", ["H617C", "H617E"])
+def test_a_new_day_and_night_effect_starts_outside_its_segment_slider(sku: str) -> None:
+    model = resolve_for(MODELS[sku])
+    assert model.music is not None
+    mode = next(mode for mode in model.music.modes if mode.slug == "day_and_night")
+    count = mode.parameters["segment_count"]
+    assert (count.default, count.minimum, count.maximum) == (7, 1, 6)
+    template = music_template(model, "day_and_night")
+    assert template["parameters"]["segment_count"] == 7
+    assert compile_content(model, template).intent
