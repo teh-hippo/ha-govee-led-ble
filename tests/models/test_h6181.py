@@ -255,6 +255,7 @@ async def test_rejected_style_keeps_the_last_accepted_selection(lamp, setup_entr
     monkeypatch.setattr(lamp, "handle", reject)
     with pytest.raises(RejectedError):
         await coordinator.submit(MusicIntent("dynamic", 50))
+    assert state.own_music_pick is None
     assert state.value("mode") == ("music", 1)
     assert state.field("mode").observed == ("music", 0)
     revision = state.appearance_revision

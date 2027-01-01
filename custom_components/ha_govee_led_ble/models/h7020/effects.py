@@ -315,10 +315,10 @@ def music_selector(mode_id: int, sensitivity: int, *, calm: bool, colour: Rgb | 
 
 
 def music_reply(data: Any) -> MusicReading:
-    """Only Rhythm shows a style, and only Spectrum's reply passes one on."""
+    """Rhythm is read as the lamp is written to, although the reference's current page looks a byte early."""
     reading = described_music(data)
     if reading.mode == MusicCode.rhythm:
-        return teaching(reading, without_style(reading))
+        return reading
     if reading.mode == MusicCode.spectrum:
         return teaching(without_style(reading), reading)
     return without_style(reading)
