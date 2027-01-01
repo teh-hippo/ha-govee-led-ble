@@ -156,7 +156,6 @@ def test_a_reported_effect_passes_its_values_on(sku: str, protocol: str, reply: 
     [
         ("H605C", "1/1", "33 05 13 04 2a 01 01 00 00 ff"),
         ("H8604", "1/1", "33 05 13 04 2a 01 00 01 00 00 ff"),
-        ("H6199", "2/1", "33 05 13 04 2a 01 01 00 00 ff"),
     ],
 )
 def test_a_reply_without_style_or_colour_forgets_neither(sku: str, protocol: str, expected: str) -> None:
@@ -202,3 +201,37 @@ def test_every_lamp_with_music_keeps_the_sensitivity(sku: str, model: Resolved) 
     # The oldest H6102 sends back only what the lamp itself reported, and this one has reported nothing.
     # The H6042 puts the level before the effect's number.
     assert sent[3 if sku == "H6042" else 4] == (0 if sku == "H6102" and sent[2] == 0x01 else LEVEL)
+
+
+def test_h6199_on_1_1_keeps_the_style_and_colour_its_energetic_does_not_report() -> None:
+    lamp = Picks("H6199", "1/1")
+    lamp.pick("rhythm", sensitivity=LEVEL, colour=BLUE, calm=True)
+    lamp.report("05 0c 00 2a")
+    _is(lamp.pick("spectrum"), "33 05 0c 03 2a 01 00 00 ff")
+
+
+@pytest.mark.parametrize(
+    ("sku", "protocol", "facts", "reply", "then", "expected"),
+    [
+        ("H605C", "1/1", {}, "05 13 04 2a 01 00", "rhythm", "33 05 13 03 2a 01 00 ff"),
+        ("H6102", "1/1", {"firmware": "1.04.00"}, "05 11 10 2a 01 00 00 ff", "spectrum", "33 05 11 12 2a 01 00 00 ff"),
+        ("H7020", "1/1", {}, "05 13 06 2a 00 01 00 00 ff", "rhythm", "33 05 13 03 2a 01 01 00 00 ff"),
+        ("H7020", "1/1", {}, "05 13 05 2a 00 01 00 00 ff", "spectrum", "33 05 13 04 2a 00 01 00 00 ff"),
+        ("H7020", "1/1", {}, "05 13 03 2a 00 01 00 00 ff", "rhythm", "33 05 13 03 2a 00 01 00 00 ff"),
+        ("H7020", "1/1", {}, "05 13 04 2a 00 01 00 00 ff", "rolling", "33 05 13 06 2a 00 01 00 00 ff"),
+    ],
+)
+def test_the_next_effect_takes_whatever_the_reply_carries(
+    sku: str, protocol: str, facts: dict[str, str], reply: str, then: str, expected: str
+) -> None:
+    lamp = Picks(sku, protocol, **facts)
+    lamp.report(reply)
+    _is(lamp.pick(then), expected)
+
+
+@pytest.mark.parametrize("first", ["energetic", "rhythm", "spectrum", "rolling"])
+@pytest.mark.parametrize("then", ["energetic", "rhythm", "spectrum", "rolling"])
+def test_h7020_echoing_what_it_was_sent_changes_nothing(first: str, then: str) -> None:
+    lamp = Picks("H7020", "1/1")
+    lamp.report(lamp.pick(first)[1:-1].hex(" "))
+    assert lamp.pick(then) == Picks("H7020", "1/1").pick(then)

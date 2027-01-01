@@ -776,7 +776,7 @@ types:
             'standard_status::colour_mode::scene': scene_reply
             'standard_status::colour_mode::scene_groups': group_scene_reply
             'standard_status::colour_mode::diy': diy_reply
-            'standard_status::colour_mode::music': standard_status::outdoor_music_reply(true, 99)
+            'standard_status::colour_mode::music': standard_status::outdoor_music_reply(true, false, 99)
   group_scene_reply:
     seq:
       - id: composite_id

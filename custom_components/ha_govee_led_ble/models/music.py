@@ -338,7 +338,15 @@ class Music:
         calm = mode.default_calm if calm is None else calm
         if colour is None and not auto_colour:
             colour = mode.starting_colour
-        kept = self._keep(kept, mode, self.effective_sensitivity(sensitivity), calm, colour is None, colour)
+        coloured = "specified" in mode.colour_modes
+        kept = self._keep(
+            kept,
+            slug,
+            self.effective_sensitivity(sensitivity),
+            calm if mode.supports_calm else None,
+            colour is None if coloured else None,
+            colour if coloured else None,
+        )
         if colour is not None and passes(self.carry.colour, slug):
             kept = replace(kept, target=target)
         return kept
@@ -356,25 +364,23 @@ class Music:
             kept = replace(kept, colour=None)
         automatic = False if colour is not None else True if detail.complete else None
         calm = None if detail.style is None else bool(detail.style) != detail.zero_is_calm
-        return self._keep(kept, mode, detail.sensitivity, calm, automatic, colour)
+        return self._keep(kept, mode.slug, detail.sensitivity, calm, automatic, colour)
 
     def _keep(
         self,
         kept: MusicInForce,
-        mode: MusicMode,
+        slug: str,
         sensitivity: int,
         calm: bool | None,
         automatic: bool | None,
         colour: Rgb | None,
     ) -> MusicInForce:
-        """Take what this effect has a choice of and passes on; the rest stays as it was."""
-        carry, slug = self.carry, mode.slug
+        """Take the values this effect passes on; one not given stays as it was."""
+        carry = self.carry
         if carry.sensitivity is True:
             kept = replace(kept, sensitivity=sensitivity)
-        if calm is not None and mode.supports_calm and passes(carry.style, slug):
+        if calm is not None and passes(carry.style, slug):
             kept = replace(kept, calm=calm)
-        if "specified" not in mode.colour_modes:
-            return kept
         if automatic is not None and passes(carry.colour_mode, slug):
             kept = replace(kept, automatic=automatic)
         if colour is not None and passes(carry.colour, slug):
