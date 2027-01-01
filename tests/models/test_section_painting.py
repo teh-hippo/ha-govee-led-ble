@@ -215,6 +215,27 @@ def test_a_lamp_with_its_own_form_paints_every_section_in_it(case) -> None:
     assert [frame.hex() for frame in frames(model, SegmentColour(groups))] == list(expected)
 
 
+WHITE_FORMS = {
+    "H6053": (
+        (((1, 2, 3, 4, 5, 6), RED), ((7, 8, 9, 10, 11, 12), (227, 233, 255))),
+        {"33051501ffffff1f40e3e9ffc00f0000000000b8", "33051501ff000000000000003f000000000000e2"},
+    ),
+    "H6046": (
+        (((1, 2, 3, 4, 5), RED), ((6, 7, 8, 9, 10), (255, 109, 0))),
+        {"33051501ff000000000000001f000000000000c2", "33051501ffffff05dcff6d00e003000000000075"},
+    ),
+}
+
+
+@pytest.mark.parametrize("sku", WHITE_FORMS)
+def test_any_white_painted_on_a_bar_lamp_goes_as_a_temperature(sku) -> None:
+    groups, expected = WHITE_FORMS[sku]
+    model = resolve_for(MODELS[sku], firmware="1.00.20", hardware="1.00.01")
+    sent = [frame.hex() for frame in frames(model, SegmentColour(groups))]
+    assert len(sent) == len(expected)
+    assert set(sent) == expected
+
+
 def test_a_bulb_of_one_colour_three_times_is_that_colour() -> None:
     model = resolve_for(MODELS["H7046"])
     intent = SegmentColour((((1,), (RED, RED, RED)), (_everywhere(model)[1:], RED)))

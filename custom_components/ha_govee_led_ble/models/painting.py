@@ -5,7 +5,7 @@ from dataclasses import dataclass, field
 from itertools import batched
 from typing import TYPE_CHECKING, Any
 
-from ..protocol.converters import Rgb
+from ..protocol.converters import RGB_WHITE, KelvinRange, Rgb, segment_mask_lsb
 from ..protocol.writers import effect_bodies, standard_commands
 from .upload_terms import LayeredReply, UploadTerms
 
@@ -74,3 +74,26 @@ class SectionsUpload:
             standard_commands.show_uploaded_sections(),
         )
         return Sent(frames, section_values(plain), UploadTerms(self.reply, self.before_write_interval))
+
+
+@dataclass(frozen=True, slots=True)
+class OneByOneWithWhites:
+    """A message for each colour, with a white by its temperature over `whites`."""
+
+    whites: KelvinRange
+
+    def __call__(self, m: Resolved, colours: Sequence[SectionPaint]) -> Sent:
+        sections: dict[Rgb, list[int]] = {}
+        for number, colour in enumerate(colours, 1):
+            sections.setdefault(one_colour(m, colour), []).append(number)
+        frames: list[bytes] = []
+        held: dict[int, object] = {}
+        for colour, numbers in sections.items():
+            mask = segment_mask_lsb(numbers, m.segments)
+            if kelvin := self.whites.kelvin_of(colour):
+                frames.append(m.settable_colour.write(RGB_WHITE, kelvin, colour, mask))
+            else:
+                frames.append(m.settable_colour.write(colour, 0, (0, 0, 0), mask))
+            own = m.settable_colour.white_of(colour, len(numbers))
+            held.update(dict.fromkeys(numbers, colour if own is None else own))
+        return Sent(tuple(frames), section_values([held[number] for number in sorted(held)]), None)
