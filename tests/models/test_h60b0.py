@@ -7,6 +7,7 @@ import pytest
 
 from custom_components.ha_govee_led_ble.defaults import catalogue_template
 from custom_components.ha_govee_led_ble.effects.compiler import compile_content
+from custom_components.ha_govee_led_ble.effects.scenes import catalogue_content
 from custom_components.ha_govee_led_ble.effects.templates import own_templates
 from custom_components.ha_govee_led_ble.models.editing import EffectError
 from custom_components.ha_govee_led_ble.models.h60b0 import sources as source_parts
@@ -620,6 +621,21 @@ async def test_confirmed_source_intent_survives_reload(hass, setup_entry, lamp) 
 def test_a_source_write_needs_a_position() -> None:
     with pytest.raises(ValueError, match="source positions"):
         source_parts.palette(0, 50)
+
+
+def test_desert_keeps_its_saved_speed_without_offering_steps() -> None:
+    assert MODEL.scenes is not None
+    scene = MODEL.scenes.by_name["desert"]
+    assert scene.speed_options == 0
+    assert not scene.accepts_speed(0)
+    assert intents.preset_scene(MODEL, "desert").upload is not None
+    content = catalogue_content(MODEL, scene)
+    assert "speed_index" not in content
+    assert intents.frames(MODEL, compile_content(MODEL, content).intent) == intents.frames(
+        MODEL, intents.Scene("desert")
+    )
+    with pytest.raises(EffectError, match="speed index"):
+        compile_content(MODEL, content | {"speed_index": 0})
 
 
 def test_the_button_keeps_a_scene_at_the_first_speed_until_one_is_chosen() -> None:

@@ -66,10 +66,9 @@ class Scene:
     @property
     def speed_options(self) -> int:
         """How many speed options the scene offers: its longest list of per-option values."""
-        lists = [
-            v for p in self.speed_pages for v in (p.move_in, p.move_all, p.colour_speed, p.ripple_move, p.ripple_colour)
-        ]
-        lists += [values for p in self.speed_pages for _block, values in p.brightness]
+        # Ripple speeds follow the selected step but never create steps of their own.
+        lists = [v for p in self.speed_pages for v in (p.move_in, p.move_all, p.colour_speed)]
+        lists += [p.brightness[0][1] for p in self.speed_pages if p.brightness]
         return max(map(len, [*lists, self.native_speeds]))
 
     @property

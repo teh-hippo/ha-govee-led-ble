@@ -284,7 +284,7 @@ def _scene_catalogue(axis: Scenes) -> dict[str, Any]:
                 "selector_only": axis.by_selector(scene),
                 "parameter_kind": _PARAMETER_KINDS[scene.scene_type],
                 "speed": None
-                if scene.speed_default is None
+                if scene.speed_default is None or (scene.speed_range is None and not scene.speed_options)
                 else {
                     "minimum": scene.speed_range[0],
                     "maximum": scene.speed_range[1],
