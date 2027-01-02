@@ -37,6 +37,8 @@ def catalogue_content(
 ) -> dict[str, Any]:
     """The scene as content.  A colour shift is named only where one other than the lamp's start is chosen."""
     content = _catalogue_content(model, scene, body, speed)
+    if speed is None and scene.speed_default is not None and scene.speed_options == 0 and scene.speed_range is None:
+        content.pop("speed_index", None)
     offered = None if model.scenes is None else model.scenes.recolouring
     if offered is None or colour is None or colour == offered.start or colour not in offered.offsets:
         return content

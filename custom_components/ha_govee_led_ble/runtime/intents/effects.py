@@ -189,6 +189,9 @@ def scene_upload(
     if speed_option is not None and not scene.accepts_speed(speed_option):
         raise ValueError(f"{m.sku} scene {key!r} has no speed option {speed_option}")
     speed = scene.speed_default if speed_option is None else speed_option
+    if compose and m.device_presets and m.device_presets.speed and not scene.speed_options and scene.speed_pages:
+        # A button uses its starting step even when only the ripple has speeds.
+        speed = m.device_presets.speed.unmoved
     turn = _colour_turn(m, colour)
     recolour = _scene_recolour(m, scene, turn, colour)
     # Speed and colour are separate bytes, so the shift can go on before the writers that apply the speed.
@@ -229,7 +232,7 @@ def preset_scene(m: Resolved, key: str, saved: Intent | None = None) -> StoredSc
         assert m.scenes is not None
         known = m.scenes.by_name.get(key)
         speed = kept.speed if kept else None
-        if speed is None and known and known.speed_pages:
+        if speed is None and known and known.speed_pages and known.speed_options:
             speed = own.unmoved
         scene, upload = scene_upload(m, key, speed, colour=kept.colour if kept else None, compose=own.compose)
     return StoredScene(scene.code, upload)
