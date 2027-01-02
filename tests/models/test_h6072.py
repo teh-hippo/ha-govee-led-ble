@@ -6,7 +6,7 @@ from custom_components.ha_govee_led_ble.protocol.converters import RGB_WHITE, Ke
 from custom_components.ha_govee_led_ble.protocol.frame import parse, schema_root, serialize_frame
 from custom_components.ha_govee_led_ble.protocol.transport import xor_checksum
 from custom_components.ha_govee_led_ble.protocol.writers import standard_commands
-from custom_components.ha_govee_led_ble.runtime.intents import SegmentColour, frames
+from custom_components.ha_govee_led_ble.runtime.intents import ColourTemp, SegmentColour, frames
 from tests.identified import resolve_for
 
 
@@ -57,3 +57,9 @@ def test_a_white_on_some_sections_puts_the_low_mask_byte_first() -> None:
         "330514ffffff0fa0ffd5a192000000000000006b",
         "330514ff00000000000000006d000000000000b0",
     ]
+
+
+def test_old_slider_repeats_the_temperature_colour() -> None:
+    model = resolve_for(MODELS["H6072"], protocol="1/1", firmware="1.00.10", hardware="1.00.01")
+    (packet,) = frames(model, ColourTemp(2000))
+    assert packet[:13] == bytes.fromhex("33 05 14 ff8d0b 07d0 ff8d0b ff00")

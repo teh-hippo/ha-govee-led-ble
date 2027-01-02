@@ -21,10 +21,10 @@ from ..vocab import (
     NO_COLOUR,
     NO_EFFECT,
     RED,
-    RGB_WHITE,
     CarryOver,
     Register,
     Span,
+    StaticColour,
     SwitchSpec,
     colour_from_section_pages,
     described_music,
@@ -34,7 +34,7 @@ from ..vocab import (
     white_swatch_sent_as_kelvin,
 )
 from .blank_layer import BLANK_LAYER, FILL_PATTERNS, MOVE_DISTANCE
-from .colour import WHITE, static_colour
+from .colour import SWATCHES, WHITE, slider_or_swatch
 from .effects import PALETTE
 from .low_blue_light import OWN as LOW_BLUE_LIGHT
 from .music import MUSIC, music_with_uploaded_palettes
@@ -113,15 +113,15 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
             ("Based on Segment, Color gradient", ("Forward", "Backward")),
         ),
     )
-    swatches = via.kelvin(
-        2000, 9000, direct_rgb=RGB_WHITE, palette_aliases=False
-    ).kelvin  # the temperatures sent, which this lamp shows as 2200 to 6500
-    colour = white_swatch_sent_as_kelvin(
-        send_section_rgb_and_kelvin if levels else static_colour,
-        swatches,
-        read=colour_from_section_pages,
-        agrees=white_or_its_reported_rgb,
-    )
+    if levels:
+        colour = white_swatch_sent_as_kelvin(
+            send_section_rgb_and_kelvin,
+            SWATCHES,
+            read=colour_from_section_pages,
+            agrees=white_or_its_reported_rgb,
+        )
+    else:
+        colour = StaticColour(slider_or_swatch, colour_from_section_pages, white_or_its_reported_rgb, swatches=SWATCHES)
     yield spec.put_back(
         via.ordinary_look(
             levels=via.levels_together(15) if levels else None, smooth_change=True, switches=via.no_switches
