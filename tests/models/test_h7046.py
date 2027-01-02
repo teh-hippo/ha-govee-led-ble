@@ -7,7 +7,17 @@ from custom_components.ha_govee_led_ble.models.h7046.grouped import grouped_body
 from custom_components.ha_govee_led_ble.models.registry import MODELS
 from custom_components.ha_govee_led_ble.runtime.device import Device
 from custom_components.ha_govee_led_ble.runtime.intents import SegmentColour, frames
-from tests.fake_lamp import ADDRESS, heard
+from custom_components.ha_govee_led_ble.runtime.status import Ack, decode
+from tests.fake_lamp import ADDRESS, frame, heard
+
+
+@pytest.mark.parametrize("status", [0, 1])
+def test_grouped_effects_and_draw_read_different_upload_results(status: int) -> None:
+    for model in MODELS["H7046"].variants:
+        answer = decode(model, frame(0xA3, 0x58, status, 1 - status))
+        assert isinstance(answer, Ack)
+        assert answer.ok is (status == 0)
+        assert answer.template_ok is (status == 1)
 
 
 def test_grouped_scene_merges_identical_effects_and_clears_the_unused_field() -> None:

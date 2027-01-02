@@ -1048,7 +1048,7 @@ types:
         type: u1
       - id: unknown_upload_prefix
         type: u1
-        if: is_upload and (opcode == effect_bodies::upload_subtype::music_body.to_i or opcode == effect_bodies::upload_subtype::native_layers.to_i)
+        if: is_upload and (opcode == effect_bodies::upload_subtype::music_body.to_i)
       - id: status
         type: u1
       - id: unknown_tail
@@ -1059,12 +1059,12 @@ types:
       is_success:
         value: status == 0
       template_status:
-        doc: Absolute byte 3 when byte 2 is a template upload prefix.
+        doc: Absolute byte 3 for Draw and template uploads. Grouped effects and scenes use byte 2.
         value: unknown_tail[0]
-        if: is_upload and (opcode == effect_bodies::upload_subtype::layered_effect.to_i or opcode == effect_bodies::upload_subtype::section_colours.to_i)
+        if: is_upload and (opcode == effect_bodies::upload_subtype::layered_effect.to_i or opcode == effect_bodies::upload_subtype::section_colours.to_i or opcode == effect_bodies::upload_subtype::native_layers.to_i)
       template_success:
         value: template_status == 0
-        if: is_upload and (opcode == effect_bodies::upload_subtype::layered_effect.to_i or opcode == effect_bodies::upload_subtype::section_colours.to_i)
+        if: is_upload and (opcode == effect_bodies::upload_subtype::layered_effect.to_i or opcode == effect_bodies::upload_subtype::section_colours.to_i or opcode == effect_bodies::upload_subtype::native_layers.to_i)
   bulk_status_power_reply:
     seq:
       - id: is_on
