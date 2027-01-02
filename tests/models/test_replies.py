@@ -464,7 +464,14 @@ def test_h6125_before_1_03_01_follows_the_page(protocol: str, own_page: bool) ->
         assert (event.fields.get("mode") == ("unknown", None)) is own_page
 
 
-@pytest.mark.parametrize("sku", ["H6042", *_BULB_PAGE, *_STRIP_PAGE, *_REMAPPED_STRIPS])
+def test_bar_brightness_starts_at_one() -> None:
+    model = _current("H6042")
+    for level in (0, 1, 50):
+        reply = decode(model, frame(0xAA, 4, level))
+        assert isinstance(reply, Reply) and reply.fields["brightness"] == max(1, level)
+
+
+@pytest.mark.parametrize("sku", [*_BULB_PAGE, *_STRIP_PAGE, *_REMAPPED_STRIPS])
 def test_brightness_notification_floors_zero_but_query_preserves_it(sku: str) -> None:
     model = _current(sku)
     assert decode(model, frame(0xAA, 4, 0)) == Reply((Read.BRIGHTNESS, 0), {"brightness": 0, BRIGHTNESS_NUMBER: 0})

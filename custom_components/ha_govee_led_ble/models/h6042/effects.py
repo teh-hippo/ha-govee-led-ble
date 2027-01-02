@@ -152,7 +152,7 @@ _REST = (
 )
 
 PALETTE = PaletteSpec(
-    families=(_FADE, _JUMPING, _BREATHE, *_REST),
+    families=(_FADE, _BREATHE, _JUMPING, *_REST),
     combined_speed_min=1,
     combined_speed_max=100,
     combined_max=4,
