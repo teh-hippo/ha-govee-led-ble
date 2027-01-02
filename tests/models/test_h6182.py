@@ -75,8 +75,8 @@ def test_a_name_the_reference_would_not_admit_leaves_the_lamp_waiting(name: str,
     assert _identity(name, protocol).missing
 
 
-@pytest.mark.parametrize("pair", [ProtocolId(1, 1), ProtocolId(2, 2)])
-def test_an_unlisted_pair_cannot_select_a_gbk_controller(pair: ProtocolId) -> None:
+@pytest.mark.parametrize("pair", [ProtocolId(1, 1), ProtocolId(2, 0)])
+def test_a_pair_below_the_minimum_cannot_select_a_gbk_controller(pair: ProtocolId) -> None:
     with pytest.raises(IdentityUnresolvedError, match="unsupported protocol ID"):
         _ = _identity("GBK_H6182_1234", pair).current
     assert _sent(_lamp("Govee_H6182_1234", pair, hardware="1.00.01"), Brightness(50)) == [_hex("330488")]
@@ -215,3 +215,9 @@ def test_single_music_reply_reads_through_its_selector(name, protocol, firmware,
     assert isinstance(reply, status.Reply)
     assert reply.fields["mode"] == ("music", inline.style)
     assert reply.inline_music == inline
+
+
+@pytest.mark.parametrize("pair", [ProtocolId(2, 2), ProtocolId(3, 1), ProtocolId(10, 3)])
+def test_later_gbk_ids_use_the_same_brightness_command(pair: ProtocolId) -> None:
+    model = _lamp("GBK_H6182_1234", pair, "1.03.00", "1.00.00")
+    assert _sent(model, Brightness(50)) == [_hex("330432")]
