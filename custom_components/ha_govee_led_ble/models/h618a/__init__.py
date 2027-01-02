@@ -1,4 +1,10 @@
-"""H618A RGBIC Strip Lights."""
+"""H618A RGBIC Strip Lights.
+
+The reference reads three sections in each message.  Protocol 3/1, hardware 3.08.01, firmware 1.00.11 sends four,
+so we read four on that version.  Every other H618A starts at three.  If a routine read carries a fourth section and
+page five is then empty, we read them all again in fours, until Home Assistant restarts or the lamp's versions change.
+See docs/anomalies.md.
+"""
 
 from collections.abc import Iterator
 
