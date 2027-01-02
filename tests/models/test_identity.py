@@ -36,7 +36,7 @@ def _decision(sku: str, name: str, pair: ProtocolId | None) -> object:
         ("H6138", "Govee_", ProtocolId(10, 1), NameChosen()),
         ("H6159", "GBK_", ProtocolId(2, 1), ProtocolRules(ProtocolId(2, 1), "2/1")),
         ("H6159", "GBK_", ProtocolId(3, 1), NameChosen(ProtocolId(3, 1))),
-        ("H6182", "GBK_", ProtocolId(3, 1), Rejected(RejectReason.UNSUPPORTED_PROTOCOL_ID)),
+        ("H6182", "GBK_", ProtocolId(3, 1), ProtocolRules(ProtocolId(3, 1), "2/1")),
         ("H6182", "Govee_", None, NameChosen()),
         ("H6181", "GBK_", ProtocolId(10, 2), ProtocolRules(ProtocolId(10, 2), "10/2")),
         ("H6181", "GV6181ABCD", None, NameChosen()),

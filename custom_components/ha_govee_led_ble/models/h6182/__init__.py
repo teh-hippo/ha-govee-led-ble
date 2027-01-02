@@ -9,6 +9,7 @@ from ..identity import (
     Decision,
     NameChosen,
     NameForm,
+    ProtocolRules,
     Rejected,
     RejectReason,
     as_reported,
@@ -46,6 +47,7 @@ DIY_SLOTS = (1, 240)
 _STYLE_PAIR = frozenset({"dynamic", "soft"})  # one effect in two styles
 
 hardware = as_reported
+_MINIMUM_GBK_TYPE = 2
 protocols = ("2/1",)
 name_chosen = True
 identity_reads = connect_reads(versions=("firmware", "hardware"))
@@ -221,9 +223,12 @@ def describe(unit: Unit, spec: Specification, via: Operations, read: Reports) ->
 
 
 def identify(evidence: Advertised) -> Decision:
-    """A GBK_ name needs a listed ID; every other name form runs the controller the SKU selects."""
+    """GBK_ names use the same controller from type 2 and code 1 upwards."""
     match name_form(evidence.name, "H6182"):
         case NameForm.GBK:
+            pair = evidence.pair
+            if pair is not None and pair.protocol_type >= _MINIMUM_GBK_TYPE and pair.protocol_code >= 1:
+                return ProtocolRules(pair, "2/1")
             return listed_rules(evidence, protocols)
         case NameForm.GVH_COMPACT:
             return Rejected(RejectReason.UNSUPPORTED_NAME)

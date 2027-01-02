@@ -362,6 +362,15 @@ H6182_COMMAND_PROFILES = {
 }
 
 
+def test_h6182_extended_id_replays_the_same_commands_as_the_listed_controller() -> None:
+    sku = "H6182"
+    label = "pact2.2-fw1.02.99-hw2.01.00"
+    extended = _resolved(sku, label)
+    listed = _resolved(sku, "pact2.1-fw1.02.99-hw2.01.00")
+    assert extended is not None and listed is not None
+    assert _mismatches(extended, sku, label) == _mismatches(listed, sku, label)
+
+
 def test_h6182_discovery_is_ungraded_without_observed_names() -> None:
     revisions = BASELINE["H6182"]["revisions"]
     assert len(revisions) == 34
@@ -448,6 +457,8 @@ def _refused(sku: str, label: str) -> bool:
     """Identification refuses a missing or unlisted protocol ID unless the model chooses rules by name for it."""
     product, pid = MODELS[sku], _inputs(sku, label)["protocol_id"]
     pair = ProtocolId(*pid) if pid else None
+    if sku == "H6182" and pair == (2, 2):
+        return False  # This recorded ID runs the 2/1 controller.
     by_name = NameChosen(pair) if pair else NameChosen()
     return pid not in protocol_ids(product) and all(
         product.identify(Advertised(name, pair, settled=True)) != by_name for name in names(sku)

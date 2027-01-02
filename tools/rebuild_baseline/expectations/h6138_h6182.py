@@ -67,6 +67,18 @@ FAILURES: tuple[Failure, ...] = (
             "pact2.1-",
         )
     ),
+    ("H6182", "pact2.2-fw1.02.99-hw2.01.00", "color_temp.", "differs", PICKER_KELVIN),
+    (
+        "H6182",
+        "pact2.2-fw1.02.99-hw2.01.00",
+        "effect.single-layer.template:single:0:0",
+        "refused",
+        DIY_DESTINATION_FROM_ONE,
+    ),
+    *(
+        ("H6182", "pact2.2-fw1.02.99-hw2.01.00", name, "differs", "The controller selects the scene by code alone.")
+        for name in ("scene.disco", "scene.dusk")
+    ),
     ("H6182", "pact2.1-", "color_temp.", "differs", PICKER_KELVIN),
     *(
         (
