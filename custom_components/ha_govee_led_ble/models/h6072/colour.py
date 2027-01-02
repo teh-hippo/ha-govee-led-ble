@@ -4,6 +4,7 @@ from dataclasses import dataclass
 
 from ...protocol.converters import KELVIN_STEP, RGB_WHITE, KelvinRange, Rgb
 from ...protocol.frame import child, rgb_node, schema_root, serialize_frame
+from ...protocol.writers.standard_commands import swatch_colour
 from ..product import White
 
 _WIRE = schema_root("h6072")
@@ -47,3 +48,13 @@ class _StretchedWhites(KelvinRange):
 
 
 WHITE = White(_StretchedWhites(2000, 9000, palette_aliases=False), RGB_WHITE)
+
+
+SWATCHES = KelvinRange(2000, 9000, palette_aliases=True)
+
+
+def slider_or_swatch(rgb_direct: Rgb, kelvin: int, preview: Rgb, mask: int) -> bytes:
+    """The slider repeats the temperature colour. A picked white starts with plain white."""
+    if kelvin:
+        return static_colour(preview, kelvin, preview, mask)
+    return swatch_colour(rgb_direct, kelvin, preview, mask, swatches=SWATCHES, writer=static_colour)
