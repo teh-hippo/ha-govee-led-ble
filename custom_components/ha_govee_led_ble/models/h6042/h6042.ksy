@@ -808,12 +808,15 @@ types:
       - id: unknown_tail
         size-eos: true
   brightness_reply:
-    doc: Only the first byte is the level.
+    doc: The first byte gives the level, with zero shown as one.
     seq:
-      - id: percent
+      - id: raw
         type: u1
       - id: unknown_tail
         size-eos: true
+    instances:
+      percent:
+        value: 'raw == 0 ? 1 : raw'
   static_reply:
     doc: Only matching bar temperatures supply a new whole-lamp temperature.
     seq:
